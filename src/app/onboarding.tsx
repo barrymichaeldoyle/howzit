@@ -13,7 +13,6 @@ import {
   View,
 } from 'react-native'
 import Animated, {
-  Easing,
   FadeInDown,
   FadeInLeft,
   FadeInRight,
@@ -27,7 +26,9 @@ import { Icon } from '@/components/icon'
 import { Option } from '@/components/option'
 import { ThemedText } from '@/components/themed-text'
 import { WelcomeHero } from '@/components/welcome-hero'
+import { ARRIVE_MS, EASE_OUT, LEAVE_MS } from '@/constants/motion'
 import { Spacing } from '@/constants/theme'
+import { sentenceLines } from '@/lib/format'
 import { localDay } from '@/convex/lib/day'
 import { formatEnergy, type EnergyUnit } from '@/convex/lib/energy'
 import {
@@ -70,6 +71,7 @@ type Step =
   | 'stage'
   | 'goal'
   | 'focus'
+  | 'moves'
   | 'notes'
   | 'unit'
   | 'summary'
@@ -93,6 +95,7 @@ type Answers = {
   lifeStage: LifeStage
   // The person's own account of their pregnancy, birth or feeding.
   stageNotes: string
+  moves: string
   notes: string
   energyUnit: EnergyUnit
 }
@@ -163,15 +166,11 @@ const STAGE_PROMPTS: Record<Exclude<LifeStage, 'none'>, string> = {
 }
 const UNITS: { value: EnergyUnit; label: string; detail: string }[] = [
   {
-    value: 'kJ',
-    label: 'Kilojoules',
-    detail: 'On labels in South Africa, Australia and New Zealand',
-  },
-  {
     value: 'kcal',
     label: 'Calories',
-    detail: 'Also written kcal. On labels in most other countries',
+    detail: 'What most gyms, trainers and fitness apps use',
   },
+  { value: 'kJ', label: 'Kilojoules', detail: 'What some food labels use' },
 ]
 // Only offered to women.
 const FEMALE_IDEAS = ['Menopause or perimenopause']
@@ -209,6 +208,32 @@ const NOTE_GROUPS = [
     ],
   },
 ]
+// What they do, where they can do it, and whether they want to at all.
+const MOVE_GROUPS = [
+  {
+    title: 'What you do',
+    ideas: [
+      'Walking',
+      'Running',
+      'Gym',
+      'Cycling',
+      'Swimming',
+      'Hiking',
+      'Padel',
+      'Climbing',
+      'Yoga or Pilates',
+      'Team sport',
+    ],
+  },
+  {
+    title: 'What you have',
+    ideas: ['Gym membership', 'Weights at home', 'No equipment'],
+  },
+  {
+    title: 'Or',
+    ideas: ['Not exercising yet', 'Just here for the food side'],
+  },
+]
 // The answers the formula behind the targets knows nothing about.
 const CARE_IDEAS = NOTE_GROUPS.filter(({ title }) => title !== 'Food').flatMap(
   ({ ideas }) => ideas,
@@ -224,6 +249,7 @@ const TITLES: Record<Step, string> = {
   body: 'Your height and weight',
   activity: 'How active are you?',
   stage: 'Is any of this you?',
+  moves: 'How do you like to move?',
   notes: 'Anything I should know?',
   unit: 'How do you count energy?',
   summary: 'Your starting targets',
@@ -232,22 +258,19 @@ const TITLES: Record<Step, string> = {
 // How one question hands over to the next, in milliseconds. The old one
 // fades out quickly, then the new heading slides in with its answers a
 // beat behind it.
-const LEAVE_MS = 130
-const ARRIVE_MS = 340
 const BODY_LAG_MS = 70
 // How long a tapped choice stays on screen, lit, before moving on.
 const CHOSEN_MS = 180
-const EASE_OUT = Easing.out(Easing.cubic)
 
+// One or two short sentences. Anything longer goes unread.
 const HINTS: Partial<Record<Step, string>> = {
-  sex: 'Energy needs differ between bodies, so this brings your targets closer. "Rather not say" uses a middle figure.',
-  age: 'Energy needs change with age, so this counts too.',
-  body: 'Your real numbers are what make the targets yours. A recent guess is fine, and you can update your weight whenever you like.',
-  stage:
-    'Each changes how much energy you need and how fast it is safe to change weight. Tell me in the chat when it changes.',
+  sex: 'Bodies burn energy differently. "Rather not say" uses a middle figure.',
+  age: 'Energy needs change with age.',
+  body: 'A recent guess is fine. You can update it any time.',
+  stage: 'Each changes what is safe. Tell me in the chat when it changes.',
   focus: 'Pick any that fit, or none.',
-  notes:
-    'Say it in your own words, in as much detail as you like. The more I know about your situation, the better I can fit my advice to it. The buttons are shortcuts.',
+  moves: 'Tap any, or say it your way. It shapes the training I suggest.',
+  notes: 'In your own words. The more I know, the better I can help.',
 }
 
 /** A weight in the units the person reads. */
@@ -264,16 +287,16 @@ function suggestionText(
   metric: boolean,
 ): string {
   if (range === null) {
-    return 'Staying about the same is the safe choice for now. Your body is busy with something more important than a weight goal.'
+    return 'Staying about the same is the safe choice for now.'
   }
-  const band = `For your height, the usual healthy range is ${Math.round(metric ? range.minKg : kgToLb(range.minKg))} to ${weightText(range.maxKg, metric)}.`
+  const band = `The usual healthy range for your height is ${Math.round(metric ? range.minKg : kgToLb(range.minKg))} to ${weightText(range.maxKg, metric)}.`
   const verdict = {
-    lose: 'You are above it, so going down is a sound place to start.',
-    gain: 'You are below it, so going up is a sound place to start.',
+    lose: 'You are above it, so going down fits.',
+    gain: 'You are below it, so going up fits.',
     maintain:
-      'You are inside it, so staying about the same is a sound choice. To change shape more than weight, pick that and add building muscle on the next step.',
+      'You are inside it. To change shape, stay the same and add muscle on the next step.',
   }[goal]
-  return `${band} ${verdict} It is a rule of thumb. It cannot tell muscle from fat.`
+  return `${band} ${verdict} A rule of thumb: it cannot tell muscle from fat.`
 }
 
 function number(text: string): number {
@@ -317,6 +340,7 @@ function fromProfile(
     activity: profile.activity ?? null,
     lifeStage: profile.lifeStage ?? 'none',
     stageNotes: '',
+    moves: '',
     notes: '',
     // A new profile is created in kilojoules, which is nobody's choice yet.
     energyUnit: editing ? profile.energyUnit : units.energyUnit,
@@ -409,6 +433,7 @@ function Questions({
     ...(editing ? [] : (['notes'] as const)),
     'goal',
     'focus',
+    ...(editing ? [] : (['moves'] as const)),
     ...(editing ? [] : (['unit'] as const)),
     'summary',
   ]
@@ -436,6 +461,7 @@ function Questions({
     activity: answers.activity !== null,
     stage: answers.stageNotes.length <= LIMITS.notes.max,
     notes: answers.notes.length <= LIMITS.notes.max,
+    moves: answers.moves.length <= LIMITS.notes.max,
     unit: true,
     summary: details !== null && problem === null,
   }
@@ -519,6 +545,7 @@ function Questions({
           energyUnit: answers.energyUnit,
           notes: answers.notes,
           ...stageNotes,
+          ...(answers.moves.trim() === '' ? {} : { moves: answers.moves }),
         })
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
         router.replace('/')
@@ -553,6 +580,69 @@ function Questions({
       })
     }
   }
+
+  /** A free-text answer with shortcuts that add to it. */
+  const ideaBox = (
+    field: 'notes' | 'moves',
+    groups: { title: string; ideas: string[] }[],
+    label: string,
+    placeholder: string,
+  ) => (
+    <>
+      <TextInput
+        accessibilityLabel={label}
+        value={answers[field]}
+        onChangeText={(text) => set({ [field]: text })}
+        placeholder={placeholder}
+        placeholderTextColor={theme.textSecondary}
+        selectionColor={theme.accent}
+        multiline
+        maxLength={LIMITS.notes.max}
+        style={[
+          styles.notes,
+          { color: theme.text, backgroundColor: theme.backgroundElement },
+        ]}
+      />
+      {groups.map(({ title, ideas }) => {
+        const open = ideas.filter(
+          (idea) =>
+            !answers[field].includes(idea) &&
+            (!FEMALE_IDEAS.includes(idea) || asksStage(answers.sex)) &&
+            answers[field].length + idea.length + 2 <= LIMITS.notes.max,
+        )
+        if (open.length === 0) {
+          return null
+        }
+        return (
+          <View key={title} style={styles.group}>
+            <ThemedText type="small" themeColor="textSecondary">
+              {title}
+            </ThemedText>
+            <View style={styles.chips}>
+              {open.map((idea) => (
+                <Pressable
+                  key={idea}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Add ${idea}`}
+                  onPress={() => {
+                    void Haptics.selectionAsync()
+                    const text = answers[field].trim()
+                    set({ [field]: text === '' ? idea : `${text}, ${idea}` })
+                  }}
+                  style={[
+                    styles.chip,
+                    { backgroundColor: theme.backgroundElement },
+                  ]}
+                >
+                  <ThemedText type="label">{idea}</ThemedText>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        )
+      })}
+    </>
+  )
 
   let body: ReactNode = null
   switch (step) {
@@ -590,7 +680,7 @@ function Questions({
               </ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
                 {NO_VERDICT.test(answers.notes)
-                  ? 'There is no right answer here. Pick what feels closest, or stay about the same, and we can work it out in the chat. What your treatment team says comes first.'
+                  ? 'There is no right answer here. Pick what feels closest and we can work it out in the chat. Your treatment team comes first.'
                   : suggestionText(
                       suggestWeightGoal(
                         {
@@ -778,10 +868,6 @@ function Questions({
               style={styles.group}
             >
               <ThemedText type="label">Tell me more, if you like</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                Every pregnancy and birth is different. What you write here is
-                what lets me fit my advice to yours.
-              </ThemedText>
               <TextInput
                 accessibilityLabel="More about your pregnancy or birth"
                 value={answers.stageNotes}
@@ -805,75 +891,41 @@ function Questions({
       )
       break
     case 'notes':
-      body = (
-        <>
-          <TextInput
-            accessibilityLabel="Anything I should know"
-            value={answers.notes}
-            onChangeText={(notes) => set({ notes })}
-            placeholder="For example: allergic to shellfish, no pork, knee surgery in March and still in physio"
-            placeholderTextColor={theme.textSecondary}
-            selectionColor={theme.accent}
-            multiline
-            maxLength={LIMITS.notes.max}
-            style={[
-              styles.notes,
-              { color: theme.text, backgroundColor: theme.backgroundElement },
-            ]}
-          />
-          {NOTE_GROUPS.map(({ title, ideas }) => {
-            const open = ideas.filter(
-              (idea) =>
-                !answers.notes.includes(idea) &&
-                (!FEMALE_IDEAS.includes(idea) || asksStage(answers.sex)) &&
-                answers.notes.length + idea.length + 2 <= LIMITS.notes.max,
-            )
-            if (open.length === 0) {
-              return null
-            }
-            return (
-              <View key={title} style={styles.group}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {title}
-                </ThemedText>
-                <View style={styles.chips}>
-                  {open.map((idea) => (
-                    <Pressable
-                      key={idea}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Add ${idea}`}
-                      onPress={() => {
-                        void Haptics.selectionAsync()
-                        const notes = answers.notes.trim()
-                        set({
-                          notes: notes === '' ? idea : `${notes}, ${idea}`,
-                        })
-                      }}
-                      style={[
-                        styles.chip,
-                        { backgroundColor: theme.backgroundElement },
-                      ]}
-                    >
-                      <ThemedText type="label">{idea}</ThemedText>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-            )
-          })}
-        </>
+      body = ideaBox(
+        'notes',
+        NOTE_GROUPS,
+        'Anything I should know',
+        'For example: allergic to shellfish, no pork, knee surgery in March and still in physio',
+      )
+      break
+    case 'moves':
+      body = ideaBox(
+        'moves',
+        MOVE_GROUPS,
+        'How you like to move',
+        'For example: padel on Tuesdays, gym near work, want to start running',
       )
       break
     case 'unit':
-      body = UNITS.map(({ value, label, detail }) => (
-        <Option
-          key={value}
-          label={label}
-          detail={detail}
-          selected={answers.energyUnit === value}
-          onPress={() => choose({ energyUnit: value })}
-        />
-      ))
+      body = (
+        <>
+          {UNITS.map(({ value, label, detail }) => (
+            <Option
+              key={value}
+              label={label}
+              detail={detail}
+              selected={answers.energyUnit === value}
+              onPress={() => choose({ energyUnit: value })}
+            />
+          ))}
+          {unitsFor(deviceLocale()).labelsInKj && (
+            <ThemedText type="small" themeColor="textSecondary">
+              Labels here are in kilojoules. Tell me a label either way and I
+              will convert it.
+            </ThemedText>
+          )}
+        </>
+      )
       break
     case 'summary': {
       if (details === null || problem !== null) {
@@ -884,7 +936,7 @@ function Questions({
         )
         break
       }
-      const targets = computeTargets(details, year)
+      const targets = computeTargets(details, year, answers.energyUnit)
       const keepsOwn = editing && profile.targetsCustom === true
       const rows: { to: Step; label: string; value: string }[] = [
         { to: 'name', label: 'Name', value: answers.name.trim() },
@@ -976,36 +1028,32 @@ function Questions({
           </View>
           <ThemedText themeColor="textSecondary">
             {keepsOwn
-              ? 'You set your own targets, so they stay as they are. These are what your answers work out to.'
-              : 'Worked out from your answers. It is a starting point, not medical advice. Ask the coach to change it at any time.'}
+              ? 'Your own targets stay as they are. These are what your answers work out to.'
+              : 'A starting point, not medical advice. Ask the coach to change it any time.'}
           </ThemedText>
           {details.lifeStage === 'postpartum' ? (
             <ThemedText themeColor="textSecondary">
-              Your target does not aim for fast weight loss while your body
-              recovers. Leave cutting back and hard training until your doctor
-              or midwife clears you, and tell me in the chat as things change.
+              No fast weight loss while your body recovers. Leave cutting back
+              and hard training until your doctor or midwife clears you.
             </ThemedText>
           ) : (
             details.lifeStage !== 'none' && (
               <ThemedText themeColor="textSecondary">
-                Your target allows extra energy and does not aim for fast weight
-                loss. Check any change to how you eat with your doctor or
-                midwife, and tell me in the chat when this changes.
+                This allows extra energy and no fast weight loss. Check changes
+                to how you eat with your doctor or midwife.
               </ThemedText>
             )
           )}
           {details.goal === 'lose' && isUnderweight(details) && (
             <ThemedText themeColor="textSecondary">
-              You are below the usual healthy range for your height, so this
-              target holds your weight and does not lower it. Talk to your
-              doctor before trying to lose more.
+              You are below the usual healthy range, so this holds your weight.
+              Talk to your doctor before trying to lose more.
             </ThemedText>
           )}
           {care && (
             <ThemedText themeColor="textSecondary">
-              The sums behind these targets do not know about the health notes
-              you gave. I keep them in mind when I coach, but check the targets
-              with your doctor or dietitian.
+              These sums do not know about your health notes. I coach with them
+              in mind, but check the targets with your doctor or dietitian.
             </ThemedText>
           )}
         </>
@@ -1082,16 +1130,21 @@ function Questions({
                 : ''}
             </ThemedText>
             {hint !== undefined && (
-              <ThemedText themeColor="textSecondary">{hint}</ThemedText>
+              <ThemedText themeColor="textSecondary">
+                {sentenceLines(hint)}
+              </ThemedText>
             )}
             {welcome && (
               <>
                 <ThemedText style={styles.pitch}>
-                  Tell me what you ate. I will do the counting.
+                  {sentenceLines(
+                    'Tell me what you ate. I will do the counting.',
+                  )}
                 </ThemedText>
                 <ThemedText themeColor="textSecondary">
-                  A few questions first, so your targets fit you. It takes about
-                  a minute.
+                  {sentenceLines(
+                    'A few questions first, so your targets fit you. It takes about a minute.',
+                  )}
                 </ThemedText>
               </>
             )}
@@ -1127,7 +1180,8 @@ function Questions({
                   ? 'Done'
                   : step === 'welcome'
                     ? "Let's go"
-                    : step === 'notes' && answers.notes.trim() === ''
+                    : (step === 'notes' && answers.notes.trim() === '') ||
+                        (step === 'moves' && answers.moves.trim() === '')
                       ? 'Skip'
                       : step === 'focus' && answers.focus.length === 0
                         ? 'Neither'

@@ -12,7 +12,8 @@ import {
   lbToKg,
   suggestWeightGoal,
 } from './person'
-import { computeTargets, restingEnergyKj } from './targets'
+import { kjToKcal } from './energy'
+import { computeTargets, restingEnergyKj, targetsProblem } from './targets'
 
 const YEAR = 2026
 const man: Details = {
@@ -304,5 +305,25 @@ describe('suggestWeightGoal', () => {
     expect(
       suggestWeightGoal({ ...adult, weightKg: 95, birthYear: 2010 }, YEAR),
     ).toEqual({ goal: 'maintain', range: null })
+  })
+})
+
+describe('rounding to the unit shown', () => {
+  it('gives a round hundred in kilojoules or in Calories', () => {
+    expect(computeTargets(man, YEAR).energyKj % 100).toBe(0)
+    const inKcal = computeTargets(man, YEAR, 'kcal')
+    expect(Math.round(kjToKcal(inKcal.energyKj)) % 100).toBe(0)
+    // The same estimate, a rounding apart.
+    expect(
+      Math.abs(inKcal.energyKj - computeTargets(man, YEAR).energyKj),
+    ).toBeLessThan(260)
+  })
+
+  it('accepts a worked-out Calorie target set again by hand', () => {
+    for (const lifeStage of ['pregnant', 'breastfeeding'] as const) {
+      const details = { ...woman, lifeStage, goal: 'lose' as const }
+      const targets = computeTargets(details, YEAR, 'kcal')
+      expect(targetsProblem(targets, details, YEAR)).toBeNull()
+    }
   })
 })

@@ -50,7 +50,7 @@ const answers = {
   activity: 'light' as const,
   goal: 'lose' as const,
   lifeStage: 'none' as const,
-  energyUnit: 'kcal' as const,
+  energyUnit: 'kJ' as const,
   notes: ' Allergic to peanuts ',
   day: '2026-12-11',
 }
@@ -75,7 +75,7 @@ describe('onboarding', () => {
     const profile = await asBarry.query(api.profiles.me)
     expect(profile).toMatchObject({
       name: 'Barry',
-      energyUnit: 'kcal',
+      energyUnit: 'kJ',
       weightKg: 85,
       goal: 'lose',
       targetEnergyKj: 8800,
@@ -93,7 +93,7 @@ describe('onboarding', () => {
     expect(messages).toHaveLength(1)
     expect(messages[0]?.role).toBe('assistant')
     expect(messages[0]?.text).toContain('Howzit, Barry.')
-    expect(messages[0]?.text).toContain('2103 kcal and 135 g')
+    expect(messages[0]?.text).toContain('8800 kJ and 135 g')
   })
 
   it('stores no memory when there are no notes', async () => {
@@ -259,6 +259,35 @@ describe('targets', () => {
       stageNotes: 'ignored',
     })
     expect(await asBarry.query(api.memories.list)).toHaveLength(memories.length)
+  })
+
+  it('are a round hundred in the unit the person reads', async () => {
+    const t = convexTest(schema, modules)
+    const asBarry = t.withIdentity(barry)
+    await asBarry.mutation(api.profiles.completeOnboarding, answers)
+    await asBarry.mutation(api.profiles.setEnergyUnit, { energyUnit: 'kcal' })
+    // 2100 kcal, where 8800 kJ would have read as 2103.
+    expect((await asBarry.query(api.profiles.me))?.targetEnergyKj).toBe(8786)
+    await asBarry.mutation(api.profiles.setTargets, {
+      energyKj: 9000,
+      proteinG: 140,
+    })
+    await asBarry.mutation(api.profiles.setEnergyUnit, { energyUnit: 'kJ' })
+    // Set by hand, so a change of unit leaves it alone.
+    expect((await asBarry.query(api.profiles.me))?.targetEnergyKj).toBe(9000)
+  })
+
+  it('what they say about exercise when signing up is remembered', async () => {
+    const t = convexTest(schema, modules)
+    const asBarry = t.withIdentity(barry)
+    await asBarry.mutation(api.profiles.completeOnboarding, {
+      ...answers,
+      moves: ' Padel, Gym membership ',
+    })
+    const memories = await asBarry.query(api.memories.list)
+    expect(memories.map((memory) => memory.text)).toContain(
+      'Told me when signing up, about exercise: Padel, Gym membership',
+    )
   })
 
   it('a changed weight in the details is stored as a weigh-in', async () => {

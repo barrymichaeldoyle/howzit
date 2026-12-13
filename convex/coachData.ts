@@ -537,10 +537,10 @@ export const setGoal = internalMutation({
       profile === null
         ? null
         : detailsOf({ ...profile, goal: args.goal, focus: args.focus })
-    if (details === null) {
+    if (profile === null || details === null) {
       return 'This person has not finished setting up their profile.'
     }
-    const targets = targetsFor(details)
+    const targets = targetsFor(details, profile.energyUnit)
     await ctx.db.patch(args.profileId, {
       goal: args.goal,
       focus: args.focus,
@@ -568,7 +568,7 @@ export const setLifeStage = internalMutation({
     }
     // Worked out again, because a stage changes what is safe. A target
     // set by hand under the old stage does not carry over.
-    const targets = targetsFor(details)
+    const targets = targetsFor(details, profile.energyUnit)
     await ctx.db.patch(args.profileId, {
       lifeStage: args.lifeStage,
       ...stageSince(profile, args.lifeStage, args.day),

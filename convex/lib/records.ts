@@ -2,6 +2,7 @@ import type { Doc } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
 import type { Details, LifeStage } from './person'
 import { refreshDay } from './stats'
+import type { EnergyUnit } from './energy'
 import { computeTargets, type Targets } from './targets'
 
 /** The details targets are computed from, or null before onboarding. */
@@ -58,8 +59,8 @@ export function currentYear(): number {
   return new Date().getUTCFullYear()
 }
 
-export function targetsFor(details: Details): Targets {
-  return computeTargets(details, currentYear())
+export function targetsFor(details: Details, unit: EnergyUnit): Targets {
+  return computeTargets(details, currentYear(), unit)
 }
 
 /**
@@ -98,7 +99,7 @@ export async function recordWeight(
     await ctx.db.patch(profile._id, { weightKg: kg })
     return
   }
-  const targets = targetsFor(details)
+  const targets = targetsFor(details, profile.energyUnit)
   await ctx.db.patch(profile._id, {
     weightKg: kg,
     targetEnergyKj: targets.energyKj,

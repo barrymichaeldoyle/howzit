@@ -1,5 +1,5 @@
 import { ConvexError, v } from 'convex/values'
-import { mutation, query } from './_generated/server'
+import { internalMutation, mutation, query } from './_generated/server'
 import { findProfile, requireProfile } from './lib/auth'
 import { isCurrentDay, isDay } from './lib/day'
 import { energyUnit, formatEnergy } from './lib/energy'
@@ -105,6 +105,16 @@ export const setEnergyUnit = mutation({
   handler: async (ctx, args) => {
     const profile = await requireProfile(ctx)
     await ctx.db.patch(profile._id, { energyUnit: args.energyUnit })
+    // Worked-out targets are round numbers in the unit shown, so they are
+    // worked out again. Ones set by hand are left alone.
+    const details = detailsOf(profile)
+    if (details !== null && profile.targetsCustom !== true) {
+      const targets = targetsFor(details, args.energyUnit)
+      await ctx.db.patch(profile._id, {
+        targetEnergyKj: targets.energyKj,
+        targetProteinG: targets.proteinG,
+      })
+    }
   },
 })
 
@@ -141,6 +151,8 @@ export const completeOnboarding = mutation({
     notes: v.string(),
     // Free text about a pregnancy, birth or breastfeeding. Also a memory.
     stageNotes: v.optional(v.string()),
+    // How they like to exercise and what they have to do it with.
+    moves: v.optional(v.string()),
     day: v.string(),
   },
   handler: async (ctx, args) => {
@@ -156,12 +168,18 @@ export const completeOnboarding = mutation({
       )
     }
     const stageNotes = cleanStageNotes(details.lifeStage, args.stageNotes)
+    const moves = (args.moves ?? '').trim()
+    if (moves.length > LIMITS.notes.max) {
+      throw new ConvexError(
+        `Keep your notes under ${LIMITS.notes.max} characters`,
+      )
+    }
     const profile = await requireProfile(ctx)
     if (profile.onboardedAt !== undefined) {
       throw new ConvexError('You have already set up your profile')
     }
 
-    const targets = targetsFor(details)
+    const targets = targetsFor(details, args.energyUnit)
     await ctx.db.patch(profile._id, {
       ...details,
       ...stageSince(profile, details.lifeStage, args.day),
@@ -181,6 +199,12 @@ export const completeOnboarding = mutation({
       await ctx.db.insert('memories', {
         profileId: profile._id,
         text: `Told me when signing up: ${notes}`,
+      })
+    }
+    if (moves !== '') {
+      await ctx.db.insert('memories', {
+        profileId: profile._id,
+        text: `Told me when signing up, about exercise: ${moves}`,
       })
     }
     if (details.lifeStage !== 'none' && stageNotes !== '') {
@@ -243,7 +267,7 @@ export const updateDetails = mutation({
         currentYear(),
       ) === null
     if (!keepCustom) {
-      const targets = targetsFor(details)
+      const targets = targetsFor(details, profile.energyUnit)
       await ctx.db.patch(profile._id, {
         targetEnergyKj: targets.energyKj,
         targetProteinG: targets.proteinG,
@@ -297,7 +321,7 @@ export const resetTargets = mutation({
     if (details === null) {
       throw new ConvexError('Finish setting up your profile first')
     }
-    const targets = targetsFor(details)
+    const targets = targetsFor(details, profile.energyUnit)
     await ctx.db.patch(profile._id, {
       targetEnergyKj: targets.energyKj,
       targetProteinG: targets.proteinG,
@@ -316,5 +340,36 @@ export const setReminders = mutation({
     const profile = await requireProfile(ctx)
     await ctx.db.patch(profile._id, { reminders: args.reminders })
     return null
+  },
+})
+
+/**
+ * Works out every profile's targets again, leaving hand-set ones alone.
+ * Run once after a change to how targets are rounded:
+ *
+ *   npx convex run profiles:reworkTargets --prod
+ */
+export const reworkTargets = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    let changed = 0
+    for await (const profile of ctx.db.query('profiles')) {
+      const details = detailsOf(profile)
+      if (details === null || profile.targetsCustom === true) {
+        continue
+      }
+      const targets = targetsFor(details, profile.energyUnit)
+      if (
+        targets.energyKj !== profile.targetEnergyKj ||
+        targets.proteinG !== profile.targetProteinG
+      ) {
+        await ctx.db.patch(profile._id, {
+          targetEnergyKj: targets.energyKj,
+          targetProteinG: targets.proteinG,
+        })
+        changed += 1
+      }
+    }
+    return changed
   },
 })

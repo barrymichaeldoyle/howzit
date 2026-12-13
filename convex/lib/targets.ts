@@ -1,4 +1,4 @@
-import { kcalToKj } from './energy'
+import { kcalToKj, kjToKcal, type EnergyUnit } from './energy'
 import {
   aimOf,
   ageIn,
@@ -84,7 +84,11 @@ export function restingEnergyKj(details: Details, year: number): number {
  * Starting daily targets from a person's details. An estimate from population
  * equations, not a prescription: the coach or the person can override it.
  */
-export function computeTargets(details: Details, year: number): Targets {
+export function computeTargets(
+  details: Details,
+  year: number,
+  unit: EnergyUnit = 'kJ',
+): Targets {
   const aim = aimOf(details)
   const resting = restingEnergyKj(details, year)
   const maintenance = resting * ACTIVITY_FACTOR[details.activity]
@@ -118,10 +122,24 @@ export function computeTargets(details: Details, year: number): Targets {
       : Math.max(proteinPerKg(aim), CARE_PROTEIN_G_PER_KG)
 
   return {
-    energyKj: Math.round(energyKj / 100) * 100,
+    energyKj: roundEnergy(energyKj, unit),
     proteinG: Math.round((referenceKg * perKg) / 5) * 5,
   }
 }
+
+/**
+ * An estimate rounded to the nearest hundred in the unit the person reads,
+ * since 2629 kcal claims a precision the equations do not have.
+ */
+function roundEnergy(kj: number, unit: EnergyUnit): number {
+  return unit === 'kJ'
+    ? Math.round(kj / 100) * 100
+    : Math.round(kcalToKj(Math.round(kjToKcal(kj) / 100) * 100))
+}
+
+// Rounding to a hundred Calories can land a target just under a floor
+// worked out in kilojoules. That much is rounding, not a deficit.
+const ROUNDING_SLACK_KJ = kcalToKj(50)
 
 // Targets set by hand must still be plausible daily figures.
 const TARGET_LIMITS = {
@@ -160,7 +178,7 @@ export function targetsProblem(
   }
   if (details !== null) {
     const floor = energyFloorKj(details, year)
-    if (targets.energyKj < floor) {
+    if (targets.energyKj < floor - ROUNDING_SLACK_KJ) {
       return details.lifeStage === 'none'
         ? `Energy target must be at least ${floor} kJ. Going lower needs a doctor or dietitian`
         : `Energy target must be at least ${floor} kJ ${STAGE_REASON[details.lifeStage]}`
