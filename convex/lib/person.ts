@@ -40,8 +40,25 @@ export const lifeStage = v.union(
   v.literal('none'),
   v.literal('pregnant'),
   v.literal('breastfeeding'),
+  // A pregnancy ended in about the last three months, by a birth or a
+  // loss, and the person is not breastfeeding.
+  v.literal('postpartum'),
 )
 export type LifeStage = Infer<typeof lifeStage>
+
+/** A life stage as the coach is told it. */
+export const STAGE_TEXT: Record<Exclude<LifeStage, 'none'>, string> = {
+  pregnant: 'pregnant',
+  breastfeeding: 'breastfeeding',
+  postpartum: 'recently pregnant and not breastfeeding',
+}
+
+/** A life stage as the reason for a limit: "at least 8000 kJ ...". */
+export const STAGE_REASON: Record<Exclude<LifeStage, 'none'>, string> = {
+  pregnant: 'while pregnant',
+  breastfeeding: 'while breastfeeding',
+  postpartum: 'this soon after a pregnancy',
+}
 
 export const ACTIVITY_LABELS: Record<Activity, string> = {
   sedentary: 'Mostly sitting',
@@ -157,21 +174,26 @@ const HEALTHY_BMI = { min: 18.5, max: 25, maxFrom65: 27 } as const
 export type WeightSuggestion = {
   goal: Exclude<Goal, 'train'>
   // The usual healthy weight range for this height, or null when the
-  // range does not apply: under 18, or pregnant.
+  // range does not apply: under 18, pregnant or recently pregnant.
   range: { minKg: number; maxKg: number } | null
 }
 
 /**
  * A weight goal to offer someone who is not sure. A rule of thumb from
  * height and weight, so it is a suggestion to accept or ignore. It never
- * proposes losing weight to someone under 18, pregnant or underweight.
+ * proposes losing weight to someone under 18, pregnant, recently pregnant
+ * or underweight.
  */
 export function suggestWeightGoal(
   details: Pick<Details, 'heightCm' | 'weightKg' | 'birthYear' | 'lifeStage'>,
   year: number,
 ): WeightSuggestion {
   const age = ageIn(year, details.birthYear)
-  if (age < 18 || details.lifeStage === 'pregnant') {
+  if (
+    age < 18 ||
+    details.lifeStage === 'pregnant' ||
+    details.lifeStage === 'postpartum'
+  ) {
     return { goal: 'maintain', range: null }
   }
   const metres = details.heightCm / 100
@@ -187,6 +209,14 @@ export function suggestWeightGoal(
         ? 'lose'
         : 'maintain'
   return { goal, range }
+}
+
+/** Below the usual healthy range for their height. */
+export function isUnderweight(
+  details: Pick<Details, 'heightCm' | 'weightKg'>,
+): boolean {
+  const metres = details.heightCm / 100
+  return details.weightKg < HEALTHY_BMI.min * metres * metres
 }
 
 export function ageIn(year: number, birthYear: number): number {

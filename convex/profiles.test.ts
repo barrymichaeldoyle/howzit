@@ -279,6 +279,36 @@ describe('targets', () => {
     })
   })
 
+  it('setLifeStage dates the stage and works the targets out again', async () => {
+    const t = convexTest(schema, modules)
+    const asBarry = t.withIdentity(barry)
+    await asBarry.mutation(api.profiles.completeOnboarding, answers)
+    const profileId = await asBarry.mutation(api.profiles.ensure)
+    const day = answers.day
+
+    expect(
+      await t.mutation(internal.coachData.setLifeStage, {
+        profileId,
+        lifeStage: 'postpartum',
+        day,
+      }),
+    ).toContain('Recorded. Daily targets are now')
+    expect(await asBarry.query(api.profiles.me)).toMatchObject({
+      lifeStage: 'postpartum',
+      lifeStageSince: day,
+      targetsCustom: false,
+    })
+
+    await t.mutation(internal.coachData.setLifeStage, {
+      profileId,
+      lifeStage: 'none',
+      day,
+    })
+    const after = await asBarry.query(api.profiles.me)
+    expect(after?.lifeStage).toBe('none')
+    expect(after?.lifeStageSince).toBeUndefined()
+  })
+
   it('setGoal explains itself before onboarding', async () => {
     const t = convexTest(schema, modules)
     const profileId = await t.withIdentity(barry).mutation(api.profiles.ensure)

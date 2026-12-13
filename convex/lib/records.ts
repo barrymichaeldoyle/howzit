@@ -1,6 +1,6 @@
 import type { Doc } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
-import type { Details } from './person'
+import type { Details, LifeStage } from './person'
 import { refreshDay } from './stats'
 import { computeTargets, type Targets } from './targets'
 
@@ -37,6 +37,21 @@ export function detailsOf(profile: Doc<'profiles'>): Details | null {
     ...(focus === undefined ? {} : { focus }),
     lifeStage,
   }
+}
+
+/**
+ * The field that dates a life stage, for a patch. Empty when the stage is
+ * unchanged, so the day it began is kept.
+ */
+export function stageSince(
+  profile: Doc<'profiles'>,
+  stage: LifeStage,
+  day: string,
+): { lifeStageSince?: string | undefined } {
+  if (stage === (profile.lifeStage ?? 'none')) {
+    return {}
+  }
+  return { lifeStageSince: stage === 'none' ? undefined : day }
 }
 
 export function currentYear(): number {

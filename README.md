@@ -14,6 +14,10 @@ What works today, on iOS:
   from the phone's region.
 - Health conditions, injuries and limited mobility given in onboarding go
   to the coach as notes. They do not change the target formula.
+- Pregnancy, breastfeeding and the three months after a pregnancy do
+  change the formula: no deficit in pregnancy, a gentle one at most in the
+  other two. The coach records when a stage starts or ends. Nobody below
+  the healthy weight range is given a deficit.
 - The coach logs food, training and weigh-ins from a typed message, a
   dictated one or a photo. It remembers allergies, goals and shorthand,
   and can change the targets.
@@ -94,6 +98,7 @@ calling tools:
 | `log_workout`, `delete_workout`            | keep the training log                |
 | `log_weight`                               | store a weigh-in, one per day        |
 | `set_targets`, `set_goal`                  | change the daily targets             |
+| `set_life_stage`                           | record pregnancy and what follows it |
 | `remember`, `forget`                       | keep durable facts about the person  |
 | `add_plan`, `remove_plan`, `complete_plan` | keep the plan, up to 14 days ahead   |
 | `add_routine`, `remove_routine`            | make a plan repeat every week        |

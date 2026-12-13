@@ -7,6 +7,7 @@ import {
   parseEventInput,
   parseFlag,
   parseGoal,
+  parseLifeStage,
   parseLiftInput,
   parsePlanInput,
   parseRoutineInput,
@@ -104,6 +105,11 @@ function standIn(
       return done(
         { ...parseGoal(input) },
         'Goal changed. Targets worked out again.',
+      )
+    case 'set_life_stage':
+      return done(
+        { lifeStage: parseLifeStage(input) },
+        'Recorded. Targets worked out again.',
       )
     case 'remember':
       return done({ text: parseTextField(input, 'fact') }, 'Remembered.')

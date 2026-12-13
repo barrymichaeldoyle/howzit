@@ -143,6 +143,31 @@ describe('computeTargets', () => {
     )
   })
 
+  it('softens the deficit soon after a pregnancy, with no extra energy', () => {
+    const recent = computeTargets(
+      { ...woman, goal: 'lose', lifeStage: 'postpartum' },
+      YEAR,
+    )
+    // 7969 * 0.9 = 7172
+    expect(recent.energyKj).toBe(7200)
+    expect(
+      computeTargets({ ...woman, lifeStage: 'postpartum' }, YEAR).energyKj,
+    ).toBe(computeTargets(woman, YEAR).energyKj)
+    expect(
+      suggestWeightGoal(
+        { ...woman, weightKg: 90, lifeStage: 'postpartum' },
+        YEAR,
+      ),
+    ).toEqual({ goal: 'maintain', range: null })
+  })
+
+  it('gives nobody underweight a deficit', () => {
+    const thin = { ...woman, weightKg: 48 }
+    expect(computeTargets({ ...thin, goal: 'lose' }, YEAR).energyKj).toBe(
+      computeTargets({ ...thin, goal: 'maintain' }, YEAR).energyKj,
+    )
+  })
+
   it('raises protein in pregnancy and while breastfeeding', () => {
     const feeding = computeTargets(
       { ...woman, lifeStage: 'breastfeeding' },

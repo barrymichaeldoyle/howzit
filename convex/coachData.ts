@@ -12,8 +12,14 @@ import { liftText } from './lib/coach'
 import { formatEnergy } from './lib/energy'
 import { EVENT_RECOVERY_DAYS, MAX_EVENTS } from './lib/event'
 import { daysActive } from './lib/game'
-import { ageIn, focus, goal } from './lib/person'
-import { currentYear, detailsOf, recordWeight, targetsFor } from './lib/records'
+import { ageIn, focus, goal, lifeStage } from './lib/person'
+import {
+  currentYear,
+  detailsOf,
+  recordWeight,
+  stageSince,
+  targetsFor,
+} from './lib/records'
 import {
   completePlan as finishPlan,
   fillRoutine,
@@ -288,6 +294,7 @@ export const context = internalQuery({
           ? null
           : {
               ...details,
+              lifeStageSince: profile.lifeStageSince,
               name: profile.name ?? 'this person',
               age: ageIn(Number(day.slice(0, 4)), details.birthYear),
             },
@@ -542,6 +549,31 @@ export const setGoal = internalMutation({
       targetsCustom: false,
     })
     return `Goal changed. ${targetsLine(targets.energyKj, targets.proteinG)}`
+  },
+})
+
+export const setLifeStage = internalMutation({
+  args: { profileId: v.id('profiles'), lifeStage, day: v.string() },
+  handler: async (ctx, args) => {
+    const profile = await ctx.db.get(args.profileId)
+    const details =
+      profile === null
+        ? null
+        : detailsOf({ ...profile, lifeStage: args.lifeStage })
+    if (profile === null || details === null) {
+      return 'This person has not finished setting up their profile.'
+    }
+    // Worked out again, because a stage changes what is safe. A target
+    // set by hand under the old stage does not carry over.
+    const targets = targetsFor(details)
+    await ctx.db.patch(args.profileId, {
+      lifeStage: args.lifeStage,
+      ...stageSince(profile, args.lifeStage, args.day),
+      targetEnergyKj: targets.energyKj,
+      targetProteinG: targets.proteinG,
+      targetsCustom: false,
+    })
+    return `Recorded. ${targetsLine(targets.energyKj, targets.proteinG)}`
   },
 })
 

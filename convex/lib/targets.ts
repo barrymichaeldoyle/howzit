@@ -1,5 +1,13 @@
 import { kcalToKj } from './energy'
-import { aimOf, ageIn, type Activity, type Aim, type Details } from './person'
+import {
+  aimOf,
+  ageIn,
+  type Activity,
+  type Aim,
+  type Details,
+  isUnderweight,
+  STAGE_REASON,
+} from './person'
 
 export type Targets = { energyKj: number; proteinG: number }
 
@@ -53,7 +61,8 @@ function proteinPerKg(aim: Aim): number {
 // a middle figure.
 const PREGNANCY_EXTRA_KJ = 1200
 const BREASTFEEDING_EXTRA_KJ = 1700
-const BREASTFEEDING_LOSE_FACTOR = 0.9
+// The most weight loss asked of someone breastfeeding or recently pregnant.
+const GENTLE_LOSE_FACTOR = 0.9
 const CARE_PROTEIN_G_PER_KG = 1.3
 
 // Common lower bounds for unsupervised eating: 1200 and 1500 kcal.
@@ -84,12 +93,18 @@ export function computeTargets(details: Details, year: number): Targets {
   if (details.lifeStage === 'pregnant') {
     // No deficit and no surplus target in pregnancy, whatever the goal.
     energyKj = maintenance + PREGNANCY_EXTRA_KJ
-  } else if (details.lifeStage === 'breastfeeding') {
-    const factor =
-      aim.weight === 'down' ? BREASTFEEDING_LOSE_FACTOR : energyFactor(aim)
-    energyKj = (maintenance + BREASTFEEDING_EXTRA_KJ) * factor
   } else {
-    energyKj = maintenance * energyFactor(aim)
+    const losing = aim.weight === 'down'
+    const factor =
+      losing && isUnderweight(details)
+        ? // Nobody below the healthy range is given a deficit.
+          1
+        : losing && details.lifeStage !== 'none'
+          ? GENTLE_LOSE_FACTOR
+          : energyFactor(aim)
+    const extra =
+      details.lifeStage === 'breastfeeding' ? BREASTFEEDING_EXTRA_KJ : 0
+    energyKj = (maintenance + extra) * factor
   }
   energyKj = Math.max(energyKj, resting, FLOOR_KJ[details.sex])
 
@@ -116,8 +131,8 @@ const TARGET_LIMITS = {
 
 /**
  * The lowest energy target a person may set by hand. In pregnancy that is
- * the computed target, so nobody can set a deficit. While breastfeeding it
- * is the gentle deficit `computeTargets` allows.
+ * the computed target, so nobody can set a deficit. While breastfeeding or
+ * soon after a pregnancy it is the gentle deficit `computeTargets` allows.
  */
 export function energyFloorKj(details: Details, year: number): number {
   if (details.lifeStage === 'none') {
@@ -148,7 +163,7 @@ export function targetsProblem(
     if (targets.energyKj < floor) {
       return details.lifeStage === 'none'
         ? `Energy target must be at least ${floor} kJ. Going lower needs a doctor or dietitian`
-        : `Energy target must be at least ${floor} kJ while ${details.lifeStage}`
+        : `Energy target must be at least ${floor} kJ ${STAGE_REASON[details.lifeStage]}`
     }
   }
   if (

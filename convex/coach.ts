@@ -9,6 +9,7 @@ import {
   parseEventInput,
   parseFlag,
   parseGoal,
+  parseLifeStage,
   parseLiftInput,
   parsePlanInput,
   parseRoutineInput,
@@ -144,6 +145,12 @@ async function runTool(
       return await ctx.runMutation(internal.coachData.setGoal, {
         profileId,
         ...parseGoal(input),
+      })
+    case 'set_life_stage':
+      return await ctx.runMutation(internal.coachData.setLifeStage, {
+        profileId,
+        lifeStage: parseLifeStage(input),
+        day: today,
       })
     case 'remember':
       return await ctx.runMutation(internal.coachData.remember, {

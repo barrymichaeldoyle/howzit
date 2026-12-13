@@ -15,8 +15,15 @@ import {
   LIMITS,
   reminders,
   sex,
+  type LifeStage,
 } from './lib/person'
-import { currentYear, detailsOf, recordWeight, targetsFor } from './lib/records'
+import {
+  currentYear,
+  detailsOf,
+  recordWeight,
+  stageSince,
+  targetsFor,
+} from './lib/records'
 import { refreshDay } from './lib/stats'
 import { targetsProblem } from './lib/targets'
 
@@ -51,7 +58,7 @@ function checkDetails(args: {
   activity: 'sedentary' | 'light' | 'moderate' | 'active'
   goal: 'lose' | 'maintain' | 'gain' | 'train'
   focus?: ('muscle' | 'event')[]
-  lifeStage: 'none' | 'pregnant' | 'breastfeeding'
+  lifeStage: LifeStage
 }) {
   const details = {
     sex: args.sex,
@@ -66,8 +73,8 @@ function checkDetails(args: {
       args.focus === undefined
         ? undefined
         : FOCUSES.filter((one) => args.focus?.includes(one)),
-    // Only asked of women, so anything else is stored as none.
-    lifeStage: args.sex === 'female' ? args.lifeStage : ('none' as const),
+    // Asked of everyone who did not answer male.
+    lifeStage: args.sex === 'male' ? ('none' as const) : args.lifeStage,
   }
   const problem = detailsProblem(details, new Date().getUTCFullYear())
   if (problem !== null) {
@@ -132,6 +139,7 @@ export const completeOnboarding = mutation({
     const targets = targetsFor(details)
     await ctx.db.patch(profile._id, {
       ...details,
+      ...stageSince(profile, details.lifeStage, args.day),
       name,
       energyUnit: args.energyUnit,
       targetEnergyKj: targets.energyKj,
@@ -176,7 +184,11 @@ export const updateDetails = mutation({
     if (profile.onboardedAt === undefined) {
       throw new ConvexError('Finish setting up your profile first')
     }
-    await ctx.db.patch(profile._id, { ...details, name })
+    await ctx.db.patch(profile._id, {
+      ...details,
+      ...stageSince(profile, details.lifeStage, args.day),
+      name,
+    })
     // Hand-set targets survive an edit only while they still clear the
     // safety floor for the new details. Becoming pregnant, say, must not
     // leave an old deficit in force.

@@ -37,6 +37,7 @@ import {
   cmToFeetInches,
   detailsProblem,
   feetInchesToCm,
+  isUnderweight,
   kgToLb,
   lbToKg,
   LIMITS,
@@ -129,11 +130,25 @@ const ACTIVITIES: { value: Activity; detail: string }[] = [
   { value: 'moderate', detail: 'Exercise three to five times a week' },
   { value: 'active', detail: 'Physical job or hard training most days' },
 ]
-const STAGES: { value: LifeStage; label: string }[] = [
-  { value: 'none', label: 'Neither' },
+const STAGES: { value: LifeStage; label: string; detail?: string }[] = [
+  { value: 'none', label: 'None of these' },
   { value: 'pregnant', label: 'Pregnant' },
-  { value: 'breastfeeding', label: 'Breastfeeding' },
+  {
+    value: 'breastfeeding',
+    label: 'Breastfeeding',
+    detail: 'However long ago the birth was',
+  },
+  {
+    value: 'postpartum',
+    label: 'Recently pregnant',
+    detail: 'A birth or a loss in the last 3 months, and not breastfeeding',
+  },
 ]
+
+/** Whether the pregnancy question is put to someone. Only men skip it. */
+function asksStage(sex: Sex | null): boolean {
+  return sex === 'female' || sex === 'unspecified'
+}
 const UNITS: { value: EnergyUnit; label: string; detail: string }[] = [
   {
     value: 'kJ',
@@ -146,8 +161,8 @@ const UNITS: { value: EnergyUnit; label: string; detail: string }[] = [
     detail: 'Also written kcal. On labels in most other countries',
   },
 ]
-// Had a baby in the last year, which only some people are asked.
-const POSTPARTUM = 'Had a baby in the last year'
+// Offered to everyone who is asked the pregnancy question.
+const FEMALE_IDEAS = ['Menopause or perimenopause', 'Trying for a baby']
 const NOTE_GROUPS = [
   {
     title: 'Food',
@@ -167,7 +182,9 @@ const NOTE_GROUPS = [
       'High blood pressure',
       'High cholesterol',
       'Thyroid condition',
-      POSTPARTUM,
+      'Weight-loss medication',
+      'History of an eating disorder',
+      ...FEMALE_IDEAS,
     ],
   },
   {
@@ -194,7 +211,7 @@ const TITLES: Record<Step, string> = {
   age: 'How old are you?',
   body: 'Your height and weight',
   activity: 'How active are you?',
-  stage: 'Are you pregnant or breastfeeding?',
+  stage: 'Is any of this you?',
   notes: 'Anything I should know?',
   unit: 'How do you count energy?',
   summary: 'Your starting targets',
@@ -214,7 +231,8 @@ const HINTS: Partial<Record<Step, string>> = {
   sex: 'Energy needs differ between bodies, so this brings your targets closer. "Rather not say" uses a middle figure.',
   age: 'Energy needs change with age, so this counts too.',
   body: 'Your real numbers are what make the targets yours. A recent guess is fine, and you can update your weight whenever you like.',
-  stage: 'Both change how much energy you need.',
+  stage:
+    'Each changes how much energy you need and how fast it is safe to change weight. Tell me in the chat when it changes.',
   focus: 'Pick any that fit, or none.',
   notes:
     'Tap any that fit, then add detail in your own words. I work around them when I coach. Leave it empty if there is nothing.',
@@ -314,7 +332,7 @@ function toDetails(
     focus: answers.focus,
     sex,
     activity,
-    lifeStage: sex === 'female' ? answers.lifeStage : 'none',
+    lifeStage: asksStage(sex) ? answers.lifeStage : 'none',
     birthYear: year - number(answers.age),
     ...measures(answers),
   }
@@ -370,7 +388,7 @@ function Questions({
     'age',
     'body',
     'activity',
-    ...(answers.sex === 'female' ? (['stage'] as const) : []),
+    ...(asksStage(answers.sex) ? (['stage'] as const) : []),
     'goal',
     'focus',
     ...(editing ? [] : (['notes', 'unit'] as const)),
@@ -416,9 +434,9 @@ function Questions({
   }
   const next = () => {
     if (editing) {
-      // Each answer returns to the summary. Choosing female is the
-      // exception, because it adds a question.
-      go(step === 'sex' && answers.sex === 'female' ? 'stage' : 'summary')
+      // Each answer returns to the summary. An answer that brings the
+      // pregnancy question with it is the exception.
+      go(step === 'sex' && asksStage(answers.sex) ? 'stage' : 'summary')
       return
     }
     go(steps[index + 1] ?? 'summary')
@@ -447,7 +465,7 @@ function Questions({
     void Haptics.selectionAsync()
     set(change)
     const to = editing
-      ? change.sex === 'female'
+      ? change.sex !== undefined && asksStage(change.sex)
         ? 'stage'
         : 'summary'
       : (steps[index + 1] ?? 'summary')
@@ -554,8 +572,9 @@ function Questions({
                       heightCm,
                       weightKg,
                       birthYear: year - age,
-                      lifeStage:
-                        answers.sex === 'female' ? answers.lifeStage : 'none',
+                      lifeStage: asksStage(answers.sex)
+                        ? answers.lifeStage
+                        : 'none',
                     },
                     year,
                   ),
@@ -703,10 +722,11 @@ function Questions({
       ))
       break
     case 'stage':
-      body = STAGES.map(({ value, label }) => (
+      body = STAGES.map(({ value, label, detail }) => (
         <Option
           key={value}
           label={label}
+          {...(detail === undefined ? {} : { detail })}
           selected={answers.lifeStage === value}
           onPress={() => choose({ lifeStage: value })}
         />
@@ -733,7 +753,7 @@ function Questions({
             const open = ideas.filter(
               (idea) =>
                 !answers.notes.includes(idea) &&
-                (idea !== POSTPARTUM || answers.sex === 'female') &&
+                (!FEMALE_IDEAS.includes(idea) || asksStage(answers.sex)) &&
                 answers.notes.length + idea.length + 2 <= LIMITS.notes.max,
             )
             if (open.length === 0) {
@@ -814,11 +834,11 @@ function Questions({
           label: 'Activity',
           value: ACTIVITY_LABELS[details.activity],
         },
-        ...(details.sex === 'female'
+        ...(asksStage(details.sex)
           ? [
               {
                 to: 'stage' as const,
-                label: 'Pregnant or breastfeeding',
+                label: 'Pregnancy and birth',
                 value:
                   STAGES.find(({ value }) => value === details.lifeStage)
                     ?.label ?? '',
@@ -887,10 +907,26 @@ function Questions({
               ? 'You set your own targets, so they stay as they are. These are what your answers work out to.'
               : 'Worked out from your answers. It is a starting point, not medical advice. Ask the coach to change it at any time.'}
           </ThemedText>
-          {details.lifeStage !== 'none' && (
+          {details.lifeStage === 'postpartum' ? (
             <ThemedText themeColor="textSecondary">
-              Your target allows extra energy and does not aim for fast weight
-              loss. Check any change to how you eat with your doctor or midwife.
+              Your target does not aim for fast weight loss while your body
+              recovers. Leave cutting back and hard training until your doctor
+              or midwife clears you, and tell me in the chat as things change.
+            </ThemedText>
+          ) : (
+            details.lifeStage !== 'none' && (
+              <ThemedText themeColor="textSecondary">
+                Your target allows extra energy and does not aim for fast weight
+                loss. Check any change to how you eat with your doctor or
+                midwife, and tell me in the chat when this changes.
+              </ThemedText>
+            )
+          )}
+          {details.goal === 'lose' && isUnderweight(details) && (
+            <ThemedText themeColor="textSecondary">
+              You are below the usual healthy range for your height, so this
+              target holds your weight and does not lower it. Talk to your
+              doctor before trying to lose more.
             </ThemedText>
           )}
           {care && (

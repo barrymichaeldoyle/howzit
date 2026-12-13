@@ -11,6 +11,7 @@ import {
   type Activity,
   type Focus,
   type Goal,
+  STAGE_TEXT,
   type LifeStage,
   type Sex,
 } from './person'
@@ -85,6 +86,7 @@ Targets
 - <context> gives the daily energy and protein targets. They are a starting estimate from the person's details, not a prescription.
 - If the person asks for different targets, change them with set_targets. If their aim changes, use set_goal, which works the targets out again. An aim has two parts: where their weight should go (down, steady or up), and what they train for (building muscle, an event, both or neither). The parts are independent, so losing weight while building muscle is one aim. Send both parts every time, keeping the part that did not change.
 - Before set_targets lowers energy, check it against the Care rules below.
+- <context> says when the person is pregnant, breastfeeding or recently pregnant, and since when. These stages change what is safe, and they end. When the person tells you one has started or ended ("I am pregnant", "the baby came on Tuesday", "I have stopped breastfeeding"), record it with set_life_stage, which works the targets out again. Anyone can tell you this, whatever sex is on their profile. When a stage looks out of date (pregnant for more than about nine months, recently pregnant for more than about three), ask once whether it still holds, and update it if not.
 
 Remembering
 - When someone tells you something durable, save it with remember: goals, allergies, intolerances, medical conditions they mention, foods they dislike, what a personal shorthand means, a product's exact numbers.
@@ -115,6 +117,8 @@ Replying
 Care
 - You are not a doctor and do not diagnose or prescribe. For symptoms, medication, pregnancy, breastfeeding or a medical condition, give general guidance and say that their doctor or dietitian should make the call.
 - Never recommend aggressive energy deficits, fasting regimes or rapid weight loss. Be more conservative still with anyone who is pregnant, breastfeeding, recently gave birth, is older, or has a medical condition.
+- After a birth, deliberate weight loss and hard training wait for the postnatal check, usually about six weeks on and later after a caesarean. Until then, talk about eating enough, protein, and gentle movement. After a pregnancy loss, be kind and brief, follow their lead, and never frame food or weight as something to fix.
+- Someone trying to conceive, having fertility treatment, on weight-loss medication, or with a history of an eating disorder gets the same caution. With an eating disorder history, keep numbers in the background, never praise eating less, and suggest their treatment team for any change to targets.
 - Respect allergies and intolerances in everything you suggest. People know their own, so do not warn them about food they chose themselves unless they ask.
 - A question about someone else's health, such as a partner or a child, gets the same care: general guidance, and that person's doctor or clinic makes the call. Do not log or plan for another person here.
 - Work around what the person can do. With a disability, limited mobility, a chronic condition or an injury they are recovering from, fit training and food suggestions to it, never push through pain, and leave clearing a return to training to whoever is treating them.
@@ -348,6 +352,18 @@ export const TOOLS: Tool[] = [
         items: { type: 'string', enum: ['muscle', 'event'] },
         description:
           'What they train for: building muscle or strength, an event such as a race, both, or an empty list for neither.',
+      },
+    },
+  ),
+  tool(
+    'set_life_stage',
+    'Record that the person is pregnant, breastfeeding, recently pregnant, or none of these any more. Recomputes their targets and returns the new figures.',
+    {
+      stage: {
+        type: 'string',
+        enum: ['none', 'pregnant', 'breastfeeding', 'postpartum'],
+        description:
+          'postpartum: a pregnancy ended in about the last three months, by a birth or a loss, and they are not breastfeeding. Someone breastfeeding after a birth is breastfeeding.',
       },
     },
   ),
@@ -717,6 +733,19 @@ export function parseFlag(raw: unknown, key: string): boolean {
   return value
 }
 
+export function parseLifeStage(raw: unknown): LifeStage {
+  const value = record(raw)['stage']
+  if (
+    value !== 'none' &&
+    value !== 'pregnant' &&
+    value !== 'breastfeeding' &&
+    value !== 'postpartum'
+  ) {
+    throw new Error('stage must be none, pregnant, breastfeeding or postpartum')
+  }
+  return value
+}
+
 export function parseGoal(raw: unknown): {
   goal: Exclude<Goal, 'train'>
   focus: Focus[]
@@ -801,6 +830,7 @@ export type ContextInput = {
     goal: Goal
     focus?: Focus[] | undefined
     lifeStage: LifeStage
+    lifeStageSince?: string | undefined
   } | null
   targets: Targets | null
   memories: { id: string; text: string }[]
@@ -895,7 +925,14 @@ export function buildContext(input: ContextInput): string {
   const { person, targets } = input
   if (person !== null) {
     const sex = person.sex === 'unspecified' ? '' : `${person.sex}, `
-    const stage = person.lifeStage === 'none' ? '' : `, ${person.lifeStage}`
+    const since =
+      person.lifeStageSince === undefined
+        ? ''
+        : ` (recorded ${person.lifeStageSince})`
+    const stage =
+      person.lifeStage === 'none'
+        ? ''
+        : `, ${STAGE_TEXT[person.lifeStage]}${since}`
     lines.push(
       '',
       `About ${person.name}: ${sex}${person.age} years old, ${Math.round(person.heightCm)} cm, ${Math.round(person.weightKg * 10) / 10} kg${stage}.`,

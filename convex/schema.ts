@@ -24,6 +24,9 @@ export default defineSchema({
     // What they train for beside the weight goal, see `aimOf`.
     focus: v.optional(v.array(focus)),
     lifeStage: v.optional(lifeStage),
+    // The day the life stage was last changed, so a stale one can be
+    // noticed. Absent for `none` and on older profiles.
+    lifeStageSince: v.optional(v.string()),
     // Daily targets, see `lib/targets.ts`. `targetsCustom` is set once the
     // person or the coach overrides the computed figures, and stops later
     // weigh-ins from recomputing them.
