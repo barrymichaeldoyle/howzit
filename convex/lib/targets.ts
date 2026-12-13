@@ -192,3 +192,11 @@ export function targetsProblem(
   }
   return null
 }
+
+/**
+ * A protein target as the band it really is: 5 g either side. The rings
+ * still count towards the middle, since they need one number.
+ */
+export function proteinRange(proteinG: number): { min: number; max: number } {
+  return { min: Math.max(0, proteinG - 5), max: proteinG + 5 }
+}

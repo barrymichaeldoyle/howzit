@@ -443,8 +443,9 @@ pnpm ship:update "Fix the summary line for kcal users"
   new backend functions, and keep the backend compatible with the
   builds people still have.
 - Builds 9 and earlier have no update support and stay as they are.
-- Not covered: source maps for an update are not uploaded to Sentry, so
-  a crash in updated code shows minified frames.
+- The script then uploads the update's source maps to Sentry, so a crash
+  in updated code has readable frames. It uses `SENTRY_AUTH_TOKEN`, or
+  the Sentry CLI's login when that is unset.
 
 ## Forcing an update
 

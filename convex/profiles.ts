@@ -122,6 +122,27 @@ export const setEnergyUnit = mutation({
  * Saves the answers from onboarding, sets starting targets and opens the
  * conversation with a greeting from the coach.
  */
+/** Free text from the person, trimmed and within the limit. */
+function cleanNotes(raw: string | undefined): string {
+  const notes = (raw ?? '').trim()
+  if (notes.length > LIMITS.notes.max) {
+    throw new ConvexError(
+      `Keep your notes under ${LIMITS.notes.max} characters`,
+    )
+  }
+  return notes
+}
+
+/** Fields to patch, where an empty text removes the field. */
+function kept(texts: { notes?: string; moves?: string }) {
+  return Object.fromEntries(
+    Object.entries(texts).map(([key, text]) => [
+      key,
+      text === '' ? undefined : text,
+    ]),
+  ) as { notes?: string | undefined; moves?: string | undefined }
+}
+
 /** What they wrote about a life stage, trimmed. Empty with no stage. */
 function cleanStageNotes(stage: LifeStage, raw: string | undefined): string {
   const notes = stage === 'none' ? '' : (raw ?? '').trim()
@@ -147,7 +168,7 @@ export const completeOnboarding = mutation({
   args: {
     ...detailsArgs,
     energyUnit,
-    // Free text: allergies, conditions, foods to avoid. Kept as a memory.
+    // Free text: allergies, conditions, foods to avoid.
     notes: v.string(),
     // Free text about a pregnancy, birth or breastfeeding. Also a memory.
     stageNotes: v.optional(v.string()),
@@ -161,19 +182,9 @@ export const completeOnboarding = mutation({
     }
     const name = cleanName(args.name)
     const details = checkDetails(args)
-    const notes = args.notes.trim()
-    if (notes.length > LIMITS.notes.max) {
-      throw new ConvexError(
-        `Keep your notes under ${LIMITS.notes.max} characters`,
-      )
-    }
+    const notes = cleanNotes(args.notes)
     const stageNotes = cleanStageNotes(details.lifeStage, args.stageNotes)
-    const moves = (args.moves ?? '').trim()
-    if (moves.length > LIMITS.notes.max) {
-      throw new ConvexError(
-        `Keep your notes under ${LIMITS.notes.max} characters`,
-      )
-    }
+    const moves = cleanNotes(args.moves)
     const profile = await requireProfile(ctx)
     if (profile.onboardedAt !== undefined) {
       throw new ConvexError('You have already set up your profile')
@@ -184,6 +195,7 @@ export const completeOnboarding = mutation({
       ...details,
       ...stageSince(profile, details.lifeStage, args.day),
       name,
+      ...kept({ notes, moves }),
       energyUnit: args.energyUnit,
       targetEnergyKj: targets.energyKj,
       targetProteinG: targets.proteinG,
@@ -195,18 +207,6 @@ export const completeOnboarding = mutation({
       kg: details.weightKg,
     })
     await refreshDay(ctx, profile._id, args.day)
-    if (notes !== '') {
-      await ctx.db.insert('memories', {
-        profileId: profile._id,
-        text: `Told me when signing up: ${notes}`,
-      })
-    }
-    if (moves !== '') {
-      await ctx.db.insert('memories', {
-        profileId: profile._id,
-        text: `Told me when signing up, about exercise: ${moves}`,
-      })
-    }
     if (details.lifeStage !== 'none' && stageNotes !== '') {
       await ctx.db.insert('memories', {
         profileId: profile._id,
@@ -233,8 +233,15 @@ export const completeOnboarding = mutation({
  * a weigh-in for `day`.
  */
 export const updateDetails = mutation({
-  // `stageNotes` is optional so builds from before the box still save.
-  args: { ...detailsArgs, day: v.string(), stageNotes: v.optional(v.string()) },
+  // The free-text fields are optional so builds from before them still
+  // save. Left out means unchanged. Empty means cleared.
+  args: {
+    ...detailsArgs,
+    day: v.string(),
+    stageNotes: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    moves: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
     if (!isDay(args.day) || !isCurrentDay(args.day, Date.now())) {
       throw new ConvexError('Check the date and time on your phone')
@@ -250,6 +257,10 @@ export const updateDetails = mutation({
       ...details,
       ...stageSince(profile, details.lifeStage, args.day),
       name,
+      ...kept({
+        ...(args.notes === undefined ? {} : { notes: cleanNotes(args.notes) }),
+        ...(args.moves === undefined ? {} : { moves: cleanNotes(args.moves) }),
+      }),
     })
     // Hand-set targets survive an edit only while they still clear the
     // safety floor for the new details. Becoming pregnant, say, must not
@@ -371,5 +382,39 @@ export const reworkTargets = internalMutation({
       }
     }
     return changed
+  },
+})
+
+const SIGNUP_NOTES = 'Told me when signing up: '
+const SIGNUP_MOVES = 'Told me when signing up, about exercise: '
+
+/**
+ * Moves what people wrote when signing up out of the coach's memories and
+ * onto their profile, where they can now edit it. Run once:
+ *
+ *   npx convex run profiles:liftSignupNotes --prod
+ */
+export const liftSignupNotes = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    let moved = 0
+    for await (const memory of ctx.db.query('memories')) {
+      const field = memory.text.startsWith(SIGNUP_MOVES)
+        ? ('moves' as const)
+        : memory.text.startsWith(SIGNUP_NOTES)
+          ? ('notes' as const)
+          : null
+      const profile = field === null ? null : await ctx.db.get(memory.profileId)
+      if (field === null || profile === null || profile[field] !== undefined) {
+        continue
+      }
+      const prefix = field === 'moves' ? SIGNUP_MOVES : SIGNUP_NOTES
+      await ctx.db.patch(profile._id, {
+        [field]: memory.text.slice(prefix.length),
+      })
+      await ctx.db.delete(memory._id)
+      moved += 1
+    }
+    return moved
   },
 })

@@ -51,7 +51,7 @@ import {
   type Sex,
   type WeightSuggestion,
 } from '@/convex/lib/person'
-import { computeTargets } from '@/convex/lib/targets'
+import { computeTargets, proteinRange } from '@/convex/lib/targets'
 import {
   useCompleteOnboarding,
   useProfile,
@@ -340,8 +340,8 @@ function fromProfile(
     activity: profile.activity ?? null,
     lifeStage: profile.lifeStage ?? 'none',
     stageNotes: '',
-    moves: '',
-    notes: '',
+    moves: profile.moves ?? '',
+    notes: profile.notes ?? '',
     // A new profile is created in kilojoules, which is nobody's choice yet.
     energyUnit: editing ? profile.energyUnit : units.energyUnit,
   }
@@ -430,10 +430,10 @@ function Questions({
     'activity',
     ...(asksStage(answers.sex) ? (['stage'] as const) : []),
     // Before the goal, so what they say here can shape how it is asked.
-    ...(editing ? [] : (['notes'] as const)),
+    'notes',
     'goal',
     'focus',
-    ...(editing ? [] : (['moves'] as const)),
+    'moves',
     ...(editing ? [] : (['unit'] as const)),
     'summary',
   ]
@@ -537,7 +537,12 @@ function Questions({
           ? { stageNotes: answers.stageNotes }
           : {}
       if (editing) {
-        await updateDetails({ ...shared, ...stageNotes })
+        await updateDetails({
+          ...shared,
+          ...stageNotes,
+          notes: answers.notes,
+          moves: answers.moves,
+        })
         router.back()
       } else {
         await completeOnboarding({
@@ -985,6 +990,19 @@ function Questions({
               .join(', ') || 'Nothing in particular',
         },
       ]
+      rows.push(
+        {
+          to: 'moves',
+          label: 'Exercise',
+          value: answers.moves.trim() || 'Nothing yet',
+        },
+        {
+          to: 'notes',
+          label: 'Food, health and anything else',
+          value: answers.notes.trim() || 'Nothing yet',
+        },
+      )
+      const protein = proteinRange(targets.proteinG)
       const care = CARE_IDEAS.some((idea) => answers.notes.includes(idea))
       body = (
         <>
@@ -1001,7 +1019,7 @@ function Questions({
                     <ThemedText type="small" themeColor="textSecondary">
                       {label}
                     </ThemedText>
-                    <ThemedText>{value}</ThemedText>
+                    <ThemedText numberOfLines={2}>{value}</ThemedText>
                   </View>
                   <Icon name="forward" color={theme.textSecondary} />
                 </Card>
@@ -1015,7 +1033,7 @@ function Questions({
               <ThemedText type="small" themeColor="textSecondary">
                 Energy a day
               </ThemedText>
-              <ThemedText type="figure">
+              <ThemedText type="figure" numberOfLines={1} adjustsFontSizeToFit>
                 {formatEnergy(targets.energyKj, answers.energyUnit)}
               </ThemedText>
             </Card>
@@ -1023,7 +1041,9 @@ function Questions({
               <ThemedText type="small" themeColor="textSecondary">
                 Protein a day
               </ThemedText>
-              <ThemedText type="figure">{targets.proteinG} g</ThemedText>
+              <ThemedText type="figure" numberOfLines={1} adjustsFontSizeToFit>
+                {`${protein.min}-${protein.max}\u00A0g`}
+              </ThemedText>
             </Card>
           </View>
           <ThemedText themeColor="textSecondary">

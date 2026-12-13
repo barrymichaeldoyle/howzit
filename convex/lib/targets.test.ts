@@ -13,7 +13,12 @@ import {
   suggestWeightGoal,
 } from './person'
 import { kjToKcal } from './energy'
-import { computeTargets, restingEnergyKj, targetsProblem } from './targets'
+import {
+  computeTargets,
+  proteinRange,
+  restingEnergyKj,
+  targetsProblem,
+} from './targets'
 
 const YEAR = 2026
 const man: Details = {
@@ -325,5 +330,12 @@ describe('rounding to the unit shown', () => {
       const targets = computeTargets(details, YEAR, 'kcal')
       expect(targetsProblem(targets, details, YEAR)).toBeNull()
     }
+  })
+})
+
+describe('proteinRange', () => {
+  it('is 5 g either side of the target', () => {
+    expect(proteinRange(135)).toEqual({ min: 130, max: 140 })
+    expect(proteinRange(0)).toEqual({ min: 0, max: 5 })
   })
 })

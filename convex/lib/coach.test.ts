@@ -283,6 +283,26 @@ describe('buildContext', () => {
     expect(context).toContain('Total today: 2302 kJ, 54 g protein')
   })
 
+  it('passes on what the person wrote on their profile', () => {
+    const context = buildContext({
+      ...empty,
+      person: {
+        name: 'Barry',
+        age: 35,
+        sex: 'male',
+        heightCm: 180,
+        weightKg: 85,
+        activity: 'light',
+        goal: 'lose',
+        lifeStage: 'none',
+        notes: 'No pork',
+        moves: 'Padel on Tuesdays',
+      },
+    })
+    expect(context).toContain('They want you to know: No pork')
+    expect(context).toContain('How they like to exercise: Padel on Tuesdays')
+  })
+
   it('says when a recorded life stage has outlasted itself', () => {
     const woman = {
       name: 'Thandi',

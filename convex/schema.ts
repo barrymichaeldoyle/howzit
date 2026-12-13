@@ -27,6 +27,10 @@ export default defineSchema({
     // The day the life stage was last changed, so a stale one can be
     // noticed. Absent for `none` and on older profiles.
     lifeStageSince: v.optional(v.string()),
+    // In their own words, from onboarding and editable in Profile: what
+    // the coach should know, and how they like to exercise.
+    notes: v.optional(v.string()),
+    moves: v.optional(v.string()),
     // Daily targets, see `lib/targets.ts`. `targetsCustom` is set once the
     // person or the coach overrides the computed figures, and stops later
     // weigh-ins from recomputing them.

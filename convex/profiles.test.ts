@@ -80,12 +80,11 @@ describe('onboarding', () => {
       goal: 'lose',
       targetEnergyKj: 8800,
       targetProteinG: 135,
+      notes: 'Allergic to peanuts',
     })
     expect(profile?.onboardedAt).toBeTypeOf('number')
-
-    expect(await asBarry.query(api.memories.list)).toMatchObject([
-      { text: 'Told me when signing up: Allergic to peanuts' },
-    ])
+    // Their own words live on the profile, where they can edit them.
+    expect(await asBarry.query(api.memories.list)).toEqual([])
     expect(await asBarry.query(api.days.weights)).toEqual([
       { day: '2026-12-11', kg: 85 },
     ])
@@ -277,17 +276,58 @@ describe('targets', () => {
     expect((await asBarry.query(api.profiles.me))?.targetEnergyKj).toBe(9000)
   })
 
-  it('what they say about exercise when signing up is remembered', async () => {
+  it('their own words are kept on the profile and can be edited', async () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)
     await asBarry.mutation(api.profiles.completeOnboarding, {
       ...answers,
       moves: ' Padel, Gym membership ',
     })
-    const memories = await asBarry.query(api.memories.list)
-    expect(memories.map((memory) => memory.text)).toContain(
-      'Told me when signing up, about exercise: Padel, Gym membership',
+    expect((await asBarry.query(api.profiles.me))?.moves).toBe(
+      'Padel, Gym membership',
     )
+    // An older build sends neither field, which changes nothing.
+    await asBarry.mutation(api.profiles.updateDetails, details)
+    expect((await asBarry.query(api.profiles.me))?.moves).toBe(
+      'Padel, Gym membership',
+    )
+    await asBarry.mutation(api.profiles.updateDetails, {
+      ...details,
+      moves: 'Running',
+      notes: '',
+    })
+    const profile = await asBarry.query(api.profiles.me)
+    expect(profile?.moves).toBe('Running')
+    expect(profile?.notes).toBeUndefined()
+  })
+
+  it('signup notes kept as memories move onto the profile', async () => {
+    const t = convexTest(schema, modules)
+    const asBarry = t.withIdentity(barry)
+    await asBarry.mutation(api.profiles.completeOnboarding, {
+      ...answers,
+      notes: '',
+    })
+    const profileId = await asBarry.mutation(api.profiles.ensure)
+    await t.run(async (ctx) => {
+      await ctx.db.insert('memories', {
+        profileId,
+        text: 'Told me when signing up: No pork',
+      })
+      await ctx.db.insert('memories', {
+        profileId,
+        text: 'Told me when signing up, about exercise: Padel',
+      })
+      await ctx.db.insert('memories', { profileId, text: 'Likes oats' })
+    })
+    expect(await t.mutation(internal.profiles.liftSignupNotes)).toBe(2)
+    expect(await asBarry.query(api.profiles.me)).toMatchObject({
+      notes: 'No pork',
+      moves: 'Padel',
+    })
+    expect(await asBarry.query(api.memories.list)).toMatchObject([
+      { text: 'Likes oats' },
+    ])
   })
 
   it('a changed weight in the details is stored as a weigh-in', async () => {

@@ -1,3 +1,4 @@
+import { proteinRange } from '@/convex/lib/targets'
 import { useClerk, useUser } from '@clerk/expo'
 import { Stack, useRouter } from 'expo-router'
 import { useState } from 'react'
@@ -80,6 +81,7 @@ function TargetsCard({ profile }: { profile: Profile }) {
       }),
     )
 
+  const band = proteinRange(targetProteinG)
   return (
     <Card style={styles.card}>
       <ThemedText type="heading">Daily targets</ThemedText>
@@ -126,7 +128,8 @@ function TargetsCard({ profile }: { profile: Profile }) {
       ) : (
         <>
           <ThemedText>
-            {formatEnergy(targetEnergyKj, unit)} and {targetProteinG} g protein
+            {formatEnergy(targetEnergyKj, unit)} and {band.min} to {band.max} g
+            protein
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             {profile.targetsCustom === true
