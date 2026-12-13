@@ -563,6 +563,9 @@ export const setLifeStage = internalMutation({
     if (profile === null || details === null) {
       return 'This person has not finished setting up their profile.'
     }
+    if (details.sex !== 'female' && args.lifeStage !== 'none') {
+      return 'Not recorded. Pregnancy and breastfeeding targets need the sex on their profile to be female, which they can change under Profile.'
+    }
     // Worked out again, because a stage changes what is safe. A target
     // set by hand under the old stage does not carry over.
     const targets = targetsFor(details)

@@ -15,6 +15,7 @@ import {
   LIMITS,
   reminders,
   sex,
+  STAGE_TEXT,
   type LifeStage,
 } from './lib/person'
 import {
@@ -73,8 +74,8 @@ function checkDetails(args: {
       args.focus === undefined
         ? undefined
         : FOCUSES.filter((one) => args.focus?.includes(one)),
-    // Asked of everyone who did not answer male.
-    lifeStage: args.sex === 'male' ? ('none' as const) : args.lifeStage,
+    // Only asked of women, so anything else is stored as none.
+    lifeStage: args.sex === 'female' ? args.lifeStage : ('none' as const),
   }
   const problem = detailsProblem(details, new Date().getUTCFullYear())
   if (problem !== null) {
@@ -117,6 +118,8 @@ export const completeOnboarding = mutation({
     energyUnit,
     // Free text: allergies, conditions, foods to avoid. Kept as a memory.
     notes: v.string(),
+    // Free text about a pregnancy, birth or breastfeeding. Also a memory.
+    stageNotes: v.optional(v.string()),
     day: v.string(),
   },
   handler: async (ctx, args) => {
@@ -127,6 +130,13 @@ export const completeOnboarding = mutation({
     const details = checkDetails(args)
     const notes = args.notes.trim()
     if (notes.length > LIMITS.notes.max) {
+      throw new ConvexError(
+        `Keep your notes under ${LIMITS.notes.max} characters`,
+      )
+    }
+    const stageNotes =
+      details.lifeStage === 'none' ? '' : (args.stageNotes ?? '').trim()
+    if (stageNotes.length > LIMITS.notes.max) {
       throw new ConvexError(
         `Keep your notes under ${LIMITS.notes.max} characters`,
       )
@@ -156,6 +166,13 @@ export const completeOnboarding = mutation({
       await ctx.db.insert('memories', {
         profileId: profile._id,
         text: `Told me when signing up: ${notes}`,
+      })
+    }
+    if (details.lifeStage !== 'none' && stageNotes !== '') {
+      // Dated, because how long ago a birth was is most of what it means.
+      await ctx.db.insert('memories', {
+        profileId: profile._id,
+        text: `Told me on ${args.day}, when signing up as ${STAGE_TEXT[details.lifeStage]}: ${stageNotes}`,
       })
     }
     await ctx.db.insert('messages', {

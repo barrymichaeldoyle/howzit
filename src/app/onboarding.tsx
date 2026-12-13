@@ -14,6 +14,7 @@ import {
 } from 'react-native'
 import Animated, {
   Easing,
+  FadeInDown,
   FadeInLeft,
   FadeInRight,
   FadeOut,
@@ -90,6 +91,8 @@ type Answers = {
   weight: string
   activity: Activity | null
   lifeStage: LifeStage
+  // The person's own account of their pregnancy, birth or feeding.
+  stageNotes: string
   notes: string
   energyUnit: EnergyUnit
 }
@@ -145,9 +148,18 @@ const STAGES: { value: LifeStage; label: string; detail?: string }[] = [
   },
 ]
 
-/** Whether the pregnancy question is put to someone. Only men skip it. */
+/** Whether the pregnancy question is put to someone. */
 function asksStage(sex: Sex | null): boolean {
-  return sex === 'female' || sex === 'unspecified'
+  return sex === 'female'
+}
+
+// What to write about each stage, as a prompt in the empty box.
+const STAGE_PROMPTS: Record<Exclude<LifeStage, 'none'>, string> = {
+  pregnant: 'For example: due in March, first baby, bad morning sickness',
+  breastfeeding:
+    'For example: baby is 4 months old, feeding about half formula',
+  postpartum:
+    'For example: caesarean 4 weeks ago, some complications, not cleared to train yet',
 }
 const UNITS: { value: EnergyUnit; label: string; detail: string }[] = [
   {
@@ -161,8 +173,8 @@ const UNITS: { value: EnergyUnit; label: string; detail: string }[] = [
     detail: 'Also written kcal. On labels in most other countries',
   },
 ]
-// Offered to everyone who is asked the pregnancy question.
-const FEMALE_IDEAS = ['Menopause or perimenopause', 'Trying for a baby']
+// Only offered to women.
+const FEMALE_IDEAS = ['Menopause or perimenopause']
 const NOTE_GROUPS = [
   {
     title: 'Food',
@@ -235,13 +247,16 @@ const HINTS: Partial<Record<Step, string>> = {
     'Each changes how much energy you need and how fast it is safe to change weight. Tell me in the chat when it changes.',
   focus: 'Pick any that fit, or none.',
   notes:
-    'Tap any that fit, then add detail in your own words. I work around them when I coach. Leave it empty if there is nothing.',
+    'Say it in your own words, in as much detail as you like. The more I know about your situation, the better I can fit my advice to it. The buttons are shortcuts.',
 }
 
 /** A weight in the units the person reads. */
 function weightText(kg: number, metric: boolean): string {
   return metric ? `${Math.round(kg)} kg` : `${Math.round(kgToLb(kg))} lb`
 }
+
+// Words in the notes that mean a healthy-range verdict could do harm.
+const NO_VERDICT = /eating disorder|anorexi|bulimi|binge/i
 
 /** Help for someone who does not know which way their weight should go. */
 function suggestionText(
@@ -301,6 +316,7 @@ function fromProfile(
           ),
     activity: profile.activity ?? null,
     lifeStage: profile.lifeStage ?? 'none',
+    stageNotes: '',
     notes: '',
     // A new profile is created in kilojoules, which is nobody's choice yet.
     energyUnit: editing ? profile.energyUnit : units.energyUnit,
@@ -389,9 +405,11 @@ function Questions({
     'body',
     'activity',
     ...(asksStage(answers.sex) ? (['stage'] as const) : []),
+    // Before the goal, so what they say here can shape how it is asked.
+    ...(editing ? [] : (['notes'] as const)),
     'goal',
     'focus',
-    ...(editing ? [] : (['notes', 'unit'] as const)),
+    ...(editing ? [] : (['unit'] as const)),
     'summary',
   ]
   // The list changes with the answers, so the place is kept by name.
@@ -416,7 +434,7 @@ function Questions({
       weightKg >= LIMITS.weightKg.min &&
       weightKg <= LIMITS.weightKg.max,
     activity: answers.activity !== null,
-    stage: true,
+    stage: answers.stageNotes.length <= LIMITS.notes.max,
     notes: answers.notes.length <= LIMITS.notes.max,
     unit: true,
     summary: details !== null && problem === null,
@@ -496,6 +514,9 @@ function Questions({
           ...shared,
           energyUnit: answers.energyUnit,
           notes: answers.notes,
+          ...(details.lifeStage !== 'none' && answers.stageNotes.trim() !== ''
+            ? { stageNotes: answers.stageNotes }
+            : {}),
         })
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
         router.replace('/')
@@ -566,20 +587,22 @@ function Questions({
                 Not sure?
               </ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                {suggestionText(
-                  suggestWeightGoal(
-                    {
-                      heightCm,
-                      weightKg,
-                      birthYear: year - age,
-                      lifeStage: asksStage(answers.sex)
-                        ? answers.lifeStage
-                        : 'none',
-                    },
-                    year,
-                  ),
-                  answers.metric,
-                )}
+                {NO_VERDICT.test(answers.notes)
+                  ? 'There is no right answer here. Pick what feels closest, or stay about the same, and we can work it out in the chat. What your treatment team says comes first.'
+                  : suggestionText(
+                      suggestWeightGoal(
+                        {
+                          heightCm,
+                          weightKg,
+                          birthYear: year - age,
+                          lifeStage: asksStage(answers.sex)
+                            ? answers.lifeStage
+                            : 'none',
+                        },
+                        year,
+                      ),
+                      answers.metric,
+                    )}
               </ThemedText>
             </View>
           )}
@@ -722,15 +745,62 @@ function Questions({
       ))
       break
     case 'stage':
-      body = STAGES.map(({ value, label, detail }) => (
-        <Option
-          key={value}
-          label={label}
-          {...(detail === undefined ? {} : { detail })}
-          selected={answers.lifeStage === value}
-          onPress={() => choose({ lifeStage: value })}
-        />
-      ))
+      body = (
+        <>
+          {STAGES.map(({ value, label, detail }) => (
+            <Option
+              key={value}
+              label={label}
+              {...(detail === undefined ? {} : { detail })}
+              selected={answers.lifeStage === value}
+              onPress={() => {
+                // Everything but "none" has a story worth telling, so those
+                // stay on the question and open a box for it.
+                if (value === 'none' || editing) {
+                  choose({ lifeStage: value })
+                } else {
+                  void Haptics.selectionAsync()
+                  set({ lifeStage: value })
+                  // The box opens below the fold on a small screen.
+                  setTimeout(
+                    () => scroll.current?.scrollToEnd({ animated: true }),
+                    CHOSEN_MS,
+                  )
+                }
+              }}
+            />
+          ))}
+          {answers.lifeStage !== 'none' && !editing && (
+            <Animated.View
+              entering={FadeInDown.duration(ARRIVE_MS).easing(EASE_OUT)}
+              style={styles.group}
+            >
+              <ThemedText type="label">Tell me more, if you like</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Every pregnancy and birth is different. What you write here is
+                what lets me fit my advice to yours.
+              </ThemedText>
+              <TextInput
+                accessibilityLabel="More about your pregnancy or birth"
+                value={answers.stageNotes}
+                onChangeText={(stageNotes) => set({ stageNotes })}
+                placeholder={STAGE_PROMPTS[answers.lifeStage]}
+                placeholderTextColor={theme.textSecondary}
+                selectionColor={theme.accent}
+                multiline
+                maxLength={LIMITS.notes.max}
+                style={[
+                  styles.notes,
+                  {
+                    color: theme.text,
+                    backgroundColor: theme.backgroundElement,
+                  },
+                ]}
+              />
+            </Animated.View>
+          )}
+        </>
+      )
       break
     case 'notes':
       body = (
@@ -739,7 +809,7 @@ function Questions({
             accessibilityLabel="Anything I should know"
             value={answers.notes}
             onChangeText={(notes) => set({ notes })}
-            placeholder="For example: allergic to shellfish, no pork"
+            placeholder="For example: allergic to shellfish, no pork, knee surgery in March and still in physio"
             placeholderTextColor={theme.textSecondary}
             selectionColor={theme.accent}
             multiline

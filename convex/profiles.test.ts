@@ -286,6 +286,20 @@ describe('targets', () => {
     const profileId = await asBarry.mutation(api.profiles.ensure)
     const day = answers.day
 
+    // Not for a profile that says male.
+    expect(
+      await t.mutation(internal.coachData.setLifeStage, {
+        profileId,
+        lifeStage: 'pregnant',
+        day,
+      }),
+    ).toContain('Not recorded')
+    await asBarry.mutation(api.profiles.updateDetails, {
+      ...details,
+      sex: 'female',
+      day,
+    })
+
     expect(
       await t.mutation(internal.coachData.setLifeStage, {
         profileId,

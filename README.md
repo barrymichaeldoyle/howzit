@@ -16,7 +16,8 @@ What works today, on iOS:
   to the coach as notes. They do not change the target formula.
 - Pregnancy, breastfeeding and the three months after a pregnancy do
   change the formula: no deficit in pregnancy, a gentle one at most in the
-  other two. The coach records when a stage starts or ends. Nobody below
+  other two. Only women are asked, with a free-text box for the details.
+  The coach records when a stage starts or ends. Nobody below
   the healthy weight range is given a deficit.
 - The coach logs food, training and weigh-ins from a typed message, a
   dictated one or a photo. It remembers allergies, goals and shorthand,
