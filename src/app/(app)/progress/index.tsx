@@ -6,7 +6,7 @@ import { Card } from '@/components/card'
 import { Field } from '@/components/field'
 import { Icon, type IconName } from '@/components/icon'
 import { BadgesCard } from '@/components/badges'
-import { DaysLogged, LevelBar } from '@/components/level'
+import { DaysLogged } from '@/components/level'
 import { LineChart } from '@/components/line-chart'
 import { Screen } from '@/components/screen'
 import { Segmented } from '@/components/segmented'
@@ -254,11 +254,6 @@ export default function ProgressScreen() {
               {game.days.thisWeek} this week
             </ThemedText>
           </View>
-          <LevelBar level={game.level} />
-          <ThemedText type="small" themeColor="textSecondary">
-            Points come from logging, reaching protein, landing close to your
-            energy target, training and weighing in.
-          </ThemedText>
         </Card>
       )}
 

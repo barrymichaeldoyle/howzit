@@ -95,8 +95,8 @@ function Medal({ cheer, still }: { cheer: Cheer; still: boolean }) {
 const MAX_QUEUE = 3
 
 /**
- * A banner over every tab for the moment something is earned: a badge, a
- * level, a round number of days logged. It compares each update with the one before,
+ * A banner over every tab for the moment something is earned: a badge or
+ * a round number of days logged. It compares each update with the one before,
  * so it only cheers for things that happen while the app is open, and
  * never replays old ones on launch.
  */
@@ -107,29 +107,20 @@ export function Celebration() {
   const game = useGame(useToday())
   const [queue, setQueue] = useState<Cheer[]>([])
   const before = useRef<{
-    level: number
     days: number
     badges: Set<string>
   } | null>(null)
 
-  const level = game?.level.level
-  const levelTitle = game?.level.title
   const days = game?.days.total
   const earned = game?.badges.filter((badge) => badge.earned)
   const earnedKey = earned?.map((badge) => badge.id).join(',')
 
   useEffect(() => {
-    if (
-      level === undefined ||
-      days === undefined ||
-      earned === undefined ||
-      levelTitle === undefined
-    ) {
+    if (days === undefined || earned === undefined) {
       return
     }
     const was = before.current
     before.current = {
-      level,
       days,
       badges: new Set(earned.map((badge) => badge.id)),
     }
@@ -148,16 +139,6 @@ export function Celebration() {
         })
       }
     }
-    if (level > was.level) {
-      cheers.push({
-        key: `level-${level}`,
-        kind: 'Level up',
-        title: `Level ${level}: ${levelTitle}`,
-        detail:
-          'Points from logging, protein, training and weigh-ins got you here.',
-        art: { icon: 'star' },
-      })
-    }
     if (days > was.days && DAY_MILESTONES.has(days)) {
       cheers.push({
         key: `days-${days}`,
@@ -175,7 +156,7 @@ export function Celebration() {
     }
     // `earnedKey` stands in for `earned`, which is a new array every render.
     // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
-  }, [level, levelTitle, days, earnedKey])
+  }, [days, earnedKey])
 
   const showing = queue[0]
   const showingKey = showing?.key

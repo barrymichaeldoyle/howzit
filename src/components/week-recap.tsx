@@ -13,14 +13,15 @@ const LABELS: Record<WinKey, string> = {
 }
 
 function comparison(recap: WeekRecap): string {
-  const change = recap.xp - recap.previousXp
-  if (recap.previousXp === 0) {
-    return `${recap.xp} points earned.`
+  const wins = `${recap.total} win${recap.total === 1 ? '' : 's'}`
+  const change = recap.total - recap.previousTotal
+  if (recap.previousTotal === 0) {
+    return `${wins} in the week.`
   }
   if (change === 0) {
-    return `${recap.xp} points, the same as the week before.`
+    return `${wins}, the same as the week before.`
   }
-  return `${recap.xp} points, ${Math.abs(change)} ${change > 0 ? 'more' : 'fewer'} than the week before.`
+  return `${wins}, ${Math.abs(change)} ${change > 0 ? 'more' : 'fewer'} than the week before.`
 }
 
 /** Last week in four numbers: how many days earned each win. */

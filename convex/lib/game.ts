@@ -1,4 +1,6 @@
-// The game layer: days logged, daily wins, levels and badges. All of it is
+// The game layer: days logged, daily wins and badges. Levels and points
+// are still worked out for app versions that show them, and nothing newer
+// does. All of it is
 // worked out from one small row per day, so it stays cheap to recompute.
 //
 // What earns a win is chosen with care. Logging, eating enough protein and
@@ -112,8 +114,11 @@ export type WeekRecap = {
   to: string
   // How many of the seven days earned each win.
   wins: Record<WinKey, number>
+  // All four added up, and the same for the week before, to compare.
+  total: number
+  previousTotal: number
+  // Points. No longer shown. Kept for app versions that still read them.
   xp: number
-  // Points in the week before, to compare with.
   previousXp: number
 }
 
@@ -133,6 +138,8 @@ export function weekRecap(stats: DayStat[], today: string): WeekRecap | null {
   const from = shift(to, -6)
   const previousFrom = shift(from, -7)
   const wins = { logged: 0, protein: 0, energy: 0, trained: 0 }
+  let total = 0
+  let previousTotal = 0
   let xp = 0
   let previousXp = 0
   for (const stat of stats) {
@@ -140,13 +147,18 @@ export function weekRecap(stats: DayStat[], today: string): WeekRecap | null {
       const earned = dayWins(stat)
       for (const key of WIN_KEYS) {
         wins[key] += earned[key] ? 1 : 0
+        total += earned[key] ? 1 : 0
       }
       xp += dayXp(stat)
     } else if (stat.day >= previousFrom && stat.day < from) {
+      const earned = dayWins(stat)
+      previousTotal += WIN_KEYS.filter((key) => earned[key]).length
       previousXp += dayXp(stat)
     }
   }
-  return xp === 0 ? null : { from, to, wins, xp, previousXp }
+  return xp === 0
+    ? null
+    : { from, to, wins, total, previousTotal, xp, previousXp }
 }
 
 const LEVEL_TITLES = [

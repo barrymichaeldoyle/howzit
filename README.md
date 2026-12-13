@@ -23,7 +23,7 @@ What works today, on iOS:
   dictated one or a photo. It remembers allergies, goals and shorthand,
   and can change the targets.
 - Today shows the coach's latest reply, the day against its targets,
-  today's food and training log, the plan, four daily wins and a level.
+  today's food and training log, the plan and four daily wins.
   A message box at the bottom of Today sends to the coach, so logging a
   meal never needs a second screen. Progress charts the last 7 or 28
   days, the weight trend and the badges.
@@ -271,19 +271,23 @@ like "I have entered the half marathon on 21 February".
 - The coach knows general training practice. It does not know a race's
   route or cut-off times, and it never promises a finishing time.
 
-## Days logged, levels and badges
+## Days logged, wins and badges
 
 The rules are pure functions in `convex/lib/game.ts`.
 
 - A day has four wins: logged anything, reached 90% of the protein
-  target, landed between 80% and 110% of the energy target, and trained.
-  Eating far under the target does not earn the energy win.
-- Points: 10 for logging, 15 each for protein, energy and training, 5 for
-  a weigh-in. Level `L` starts at `50 * L * (L - 1)` points.
+  target, landed inside the day's energy range, and trained. Eating far
+  under the target does not earn the energy win.
+- There are no levels or points in the app. They were removed in
+  December 2026 (issue #1) because wins, days logged and badges already
+  said the same thing. `dayXp` and `levelFor` still run so that app
+  versions from before the change keep working. Delete them, and `level`
+  and `xp` in `game.summary`, once no build older than that is in use.
+- The Monday recap compares the week's wins with the week before.
 - The app counts days with something logged, in total and this week. It
   keeps no streak, so a missed day takes nothing away. Four badges mark
   3, 7, 14 and 30 days logged in total.
-- 16 badges come from counts of those wins. Points and badges are
+- 16 badges come from counts of those wins. Badges are
   computed from the log each time, so deleting an entry can take them
   back.
 

@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef } from 'react'
 import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import { Card } from '@/components/card'
 import { Icon, type IconName } from '@/components/icon'
@@ -27,11 +27,9 @@ function countWins(wins: Wins): number {
 type WinsCardProps = {
   wins: Wins
   live: boolean
-  // Shown under the medallions, for the level.
-  children?: ReactNode
 }
 
-export function WinsCard({ wins, live, children }: WinsCardProps) {
+export function WinsCard({ wins, live }: WinsCardProps) {
   const theme = useTheme()
   // At large text sizes four labels no longer fit across, so the
   // medallions go two by two.
@@ -90,7 +88,6 @@ export function WinsCard({ wins, live, children }: WinsCardProps) {
           )
         })}
       </View>
-      {children}
     </Card>
   )
 }

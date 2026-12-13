@@ -15,7 +15,6 @@ import { Icon } from '@/components/icon'
 import { MAX_WAITING, waitingBehind } from '@/convex/lib/chat'
 import { CoachNote } from '@/components/coach-note'
 import { Composer, type Starter } from '@/components/composer'
-import { LevelBar } from '@/components/level'
 import { LogList } from '@/components/log-list'
 import { PlanList, type PlanItem } from '@/components/plan-list'
 import { WeekRecapCard } from '@/components/week-recap'
@@ -721,13 +720,7 @@ export default function TodayScreen() {
           </View>
         )}
 
-      {wins !== null && !future && (
-        <WinsCard wins={wins} live={back === 0}>
-          {back === 0 && game !== undefined && game !== null && (
-            <LevelBar level={game.level} />
-          )}
-        </WinsCard>
-      )}
+      {wins !== null && !future && <WinsCard wins={wins} live={back === 0} />}
     </Screen>
   )
 }

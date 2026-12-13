@@ -189,6 +189,8 @@ describe('weekRecap', () => {
       from: '2026-12-07',
       to: '2026-12-13',
       wins: { logged: 3, protein: 2, energy: 3, trained: 1 },
+      total: 9,
+      previousTotal: 3,
       xp: 40 + 55 + 25,
       previousXp: 40,
     })

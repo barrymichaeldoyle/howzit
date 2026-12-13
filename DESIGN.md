@@ -197,8 +197,9 @@ Today, and the message box is pinned to the bottom of the screen. A person
 says what they ate, the coach logs it, and the rings sweep to the new value.
 There are no forms and no food search on the home screen.
 
-Rewards are counts that only grow. Days logged, wins, levels and badges fill
-in with medal yellow. Nothing marks a missed day, and there is no streak
+Rewards are counts that only grow. Days logged, wins and badges fill in
+with medal yellow. There are no levels and no points: a second score on
+top of those told the person nothing new. Nothing marks a missed day, and there is no streak
 anywhere in the app.
 
 **Key Characteristics:**
@@ -235,8 +236,7 @@ meaning.
 ### Tertiary
 
 - **Medal Yellow** (`medal`, #FFD60A dark, #FFCC00 light): fills earned
-  wins, earned badges, the level bar, ticked plan items and the celebration
-  banner. Content on it uses `onMedal` (#1F1700 dark, #3D2A00 light).
+  wins, earned badges, ticked plan items and the celebration banner. Content on it uses `onMedal` (#1F1700 dark, #3D2A00 light).
 - **Gold** (`gold`, #FFD60A dark, #946000 light): the text-safe form of the
   medal hue, for counts of earned things such as "3 of 4" and "12 days
   logged". It sits on `goldSoft` (#332B00 dark, #FFF1CC light) in the days
@@ -317,7 +317,7 @@ widen their gap to 16pt. A section heading sits 8pt (`two`) above its card.
 
 Today runs in a fixed order: the date, coach note, the two rings side by
 side in one card, food log, training and weight, events coming up, plan,
-then wins with the level bar. The previous and next day buttons sit in the
+then wins. The previous and next day buttons sit in the
 navigation bar. The composer is docked under the scroll view and rides up
 with the keyboard. Content blurs away under the navigation bar, which is
 the system's doing, and a 24pt fade in the background colour softens it
@@ -417,13 +417,12 @@ is counted from the top of the range. A third line names the kind of day
 range moved. The fill sweeps over 700ms with an exponential ease out
 when the coach logs something.
 
-### Wins, level and badges
+### Wins and badges
 
 Four 52pt medallions: earned ones are medal-filled with an `onMedal` glyph,
 unearned ones a 2pt `track` outline with a `textSecondary` glyph. A newly
 earned medallion swells to 1.12 and settles, with a success haptic. The
-level bar is 8pt tall, `track` with a medal fill. The days logged chip is a
-36pt `goldSoft` pill with `gold` text.
+days logged chip is a 36pt `goldSoft` pill with `gold` text.
 
 Badges are medals in a grid, three across and two at large text sizes, each
 64pt with its name under it. A badge shows the icon of its group: food
@@ -454,17 +453,16 @@ read out as one summary sentence.
 
 ### Celebration
 
-A medal-yellow banner that drops in under the status bar when a badge,
-level or day milestone is earned while the app is open. A sheen runs across
+A medal-yellow banner that drops in under the status bar when a badge or
+day milestone is earned while the app is open. A sheen runs across
 the yellow, lighter at the top left and deeper at the bottom right, and
 stays inside the medal hue. It reads in three steps, all in `onMedal`: a
-small capitals line naming the kind ("Badge earned", "Level up",
-"Milestone"), the title in `heading` type, and a line on what was done and
+small capitals line naming the kind ("Badge earned" or "Milestone"), the
+title in `heading` type, and a line on what was done and
 why it counts.
 
 On the left sits a 52pt medal in the inverted pair, `onMedal` with a medal
-icon. A badge shows its own medal art. A level shows a star and a day
-milestone a calendar. The banner slides down over 340ms, the medal grows
+icon. A badge shows its own medal art and a day milestone a calendar. The banner slides down over 340ms, the medal grows
 from half size 140ms later, and a small sparkle glints once at its corner.
 Nothing overshoots. With reduced motion everything fades in. A success
 haptic marks the banner and a light tap marks the medal landing. It stays
