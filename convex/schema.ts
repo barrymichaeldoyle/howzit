@@ -2,7 +2,17 @@ import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
 import { energyUnit } from './lib/energy'
 import { healthFigures } from './lib/health'
-import { activity, focus, goal, lifeStage, reminders, sex } from './lib/person'
+import {
+  activity,
+  alcohol,
+  focus,
+  goal,
+  lifeStage,
+  reminders,
+  sex,
+  sleepKind,
+  smoking,
+} from './lib/person'
 import { planKind, weekday } from './lib/plan'
 
 export default defineSchema({
@@ -31,6 +41,13 @@ export default defineSchema({
     // the coach should know, and how they like to exercise.
     notes: v.optional(v.string()),
     moves: v.optional(v.string()),
+    // How they sleep, drink and smoke, with their own words on each. Asked
+    // so the coach has the context, never to score them.
+    sleep: v.optional(sleepKind),
+    sleepNotes: v.optional(v.string()),
+    alcohol: v.optional(alcohol),
+    smoking: v.optional(smoking),
+    habitNotes: v.optional(v.string()),
     // Daily targets, see `lib/targets.ts`. `targetsCustom` is set once the
     // person or the coach overrides the computed figures, and stops later
     // weigh-ins from recomputing them.

@@ -36,6 +36,82 @@ export const focus = v.union(
 export type Focus = Infer<typeof focus>
 export const FOCUSES: Focus[] = ['muscle', 'event']
 
+// How the person usually sleeps, by their own account. It tells the coach
+// whether a short night is a one-off or just how life is at the moment.
+export const sleepKind = v.union(
+  v.literal('fine'),
+  // Short or broken most nights: a baby, pain, stress.
+  v.literal('broken'),
+  // No pattern to it: shift work, travel, on call.
+  v.literal('varies'),
+)
+export type SleepKind = Infer<typeof sleepKind>
+export const SLEEP_TEXT: Record<SleepKind, string> = {
+  fine: 'usually sleeps well enough',
+  broken: 'usually sleeps short or broken nights',
+  varies: 'sleeps at changing times, with no steady pattern',
+}
+
+export const alcohol = v.union(
+  v.literal('none'),
+  v.literal('sometimes'),
+  v.literal('weekly'),
+  v.literal('daily'),
+)
+export type Alcohol = Infer<typeof alcohol>
+export const ALCOHOL_TEXT: Record<Alcohol, string> = {
+  none: 'does not drink',
+  sometimes: 'drinks now and then',
+  weekly: 'drinks most weeks',
+  daily: 'drinks most days',
+}
+
+export const smoking = v.union(
+  v.literal('no'),
+  v.literal('yes'),
+  v.literal('quit'),
+)
+export type Smoking = Infer<typeof smoking>
+export const SMOKING_TEXT: Record<Smoking, string> = {
+  no: 'does not smoke or vape',
+  yes: 'smokes or vapes',
+  quit: 'quit smoking or vaping recently',
+}
+
+// Sleep, drinking and smoking, as asked in onboarding. All of it optional.
+export const lifestyle = v.object({
+  sleep: v.optional(sleepKind),
+  sleepNotes: v.optional(v.string()),
+  alcohol: v.optional(alcohol),
+  smoking: v.optional(smoking),
+  habitNotes: v.optional(v.string()),
+})
+export type Lifestyle = Infer<typeof lifestyle>
+// The same answers read off a profile, where a missing one is undefined.
+export type LifestyleRead = {
+  [Key in keyof Lifestyle]?: Lifestyle[Key] | undefined
+}
+
+/** The lifestyle answers as lines for the coach. Empty when none given. */
+export function lifestyleLines(life: LifestyleRead): string[] {
+  const lines: string[] = []
+  const own = (notes: string | undefined) =>
+    notes === undefined ? '' : ` In their words: ${notes}`
+  if (life.sleep !== undefined || life.sleepNotes !== undefined) {
+    const kind = life.sleep === undefined ? '' : ` ${SLEEP_TEXT[life.sleep]}.`
+    lines.push(`Sleep:${kind}${own(life.sleepNotes)}`)
+  }
+  const habits = [
+    ...(life.alcohol === undefined ? [] : [ALCOHOL_TEXT[life.alcohol]]),
+    ...(life.smoking === undefined ? [] : [SMOKING_TEXT[life.smoking]]),
+  ]
+  if (habits.length > 0 || life.habitNotes !== undefined) {
+    const said = habits.length === 0 ? '' : ` ${habits.join(', ')}.`
+    lines.push(`Drinking and smoking:${said}${own(life.habitNotes)}`)
+  }
+  return lines
+}
+
 export const lifeStage = v.union(
   v.literal('none'),
   v.literal('pregnant'),

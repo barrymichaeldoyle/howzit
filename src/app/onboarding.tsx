@@ -55,10 +55,13 @@ import {
   LIMITS,
   suggestWeightGoal,
   type Activity,
+  type Alcohol,
   type Details,
   type Focus,
   type LifeStage,
   type Sex,
+  type SleepKind,
+  type Smoking,
   type WeightSuggestion,
 } from '@/convex/lib/person'
 import {
@@ -90,6 +93,8 @@ type Step =
   | 'body'
   | 'activity'
   | 'stage'
+  | 'sleep'
+  | 'habits'
   | 'goal'
   | 'focus'
   | 'moves'
@@ -106,6 +111,8 @@ const STEPS: readonly Step[] = [
   'body',
   'activity',
   'stage',
+  'sleep',
+  'habits',
   'goal',
   'focus',
   'moves',
@@ -135,6 +142,12 @@ type Answers = {
   stageNotes: string
   moves: string
   notes: string
+  // How they sleep, and why when it is not well.
+  sleep: SleepKind | null
+  sleepNotes: string
+  alcohol: Alcohol | null
+  smoking: Smoking | null
+  habitNotes: string
   energyUnit: EnergyUnit
   // The questions Apple Health answered, so each can say where it came from.
   fromHealth: string[]
@@ -190,6 +203,40 @@ const STAGES: { value: LifeStage; label: string; detail?: string }[] = [
     detail: 'A birth or a loss in the last 3 months, and not breastfeeding',
   },
 ]
+
+const SLEEPS: { value: SleepKind; label: string; detail?: string }[] = [
+  { value: 'fine', label: 'Well enough' },
+  {
+    value: 'broken',
+    label: 'Short or broken',
+    detail: 'A baby, pain, stress, or just not enough hours',
+  },
+  {
+    value: 'varies',
+    label: 'It keeps changing',
+    detail: 'Shift work, travel, on call',
+  },
+]
+const ALCOHOLS: { value: Alcohol; label: string }[] = [
+  { value: 'none', label: 'Never' },
+  { value: 'sometimes', label: 'Now and then' },
+  { value: 'weekly', label: 'Most weeks' },
+  { value: 'daily', label: 'Most days' },
+]
+const SMOKINGS: { value: Smoking; label: string }[] = [
+  { value: 'no', label: 'No' },
+  { value: 'yes', label: 'Yes' },
+  { value: 'quit', label: 'Quit recently' },
+]
+
+/** Whether there is something about drinking or smoking to say more on. */
+function hasHabit(answers: Pick<Answers, 'alcohol' | 'smoking'>): boolean {
+  return (
+    (answers.alcohol !== null && answers.alcohol !== 'none') ||
+    answers.smoking === 'yes' ||
+    answers.smoking === 'quit'
+  )
+}
 
 /** Whether the pregnancy question is put to someone. */
 function asksStage(sex: Sex | null): boolean {
@@ -310,6 +357,8 @@ const TITLES: Record<Step, string> = {
   body: 'Your height and weight',
   activity: 'How active are you?',
   stage: 'Is any of this you?',
+  sleep: 'How are you sleeping?',
+  habits: 'Do you drink or smoke?',
   moves: 'How do you like to move?',
   notes: 'Anything I should know?',
   unit: 'How do you count energy?',
@@ -331,6 +380,10 @@ const HINTS: Partial<Record<Step, string>> = {
   age: 'Energy needs change with age.',
   body: 'A recent guess is fine. You can update it any time.',
   stage: 'Each changes what is safe. Tell me in the chat when it changes.',
+  sleep:
+    'Rest changes appetite and how hard to train. If nights are rough, I plan around them.',
+  habits:
+    'No judgement, and you can skip this. Drinks carry energy and smoking changes appetite, so it helps me get your numbers right.',
   focus: 'Pick any that fit, or none.',
   moves: 'Tap any, or say it your way. It shapes the training I suggest.',
   notes: 'In your own words. The more I know, the better I can help.',
@@ -405,6 +458,11 @@ function fromProfile(
     stageNotes: '',
     moves: profile.moves ?? '',
     notes: profile.notes ?? '',
+    sleep: profile.sleep ?? null,
+    sleepNotes: profile.sleepNotes ?? '',
+    alcohol: profile.alcohol ?? null,
+    smoking: profile.smoking ?? null,
+    habitNotes: profile.habitNotes ?? '',
     // A new profile is created in kilojoules, which is nobody's choice yet.
     energyUnit: editing ? profile.energyUnit : units.energyUnit,
     fromHealth: [],
@@ -528,6 +586,8 @@ function Questions({
     'body',
     'activity',
     ...(asksStage(answers.sex) ? (['stage'] as const) : []),
+    'sleep',
+    'habits',
     // Before the goal, so what they say here can shape how it is asked.
     'notes',
     'goal',
@@ -560,6 +620,8 @@ function Questions({
       weightKg <= LIMITS.weightKg.max,
     activity: answers.activity !== null,
     stage: answers.stageNotes.length <= LIMITS.notes.max,
+    sleep: answers.sleepNotes.length <= LIMITS.notes.max,
+    habits: answers.habitNotes.length <= LIMITS.notes.max,
     notes: answers.notes.length <= LIMITS.notes.max,
     moves: answers.moves.length <= LIMITS.notes.max,
     unit: true,
@@ -697,12 +759,23 @@ function Questions({
         details.lifeStage !== 'none' && answers.stageNotes.trim() !== ''
           ? { stageNotes: answers.stageNotes }
           : {}
+      // The reasons only go with an answer they explain.
+      const lifestyle = {
+        ...(answers.sleep === null ? {} : { sleep: answers.sleep }),
+        ...(answers.sleep === null || answers.sleep === 'fine'
+          ? {}
+          : { sleepNotes: answers.sleepNotes }),
+        ...(answers.alcohol === null ? {} : { alcohol: answers.alcohol }),
+        ...(answers.smoking === null ? {} : { smoking: answers.smoking }),
+        ...(hasHabit(answers) ? { habitNotes: answers.habitNotes } : {}),
+      }
       if (editing) {
         await updateDetails({
           ...shared,
           ...stageNotes,
           notes: answers.notes,
           moves: answers.moves,
+          lifestyle,
         })
         router.back()
       } else {
@@ -712,6 +785,7 @@ function Questions({
           notes: answers.notes,
           ...stageNotes,
           ...(answers.moves.trim() === '' ? {} : { moves: answers.moves }),
+          lifestyle,
           evening: isEvening(new Date().getHours()),
         })
         finished.current = true
@@ -811,6 +885,79 @@ function Questions({
         )
       })}
     </>
+  )
+
+  /** A box for the story behind an answer, shown once there is one. */
+  const moreBox = (
+    field: 'sleepNotes' | 'habitNotes',
+    title: string,
+    label: string,
+    placeholder: string,
+  ) => (
+    <Animated.View
+      entering={FadeInDown.duration(ARRIVE_MS).easing(EASE_OUT)}
+      style={styles.group}
+    >
+      <ThemedText type="label">{title}</ThemedText>
+      <TextInput
+        accessibilityLabel={label}
+        value={answers[field]}
+        onChangeText={(text) => set({ [field]: text })}
+        placeholder={placeholder}
+        placeholderTextColor={theme.textSecondary}
+        selectionColor={theme.accent}
+        multiline
+        maxLength={LIMITS.notes.max}
+        style={[
+          styles.notes,
+          { color: theme.text, backgroundColor: theme.backgroundElement },
+        ]}
+      />
+    </Animated.View>
+  )
+
+  /** One question answered by a row of chips. Tapping the lit one clears it. */
+  const choiceRow = <Value extends string>(
+    title: string,
+    options: { value: Value; label: string }[],
+    chosen: Value | null,
+    pick: (value: Value | null) => void,
+  ) => (
+    <View style={styles.group} accessibilityRole="radiogroup">
+      <ThemedText type="label">{title}</ThemedText>
+      <View style={styles.chips}>
+        {options.map(({ value, label }) => {
+          const selected = chosen === value
+          return (
+            <Pressable
+              key={value}
+              accessibilityRole="radio"
+              accessibilityLabel={`${title}: ${label}`}
+              accessibilityState={{ selected }}
+              onPress={() => {
+                void Haptics.selectionAsync()
+                pick(selected ? null : value)
+              }}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: selected
+                    ? theme.accent
+                    : theme.backgroundElement,
+                },
+              ]}
+            >
+              <ThemedText
+                type="label"
+                themeColor={selected ? 'onAccent' : 'text'}
+              >
+                {label}
+              </ThemedText>
+            </Pressable>
+          )
+        })}
+      </View>
+    </View>
   )
 
   let body: ReactNode = null
@@ -1084,6 +1231,66 @@ function Questions({
         </>
       )
       break
+    case 'sleep':
+      body = (
+        <>
+          {SLEEPS.map(({ value, label, detail }) => (
+            <Option
+              key={value}
+              label={label}
+              {...(detail === undefined ? {} : { detail })}
+              selected={answers.sleep === value}
+              onPress={() => {
+                // A rough answer has a reason worth knowing, so it stays
+                // on the question and opens a box for it.
+                if (value === 'fine') {
+                  choose({ sleep: value })
+                } else {
+                  void Haptics.selectionAsync()
+                  set({ sleep: value })
+                  setTimeout(
+                    () => scroll.current?.scrollToEnd({ animated: true }),
+                    CHOSEN_MS,
+                  )
+                }
+              }}
+            />
+          ))}
+          {answers.sleep !== null &&
+            answers.sleep !== 'fine' &&
+            moreBox(
+              'sleepNotes',
+              'What is behind it, if you want to say',
+              'More about your sleep',
+              answers.sleep === 'broken'
+                ? 'For example: newborn, up every three hours'
+                : 'For example: night shifts, two weeks on and two off',
+            )}
+        </>
+      )
+      break
+    case 'habits':
+      body = (
+        <>
+          {choiceRow('Alcohol', ALCOHOLS, answers.alcohol, (alcohol) =>
+            set({ alcohol }),
+          )}
+          {choiceRow(
+            'Smoking or vaping',
+            SMOKINGS,
+            answers.smoking,
+            (smoking) => set({ smoking }),
+          )}
+          {hasHabit(answers) &&
+            moreBox(
+              'habitNotes',
+              'Anything to add, if you want to',
+              'More about drinking or smoking',
+              'For example: a few beers at the weekend, trying to cut down',
+            )}
+        </>
+      )
+      break
     case 'notes':
       body = ideaBox(
         'notes',
@@ -1180,6 +1387,29 @@ function Questions({
         },
       ]
       rows.push(
+        {
+          to: 'sleep',
+          label: 'Sleep',
+          value:
+            SLEEPS.find(({ value }) => value === answers.sleep)?.label ??
+            'Not said',
+        },
+        {
+          to: 'habits',
+          label: 'Drinking and smoking',
+          value:
+            [
+              ALCOHOLS.find(({ value }) => value === answers.alcohol),
+              SMOKINGS.find(({ value }) => value === answers.smoking),
+            ]
+              .map((found, index) =>
+                found === undefined
+                  ? null
+                  : `${index === 0 ? 'Drinks' : 'Smokes'}: ${found.label.toLowerCase()}`,
+              )
+              .filter((text) => text !== null)
+              .join(', ') || 'Not said',
+        },
         {
           to: 'moves',
           label: 'Exercise',
@@ -1409,7 +1639,11 @@ function Questions({
                     : offering
                       ? 'Connect Apple Health'
                       : (step === 'notes' && answers.notes.trim() === '') ||
-                          (step === 'moves' && answers.moves.trim() === '')
+                          (step === 'moves' && answers.moves.trim() === '') ||
+                          (step === 'sleep' && answers.sleep === null) ||
+                          (step === 'habits' &&
+                            answers.alcohol === null &&
+                            answers.smoking === null)
                         ? 'Skip'
                         : step === 'focus' && answers.focus.length === 0
                           ? 'Neither'

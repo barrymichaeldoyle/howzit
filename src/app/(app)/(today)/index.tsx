@@ -503,6 +503,8 @@ export default function TodayScreen() {
           hour={hour}
           logged={loggedToday}
           daysAway={lastActive === null ? null : daysBetween(lastActive, today)}
+          sleepMinutes={day?.health?.sleepMinutes ?? null}
+          {...(profile.sleep === undefined ? {} : { sleep: profile.sleep })}
         />
       )}
 

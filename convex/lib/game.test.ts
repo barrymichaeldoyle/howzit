@@ -131,6 +131,38 @@ describe('badges', () => {
   })
 })
 
+describe('steady weeks', () => {
+  // Mondays: 30 November, 7, 14 and 21 December 2026.
+  const week = (monday: string, days: number) =>
+    Array.from({ length: days }, (_, offset) => {
+      const date = new Date(`${monday}T00:00:00Z`)
+      date.setUTCDate(date.getUTCDate() + offset)
+      return day({ day: date.toISOString().slice(0, 10) })
+    })
+
+  it('counts a week with food logged on five days, and not one with four', () => {
+    const stats = [...week('2026-11-30', 5), ...week('2026-12-07', 4)]
+    expect(countsOf(stats, 0).steadyWeeks).toBe(1)
+    expect(countsOf([...stats, ...week('2026-12-14', 7)], 0).steadyWeeks).toBe(
+      2,
+    )
+  })
+
+  it('does not need the weeks to be in a row, and dates the badge', () => {
+    const stats = [
+      ...week('2026-11-02', 5),
+      ...week('2026-11-16', 5),
+      ...week('2026-11-30', 6),
+      ...week('2026-12-14', 5),
+    ]
+    expect(countsOf(stats, 0).steadyWeeks).toBe(4)
+    const earned = earnedDays(stats, [])
+    // The Friday the fourth week reached five days.
+    expect(earned.get('weeks-4')).toBe('2026-12-18')
+    expect(earned.has('weeks-12')).toBe(false)
+  })
+})
+
 describe('earnedDays', () => {
   it('dates each badge by the day its count was reached', () => {
     const stats = [

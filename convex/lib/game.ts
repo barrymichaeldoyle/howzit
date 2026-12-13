@@ -209,6 +209,18 @@ export type Counts = {
   trainedDays: number
   weighIns: number
   plansDone: number
+  // Monday to Sunday weeks with food logged on `STEADY_DAYS` or more days.
+  steadyWeeks: number
+}
+
+/**
+ * Days of food logged that make a week count as steady. Five, so that a
+ * weekend away or two off days do not cost the week.
+ */
+export const STEADY_DAYS = 5
+
+function mondayOf(day: string): string {
+  return shift(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7))
 }
 
 export function countsOf(stats: DayStat[], plansDone: number): Counts {
@@ -220,9 +232,18 @@ export function countsOf(stats: DayStat[], plansDone: number): Counts {
     trainedDays: 0,
     weighIns: 0,
     plansDone,
+    steadyWeeks: 0,
   }
+  const perWeek = new Map<string, number>()
   for (const stat of stats) {
     const wins = dayWins(stat)
+    if (wins.logged) {
+      const week = mondayOf(stat.day)
+      const days = (perWeek.get(week) ?? 0) + 1
+      perWeek.set(week, days)
+      // Counted once, on the day the week gets there.
+      counts.steadyWeeks += days === STEADY_DAYS ? 1 : 0
+    }
     counts.loggedDays += wins.logged ? 1 : 0
     counts.proteinDays += wins.protein ? 1 : 0
     counts.energyDays += wins.energy ? 1 : 0
@@ -243,6 +264,7 @@ export type BadgeGroup =
   | 'training'
   | 'weight'
   | 'plans'
+  | 'weeks'
 
 const GROUP_OF: Record<keyof Counts, BadgeGroup> = {
   loggedDays: 'days',
@@ -252,6 +274,7 @@ const GROUP_OF: Record<keyof Counts, BadgeGroup> = {
   trainedDays: 'training',
   weighIns: 'weight',
   plansDone: 'plans',
+  steadyWeeks: 'weeks',
 }
 
 type BadgeRule = {
@@ -399,6 +422,32 @@ const BADGE_RULES: BadgeRule[] = [
     count: 'plansDone',
     goal: 10,
   },
+  // The long arc, now that there are no levels: weeks, not days.
+  {
+    id: 'weeks-4',
+    title: 'Steady month',
+    detail: `Log food on ${STEADY_DAYS} or more days in 4 weeks`,
+    cheer:
+      'Four steady weeks. They need not be in a row, and they still add up to a habit.',
+    count: 'steadyWeeks',
+    goal: 4,
+  },
+  {
+    id: 'weeks-12',
+    title: 'Steady season',
+    detail: `Log food on ${STEADY_DAYS} or more days in 12 weeks`,
+    cheer: 'Twelve steady weeks. This is how you eat now, not a phase.',
+    count: 'steadyWeeks',
+    goal: 12,
+  },
+  {
+    id: 'weeks-26',
+    title: 'Half a year',
+    detail: `Log food on ${STEADY_DAYS} or more days in 26 weeks`,
+    cheer: 'Twenty-six steady weeks. Half a year of looking after yourself.',
+    count: 'steadyWeeks',
+    goal: 26,
+  },
 ]
 
 export type Badge = {
@@ -428,10 +477,18 @@ export function earnedDays(
   const earned = new Map<string, string>()
   const ordered = stats.toSorted((a, b) => a.day.localeCompare(b.day))
   const counts = countsOf([], 0)
+  const perWeek = new Map<string, number>()
   for (const stat of ordered) {
     const day = countsOf([stat], 0)
     for (const key of Object.keys(counts) as (keyof Counts)[]) {
       counts[key] += day[key]
+    }
+    // One day alone never makes a week, so weeks are tallied across days.
+    if (day.loggedDays === 1) {
+      const week = mondayOf(stat.day)
+      const days = (perWeek.get(week) ?? 0) + 1
+      perWeek.set(week, days)
+      counts.steadyWeeks += days === STEADY_DAYS ? 1 : 0
     }
     for (const rule of BADGE_RULES) {
       if (

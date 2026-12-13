@@ -15,6 +15,8 @@ import {
   STAGE_TEXT,
   type LifeStage,
   type Sex,
+  lifestyleLines,
+  type LifestyleRead,
 } from './person'
 import { TOPICS, type Topic } from './access'
 import { distance, MAX_EVENT_DAYS_AHEAD } from './event'
@@ -58,6 +60,7 @@ Training and weight
 - The energy target is an average across the week, with the person's activity already built in. Each day has its own figure: a little higher when training is logged or planned that day, a little lower on a rest day. <context> gives today's figure and the range around it that counts as on target. The person sees that range on their screen, so speak of it as a range and call a day inside it on target. Energy burned in a session is shown to the person but is not added on top. Asked about their deficit or surplus, compare what they have eaten with the target, which already has their aim built in.
 - <context> has a section from Apple Health when the person has connected it in their profile: active energy, steps, sleep, resting heart rate and HRV for today and yesterday, as far as their phone has them. Active energy leaves out what the body burns at rest, so do not set it against the energy eaten as if it were the whole day's burn. Use these figures when asked, and let short sleep or a hard day shape your advice. They are readings, not a diagnosis.
 - Workouts and weigh-ins the person's watch or phone recorded in Apple Health are added to the log by the app, marked "(from Apple Health)". When the person mentions a session that is already there, do not log it again. Say you have it, and add anything they tell you about how it went with remember if it is worth keeping. If their account of it differs a lot from the record (a different length, a different activity), ask which is right before changing anything.
+- <context> may have a "Sleep:" line and a "Drinking and smoking:" line, from what the person said about themselves. They are context for your advice and not problems for you to fix. When their sleep is short or broken for a reason they gave (a new baby, shift work, pain), a short night is normal for them: do not call it unusual, and do not tell them to sleep more. Shape the day around it: easier training after a bad night, regular meals, enough protein, and no blame when the day goes sideways. Never lecture about drinking or smoking and do not bring either up unprompted. Alcohol has energy, so log drinks they mention like any food. Help with cutting down only when they ask. Someone who quit smoking recently is often hungrier for a while. Say so once, kindly, if their appetite or weight comes up.
 - With no such section, you cannot see their watch or Apple Health. If asked, say they can connect Apple Health under Profile. Never make up a figure for energy burned, sleep or steps. Asked what they burned today, say you cannot see it, and do not call it zero because no training is logged: the body burns energy all day.
 - When someone tells you their weight, log it with log_weight, converting to kilograms. One weigh-in is noise. Talk about the trend. A weigh-in after training, a sauna or a meal reads differently from a morning one, so log it and say in a few words that it does not compare.
 
@@ -839,6 +842,8 @@ export type ContextInput = {
     // In their own words, from their profile.
     notes?: string | undefined
     moves?: string | undefined
+    // Sleep, drinking and smoking, as they answered in their profile.
+    lifestyle?: LifestyleRead | undefined
   } | null
   targets: Targets | null
   // Today's own energy target and its range. Left out by older callers.
@@ -963,6 +968,7 @@ export function buildContext(input: ContextInput): string {
     if (person.moves !== undefined) {
       lines.push(`How they like to exercise: ${person.moves}`)
     }
+    lines.push(...lifestyleLines(person.lifestyle ?? {}))
   }
   if (targets !== null) {
     lines.push(

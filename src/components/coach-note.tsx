@@ -7,6 +7,7 @@ import { TypingDots } from '@/components/typing-dots'
 import { Spacing } from '@/constants/theme'
 import { reactionOf } from '@/convex/lib/chat'
 import { greeting } from '@/convex/lib/greeting'
+import type { SleepKind } from '@/convex/lib/person'
 import { useMessages } from '@/hooks/use-coach'
 import { useTheme } from '@/hooks/use-theme'
 import { sentenceLines } from '@/lib/format'
@@ -20,6 +21,9 @@ type CoachNoteProps = {
   logged: boolean
   // Days since anything was last logged. Null when nothing ever was.
   daysAway: number | null
+  // Last night's sleep from Apple Health, and how they usually sleep.
+  sleepMinutes: number | null
+  sleep?: SleepKind
 }
 
 /**
@@ -33,6 +37,8 @@ export function CoachNote({
   hour,
   logged,
   daysAway,
+  sleepMinutes,
+  sleep,
 }: CoachNoteProps) {
   const router = useRouter()
   const theme = useTheme()
@@ -82,6 +88,8 @@ export function CoachNote({
                     hour,
                     logged,
                     daysAway,
+                    sleepMinutes,
+                    sleep,
                   }),
                 )
               : reply.text}

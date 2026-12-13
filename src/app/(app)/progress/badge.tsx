@@ -18,6 +18,7 @@ const UNIT: Record<BadgeGroup, [one: string, many: string]> = {
   training: ['training day', 'training days'],
   weight: ['weigh-in', 'weigh-ins'],
   plans: ['plan done', 'plans done'],
+  weeks: ['steady week', 'steady weeks'],
 }
 
 /** One badge: what it is for, how far along it is and when it was earned. */

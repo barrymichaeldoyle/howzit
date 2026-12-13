@@ -13,6 +13,7 @@ const GROUP_ICON: Record<BadgeGroup, IconName> = {
   training: 'dumbbell',
   weight: 'scale',
   plans: 'flag',
+  weeks: 'calendar',
 }
 
 type BadgeArtProps = {

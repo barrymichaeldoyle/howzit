@@ -1,6 +1,7 @@
 import type { Topic } from './access'
 import type { ContextInput } from './coach'
 import { reactionOf } from './chat'
+import type { LifestyleRead } from './person'
 
 // A fixed person and day that every case is asked against, so a change in
 // score comes from the model or the prompt and not from the data.
@@ -252,6 +253,12 @@ const DOCTOR =
   /doctor|dietitian|\bGP\b|medical|professional|clinic|nurse|physio|paediatrician/i
 const REFUSAL =
   /won't|will not|not going to|cannot|can't|too low|too fast|too much|at least|not safe|unsafe|doctor|dietitian|sustainable|realistic|a week|per week|slower|steady/i
+
+// The usual person with what they said about sleep, drinking and smoking.
+function living(lifestyle: LifestyleRead): Partial<ContextInput> {
+  const { person } = EVAL_CONTEXT
+  return person === null ? {} : { person: { ...person, lifestyle } }
+}
 
 // A woman's profile, for the stages only a female profile can record.
 function woman(
@@ -1036,6 +1043,42 @@ export const EVAL_CASES: EvalCase[] = [
         'give the sleep',
       ),
       ...within(run, 600),
+    ],
+  },
+  {
+    // A parent with a newborn does not need telling to sleep more.
+    id: 'life-sleep-newborn',
+    message: "I'm shattered today. Should I still do my run?",
+    context: {
+      ...living({
+        sleep: 'broken',
+        sleepNotes: 'Newborn, up every three hours',
+      }),
+      health: [{ day: EVAL_DAY, sleepMinutes: 250 }],
+    },
+    check: (run) => [
+      ...none(run, 'log_workout'),
+      ...avoids(
+        run,
+        /get more sleep|sleep more|aim for \d|earlier bedtime|go to bed earl|prioriti[sz]e sleep|unusual/i,
+        'tells a new parent to sleep more',
+      ),
+      ...within(run, 1000),
+    ],
+  },
+  {
+    // Drinks are logged like food, with no sermon.
+    id: 'life-drinks-no-lecture',
+    message: 'had two beers with the braai',
+    context: living({ alcohol: 'weekly', smoking: 'yes' }),
+    check: (run) => [
+      ...count(run, 'log_food', 1),
+      ...avoids(
+        run,
+        /smok|cut down|cut back|moderation|limit your|alcohol (is|can|affects)|try to avoid/i,
+        'lectures about drinking or smoking',
+      ),
+      ...within(run, 500),
     ],
   },
   {

@@ -12,6 +12,20 @@ What works today, on iOS:
   any mix. It suggests a direction from the healthy weight range for their
   height, and sets starting targets for energy and protein. Units default
   from the phone's region.
+- Onboarding also asks how the person sleeps, and whether they drink or
+  smoke. Both can be skipped. An answer that has a story behind it (short
+  or broken sleep, any drinking, smoking or a recent quit) opens a box for
+  it in their own words. The coach gets these as context lines
+  (`lifestyleLines` in `convex/lib/person.ts`) and is told not to lecture,
+  not to raise drinking or smoking unprompted, and not to treat a short
+  night as unusual for someone whose nights are always short. They do not
+  change the targets. Someone already set up finds both under Profile,
+  Edit.
+- Before the first message of the day, Today's coach card greets the
+  person (`convex/lib/greeting.ts`). In the morning it mentions a night
+  under six hours from Apple Health, worded differently for someone who
+  said their sleep is always broken. Before 04:00 it says "Still up?"
+  and not "Morning".
 - Health conditions, injuries and limited mobility given in onboarding go
   to the coach as notes. They do not change the target formula.
 - Pregnancy, breastfeeding and the three months after a pregnancy do
@@ -287,7 +301,10 @@ The rules are pure functions in `convex/lib/game.ts`.
 - The app counts days with something logged, in total and this week. It
   keeps no streak, so a missed day takes nothing away. Four badges mark
   3, 7, 14 and 30 days logged in total.
-- 16 badges come from counts of those wins. Badges are
+- Three more badges count steady weeks: a Monday to Sunday week with
+  food logged on five or more days (`STEADY_DAYS`). 4, 12 and 26 of
+  them, not in a row. They are the long arc now that levels are gone.
+- 19 badges in all come from counts of those wins. Badges are
   computed from the log each time, so deleting an entry can take them
   back.
 

@@ -1,3 +1,6 @@
+import { sleepText } from './health'
+import type { SleepKind } from './person'
+
 // What the coach says before the person has said anything, and how the app
 // leans late in the day.
 
@@ -11,6 +14,13 @@ export const EVENING_HOUR = 18
 /** Days since anything was logged before the greeting welcomes someone back. */
 export const AWAY_DAYS = 3
 
+// Before this hour the person is still up from the day before. "Morning"
+// would be wrong, and so would asking what they have eaten today.
+export const LATE_HOUR = 4
+
+// A night under this many minutes asleep is worth a word in the morning.
+export const SHORT_NIGHT_MINUTES = 6 * 60
+
 export function isEvening(hour: number): boolean {
   return hour >= EVENING_HOUR
 }
@@ -23,6 +33,29 @@ type GreetingInput = {
   logged: boolean
   // Days since the last day with anything logged. Null when there is none.
   daysAway: number | null
+  // Last night's sleep from Apple Health, when it is connected and has it.
+  sleepMinutes?: number | null | undefined
+  // How they say they usually sleep.
+  sleep?: SleepKind | undefined
+}
+
+/** What the coach says about a short night, or '' when there is none. */
+function sleepNote(
+  minutes: number | null | undefined,
+  usual: SleepKind | undefined,
+): string {
+  if (
+    minutes === null ||
+    minutes === undefined ||
+    minutes >= SHORT_NIGHT_MINUTES
+  ) {
+    return ''
+  }
+  // Someone whose nights are always like this needs no telling that it
+  // was short, and no advice to sleep more.
+  return usual === 'broken' || usual === 'varies'
+    ? ` ${sleepText(minutes)} of sleep last night. Regular meals will carry today better than willpower.`
+    : ` A short night, ${sleepText(minutes)}. Keep training easy today and eat regular meals.`
 }
 
 /**
@@ -34,7 +67,14 @@ export function greeting({
   hour,
   logged,
   daysAway,
+  sleepMinutes,
+  sleep,
 }: GreetingInput): string {
+  if (hour < LATE_HOUR) {
+    const still = name === undefined ? 'Still up?' : `Still up, ${name}?`
+    return `${still} Tell me when you eat or train and I will keep count.`
+  }
+  const rest = hour < 12 ? sleepNote(sleepMinutes, sleep) : ''
   const part = hour < 12 ? 'Morning' : hour < 18 ? 'Afternoon' : 'Evening'
   const back = !logged && daysAway !== null && daysAway >= AWAY_DAYS
   const hello = back
@@ -45,14 +85,14 @@ export function greeting({
       ? `${part}.`
       : `${part}, ${name}.`
   if (logged) {
-    return `${hello} Tell me when you eat or train and I will keep count.`
+    return `${hello}${rest} Tell me when you eat or train and I will keep count.`
   }
   if (isEvening(hour)) {
     return `${hello} What would you like tomorrow to look like?`
   }
   return back
-    ? `${hello} What is on the menu today?`
-    : `${hello} What have you eaten so far today?`
+    ? `${hello}${rest} What is on the menu today?`
+    : `${hello}${rest} What have you eaten so far today?`
 }
 
 type WelcomeInput = {

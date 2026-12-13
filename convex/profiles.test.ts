@@ -141,6 +141,49 @@ describe('onboarding', () => {
   })
 })
 
+describe('sleep, drinking and smoking', () => {
+  it('are saved from onboarding and replaced by an edit', async () => {
+    const t = convexTest(schema, modules)
+    const asBarry = t.withIdentity(barry)
+    await asBarry.mutation(api.profiles.completeOnboarding, {
+      ...answers,
+      lifestyle: {
+        sleep: 'broken',
+        sleepNotes: ' Newborn, up every three hours ',
+        alcohol: 'weekly',
+        smoking: 'no',
+      },
+    })
+    expect(await asBarry.query(api.profiles.me)).toMatchObject({
+      sleep: 'broken',
+      sleepNotes: 'Newborn, up every three hours',
+      alcohol: 'weekly',
+      smoking: 'no',
+    })
+
+    // An answer left out of an edit is cleared.
+    await asBarry.mutation(api.profiles.updateDetails, {
+      ...details,
+      lifestyle: { sleep: 'fine', sleepNotes: '' },
+    })
+    const edited = await asBarry.query(api.profiles.me)
+    expect(edited?.sleep).toBe('fine')
+    expect(edited?.sleepNotes).toBeUndefined()
+    expect(edited?.alcohol).toBeUndefined()
+  })
+
+  it('are left alone by an app version that does not send them', async () => {
+    const t = convexTest(schema, modules)
+    const asBarry = t.withIdentity(barry)
+    await asBarry.mutation(api.profiles.completeOnboarding, {
+      ...answers,
+      lifestyle: { smoking: 'quit' },
+    })
+    await asBarry.mutation(api.profiles.updateDetails, details)
+    expect((await asBarry.query(api.profiles.me))?.smoking).toBe('quit')
+  })
+})
+
 describe('targets', () => {
   it('follow edited details until they are set by hand', async () => {
     const t = convexTest(schema, modules)

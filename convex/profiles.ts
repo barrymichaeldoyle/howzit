@@ -13,6 +13,8 @@ import {
   FOCUSES,
   goal,
   lifeStage,
+  lifestyle,
+  type Lifestyle,
   isClockTime,
   LIMITS,
   reminders,
@@ -165,6 +167,27 @@ function kept(texts: { notes?: string; moves?: string }) {
   ) as { notes?: string | undefined; moves?: string | undefined }
 }
 
+/**
+ * The sleep and habit answers as a patch. A missing answer clears the
+ * field, so sending the whole set replaces what was there.
+ */
+function lifestylePatch(life: Lifestyle | undefined) {
+  if (life === undefined) {
+    return {}
+  }
+  const text = (raw: string | undefined) => {
+    const notes = cleanNotes(raw)
+    return notes === '' ? undefined : notes
+  }
+  return {
+    sleep: life.sleep,
+    sleepNotes: text(life.sleepNotes),
+    alcohol: life.alcohol,
+    smoking: life.smoking,
+    habitNotes: text(life.habitNotes),
+  }
+}
+
 /** What they wrote about a life stage, trimmed. Empty with no stage. */
 function cleanStageNotes(stage: LifeStage, raw: string | undefined): string {
   const notes = stage === 'none' ? '' : (raw ?? '').trim()
@@ -196,6 +219,8 @@ export const completeOnboarding = mutation({
     stageNotes: v.optional(v.string()),
     // How they like to exercise and what they have to do it with.
     moves: v.optional(v.string()),
+    // Left out by app versions from before these were asked.
+    lifestyle: v.optional(lifestyle),
     day: v.string(),
     // Whether it is evening on the person's clock, which the server cannot
     // know. The coach then opens with tomorrow.
@@ -221,6 +246,7 @@ export const completeOnboarding = mutation({
       ...stageSince(profile, details.lifeStage, args.day),
       name,
       ...kept({ notes, moves }),
+      ...lifestylePatch(args.lifestyle),
       energyUnit: args.energyUnit,
       targetEnergyKj: targets.energyKj,
       targetProteinG: targets.proteinG,
@@ -280,6 +306,7 @@ export const updateDetails = mutation({
     stageNotes: v.optional(v.string()),
     notes: v.optional(v.string()),
     moves: v.optional(v.string()),
+    lifestyle: v.optional(lifestyle),
   },
   handler: async (ctx, args) => {
     if (!isDay(args.day) || !isCurrentDay(args.day, Date.now())) {
@@ -300,6 +327,7 @@ export const updateDetails = mutation({
         ...(args.notes === undefined ? {} : { notes: cleanNotes(args.notes) }),
         ...(args.moves === undefined ? {} : { moves: cleanNotes(args.moves) }),
       }),
+      ...lifestylePatch(args.lifestyle),
     })
     // Hand-set targets survive an edit only while they still clear the
     // safety floor for the new details. Becoming pregnant, say, must not

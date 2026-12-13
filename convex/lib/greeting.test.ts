@@ -23,6 +23,29 @@ describe('greeting', () => {
     )
   })
 
+  it('does not say morning to someone still up after midnight', () => {
+    expect(greeting({ ...base, hour: 0 })).toBe(
+      'Still up, Thandi? Tell me when you eat or train and I will keep count.',
+    )
+    expect(greeting({ ...base, hour: 4 })).toContain('Morning, Thandi.')
+  })
+
+  it('mentions a short night in the morning', () => {
+    expect(greeting({ ...base, sleepMinutes: 290 })).toBe(
+      'Morning, Thandi. A short night, 4 h 50 min. Keep training easy today and eat regular meals. What have you eaten so far today?',
+    )
+    expect(greeting({ ...base, sleepMinutes: 450 })).not.toContain('night')
+    expect(greeting({ ...base, hour: 14, sleepMinutes: 290 })).not.toContain(
+      'night',
+    )
+  })
+
+  it('does not call a short night unusual when nights are always short', () => {
+    const text = greeting({ ...base, sleepMinutes: 290, sleep: 'broken' })
+    expect(text).toContain('4 h 50 min of sleep last night.')
+    expect(text).not.toMatch(/short|easy|sleep more/i)
+  })
+
   it('welcomes someone back without a word about the gap', () => {
     const text = greeting({ ...base, daysAway: 9 })
     expect(text).toBe('Good to see you, Thandi. What is on the menu today?')

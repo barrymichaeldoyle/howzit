@@ -299,6 +299,13 @@ export const context = internalQuery({
               lifeStageSince: profile.lifeStageSince,
               notes: profile.notes,
               moves: profile.moves,
+              lifestyle: {
+                sleep: profile.sleep,
+                sleepNotes: profile.sleepNotes,
+                alcohol: profile.alcohol,
+                smoking: profile.smoking,
+                habitNotes: profile.habitNotes,
+              },
               name: profile.name ?? 'this person',
               age: ageIn(Number(day.slice(0, 4)), details.birthYear),
             },
