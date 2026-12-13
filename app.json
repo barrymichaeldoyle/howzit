@@ -31,7 +31,7 @@
       "permissions": ["android.permission.RECORD_AUDIO"]
     },
     "updates": {
-      "enabled": false
+      "url": "https://u.expo.dev/6fec771b-beb1-4e51-b9ae-4c2b3597c8d6"
     },
     "plugins": [
       "expo-router",
@@ -107,6 +107,9 @@
         "projectId": "6fec771b-beb1-4e51-b9ae-4c2b3597c8d6"
       }
     },
-    "owner": "barrymichaeldoyle"
+    "owner": "barrymichaeldoyle",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    }
   }
 }

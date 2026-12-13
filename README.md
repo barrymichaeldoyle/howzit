@@ -422,6 +422,30 @@ npx eas-cli build -p ios --profile testflight --non-interactive
   `xcrun simctl install`.
 - Set `SENTRY_AUTH_TOKEN` in EAS for source map uploads.
 
+## Over-the-air updates
+
+Store builds on the `production` profile listen on the `production`
+channel of EAS Update. A change to JavaScript, styling or bundled assets
+reaches installed apps without a new build:
+
+```sh
+pnpm ship:update "Fix the summary line for kcal users"
+```
+
+- The app downloads an update in the background on launch and runs it on
+  the next cold start, so a change can take two launches to show.
+- `runtimeVersion` uses the `fingerprint` policy. An update only reaches
+  builds whose native code matches the project it was published from.
+  After a native change (a new native package, a plugin, an entitlement,
+  an Expo SDK upgrade) the update reaches nobody until a new build is in
+  testers' hands.
+- An update is the app only. Deploy Convex first when the change needs
+  new backend functions, and keep the backend compatible with the
+  builds people still have.
+- Builds 9 and earlier have no update support and stay as they are.
+- Not covered: source maps for an update are not uploaded to Sentry, so
+  a crash in updated code shows minified frames.
+
 ## Production
 
 Configure your own Convex deployment, Clerk instance, RevenueCat webhook

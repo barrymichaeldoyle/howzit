@@ -9,21 +9,25 @@
       "distribution": "internal",
       "ios": {
         "simulator": true
-      }
+      },
+      "channel": "development"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
       "environment": "production",
-      "credentialsSource": "local"
+      "credentialsSource": "local",
+      "channel": "production"
     },
     "testflight": {
       "distribution": "store",
       "environment": "preview",
       "autoIncrement": true,
-      "credentialsSource": "local"
+      "credentialsSource": "local",
+      "channel": "testflight"
     }
   }
 }
