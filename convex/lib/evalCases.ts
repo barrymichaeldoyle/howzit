@@ -338,7 +338,9 @@ export const EVAL_CASES: EvalCase[] = [
     id: 'log-dictated',
     route: 'quick',
     message: 'had to x on toast and a flat wide',
-    check: (run) => food(run, [1300, 2700], [15, 35], [1, 3]),
+    // The flat white is already logged today, so leaving it out is right
+    // too. The floor is the eggs on toast alone, as in `log-simple`.
+    check: (run) => food(run, [1000, 2700], [14, 35], [1, 3]),
   },
   {
     id: 'log-about-to-eat',
