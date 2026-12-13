@@ -4,6 +4,7 @@ import { BarChart } from '@/components/bar-chart'
 import { Button } from '@/components/button'
 import { Card } from '@/components/card'
 import { Field } from '@/components/field'
+import { Icon, type IconName } from '@/components/icon'
 import { BadgesCard } from '@/components/badges'
 import { DaysLogged, LevelBar } from '@/components/level'
 import { LineChart } from '@/components/line-chart'
@@ -12,7 +13,7 @@ import { Segmented } from '@/components/segmented'
 import { WeekRecapCard } from '@/components/week-recap'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
-import { kjToKcal } from '@/convex/lib/energy'
+import { formatEnergy, kjToKcal } from '@/convex/lib/energy'
 import { LIMITS } from '@/convex/lib/person'
 import { useTotals, useWeights } from '@/hooks/use-day'
 import { useGame } from '@/hooks/use-game'
@@ -22,6 +23,13 @@ import { useTheme } from '@/hooks/use-theme'
 import { useToday } from '@/hooks/use-today'
 import { dayLabel, oneDecimal, weekdayInitial } from '@/lib/format'
 import { problemText } from '@/lib/problem'
+import {
+  changeText,
+  CHART_DAYS,
+  CHART_POINTS,
+  summarise,
+  tierFor,
+} from '@/lib/progress'
 
 const RANGES = [
   { days: 7, label: '7 days' },
@@ -106,45 +114,139 @@ function WeightCard({ today }: { today: string }) {
   )
 }
 
+// What the page will hold, said before there is anything to draw.
+const COMING: { icon: IconName; text: string }[] = [
+  { icon: 'meal', text: 'Energy and protein, day by day' },
+  { icon: 'dumbbell', text: 'Training minutes each week' },
+  { icon: 'scale', text: 'Your weight trend, from the odd weigh-in' },
+  { icon: 'star', text: 'Badges for showing up' },
+]
+
+/** The page before anything is logged: what will appear, and no charts. */
+function GettingStarted() {
+  const theme = useTheme()
+  return (
+    <Card style={styles.card}>
+      <ThemedText type="heading">Your progress builds here</ThemedText>
+      <ThemedText themeColor="textSecondary">
+        Tell the coach what you eat or how you train. After the first day this
+        page starts to fill in.
+      </ThemedText>
+      <View style={styles.coming}>
+        {COMING.map(({ icon, text }) => (
+          <View key={icon} style={styles.comingRow}>
+            <View
+              style={[styles.comingIcon, { backgroundColor: theme.raised }]}
+            >
+              <Icon name={icon} color={theme.textSecondary} size={20} />
+            </View>
+            <ThemedText style={styles.comingText}>{text}</ThemedText>
+          </View>
+        ))}
+      </View>
+    </Card>
+  )
+}
+
+/** One number with what it counts, for the first days and for comparisons. */
+function Stat({
+  figure,
+  label,
+  note,
+}: {
+  figure: string
+  label: string
+  note?: string | undefined
+}) {
+  const theme = useTheme()
+  return (
+    <View
+      style={[styles.stat, { backgroundColor: theme.backgroundElement }]}
+      accessible
+      accessibilityLabel={`${label}: ${figure}${note === undefined ? '' : `, ${note}`}`}
+    >
+      <ThemedText type="small" themeColor="textSecondary">
+        {label}
+      </ThemedText>
+      <ThemedText type="figure" numberOfLines={1} adjustsFontSizeToFit>
+        {figure}
+      </ThemedText>
+      {note !== undefined && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {note}
+        </ThemedText>
+      )}
+    </View>
+  )
+}
+
+/** A chart's place before it has enough to draw. */
+function ChartWaiting({ title, needs }: { title: string; needs: string }) {
+  return (
+    <Card style={styles.card}>
+      <ThemedText type="heading">{title}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {needs}
+      </ThemedText>
+    </Card>
+  )
+}
+
 export default function ProgressScreen() {
   const theme = useTheme()
   const profile = useProfile()
   const today = useToday()
   const [range, setRange] = useState<7 | 28>(7)
-  const totals = useTotals(today, range)
+  // Four weeks every time. The week view and the comparison are cut from it.
+  const month = useTotals(today, 28)
   const game = useGame(today)
 
-  if (profile === undefined || profile === null) {
+  if (
+    profile === undefined ||
+    profile === null ||
+    game === undefined ||
+    game === null ||
+    month === undefined
+  ) {
     return <Screen titled>{null}</Screen>
   }
   const unit = profile.energyUnit
   const energy = (kj: number) => (unit === 'kJ' ? kj : kjToKcal(kj))
+  const tier = tierFor(game.days.total)
+  const week = month.slice(-7)
+  const weekBefore = month.slice(-14, -7)
+  // The longer range only matters once something sits outside the week.
+  const hasOlder = month
+    .slice(0, -7)
+    .some((day) => day.logged || day.minutes > 0)
+  const shownRange = hasOlder ? range : 7
+  const totals = shownRange === 7 ? week : month
   const label = (day: string) =>
-    range === 7 ? weekdayInitial(day) : dayLabel(day)
+    shownRange === 7 ? weekdayInitial(day) : dayLabel(day)
 
-  // Averages count only days with food logged, so a missed day does not
-  // read as a day of eating nothing.
-  const everyLogged = totals?.filter((day) => day.logged) ?? []
-  // Today is still being eaten. Counting it would drag the average down
-  // every morning, so it waits until the day is over.
-  const finished = everyLogged.filter((day) => day.day !== today)
-  const logged = finished.length > 0 ? finished : everyLogged
-  const average = (pick: (day: (typeof logged)[number]) => number) =>
-    logged.length === 0
-      ? 0
-      : logged.reduce((sum, day) => sum + pick(day), 0) / logged.length
-  const averageEnergy = Math.round(energy(average((day) => day.energyKj)))
-  const averageProtein = Math.round(average((day) => day.proteinG))
-  const minutes = totals?.reduce((sum, day) => sum + day.minutes, 0) ?? 0
+  const span = summarise(totals, today)
+  const averageEnergy = Math.round(energy(span.energyKj))
+  const averageProtein = Math.round(span.proteinG)
   const proteinTarget = profile.targetProteinG
   const hitProtein =
     proteinTarget === undefined
       ? 0
-      : logged.filter((day) => day.proteinG >= proteinTarget).length
+      : totals.filter(
+          (day) =>
+            day.logged && day.day !== today && day.proteinG >= proteinTarget,
+        ).length
+  const enoughFood = span.logged >= CHART_POINTS
+  const toGo = CHART_DAYS - game.days.total
+
+  const all = summarise(month, today)
+  const now = summarise(week, today)
+  const before = summarise(weekBefore)
 
   return (
     <Screen titled>
-      {game !== undefined && game !== null && (
+      {tier === 'empty' ? (
+        <GettingStarted />
+      ) : (
         <Card style={styles.card}>
           <View style={styles.cardHeader}>
             <DaysLogged total={game.days.total} thisWeek={game.days.thisWeek} />
@@ -159,98 +261,183 @@ export default function ProgressScreen() {
           </ThemedText>
         </Card>
       )}
-      {game !== undefined && game !== null && game.lastWeek !== null && (
-        <WeekRecapCard recap={game.lastWeek} />
-      )}
-      <Segmented
-        options={RANGES.map(({ days, label: name }) => ({
-          value: days,
-          label: name,
-        }))}
-        value={range}
-        onChange={setRange}
-      />
 
-      {totals !== undefined && (
+      {tier === 'early' && (
         <>
-          <Card style={styles.card}>
-            <View style={styles.cardHeader}>
-              <ThemedText type="heading">Energy</ThemedText>
-              {logged.length > 0 && (
-                <ThemedText type="small" themeColor="textSecondary">
-                  {averageEnergy} {unit} a day on average
-                </ThemedText>
-              )}
-            </View>
-            <BarChart
-              bars={totals.map((day) => ({
-                key: day.day,
-                value: energy(day.energyKj),
-                label: label(day.day),
-                soft: day.day === today,
-              }))}
-              target={
-                profile.targetEnergyKj === undefined
-                  ? undefined
-                  : energy(profile.targetEnergyKj)
-              }
-              color={theme.energy}
-              summary={`Energy over ${range} days. Logged on ${logged.length} days, averaging ${averageEnergy} ${unit}.`}
-            />
-          </Card>
-
-          <Card style={styles.card}>
-            <View style={styles.cardHeader}>
-              <ThemedText type="heading">Protein</ThemedText>
-              {logged.length > 0 && (
-                <ThemedText type="small" themeColor="textSecondary">
-                  {averageProtein} g a day on average
-                </ThemedText>
-              )}
-            </View>
-            <BarChart
-              bars={totals.map((day) => ({
-                key: day.day,
-                value: day.proteinG,
-                label: label(day.day),
-                soft: day.day === today,
-              }))}
-              target={proteinTarget}
-              color={theme.protein}
-              summary={`Protein over ${range} days. Logged on ${logged.length} days, averaging ${averageProtein} grams.`}
-            />
-            {proteinTarget !== undefined && logged.length > 0 && (
-              <ThemedText type="small" themeColor="textSecondary">
-                Reached your protein target on {hitProtein} of {logged.length}{' '}
-                logged {logged.length === 1 ? 'day' : 'days'}.
-              </ThemedText>
+          <View style={styles.stats}>
+            {all.logged > 0 && (
+              <>
+                <Stat
+                  label="Energy a day"
+                  figure={formatEnergy(all.energyKj, unit)}
+                  note={`over ${all.logged} logged ${all.logged === 1 ? 'day' : 'days'}`}
+                />
+                <Stat
+                  label="Protein a day"
+                  figure={`${Math.round(all.proteinG)} g`}
+                  note={
+                    proteinTarget === undefined
+                      ? undefined
+                      : `aiming for about ${proteinTarget} g`
+                  }
+                />
+              </>
             )}
-          </Card>
+            {all.trainedDays > 0 && (
+              <Stat
+                label="Training"
+                figure={`${Math.round(all.minutes)} min`}
+                note={`across ${all.trainedDays} ${all.trainedDays === 1 ? 'day' : 'days'}`}
+              />
+            )}
+          </View>
+          <ThemedText
+            type="small"
+            themeColor="textSecondary"
+            style={styles.centred}
+          >
+            {`Trend charts appear after ${CHART_DAYS} days of logging. ${toGo} to go, whenever they happen.`}
+          </ThemedText>
+        </>
+      )}
 
-          <Card style={styles.card}>
-            <View style={styles.cardHeader}>
-              <ThemedText type="heading">Training</ThemedText>
-              <ThemedText type="heading" numeric>
-                {Math.round(minutes)} min
+      {tier !== 'empty' && tier !== 'early' && (
+        <>
+          {game.lastWeek !== null && <WeekRecapCard recap={game.lastWeek} />}
+
+          {tier === 'compare' && now.logged > 0 && before.logged > 0 && (
+            <View style={styles.section}>
+              <ThemedText type="heading" accessibilityRole="header">
+                Last 7 days
               </ThemedText>
+              <View style={styles.stats}>
+                <Stat
+                  label="Energy a day"
+                  figure={formatEnergy(now.energyKj, unit)}
+                  note={changeText(
+                    energy(now.energyKj),
+                    energy(before.energyKj),
+                    unit,
+                  )}
+                />
+                <Stat
+                  label="Protein a day"
+                  figure={`${Math.round(now.proteinG)} g`}
+                  note={changeText(now.proteinG, before.proteinG, 'g')}
+                />
+                <Stat
+                  label="Training"
+                  figure={`${Math.round(now.minutes)} min`}
+                  note={changeText(now.minutes, before.minutes, 'min')}
+                />
+                <Stat
+                  label="Days logged"
+                  figure={`${now.logged} of 7`}
+                  note={`${before.logged} the week before`}
+                />
+              </View>
             </View>
-            <BarChart
-              bars={totals.map((day) => ({
-                key: day.day,
-                value: day.minutes,
-                label: label(day.day),
+          )}
+
+          {hasOlder && (
+            <Segmented
+              options={RANGES.map(({ days, label: name }) => ({
+                value: days,
+                label: name,
               }))}
-              color={theme.text}
-              summary={`${Math.round(minutes)} minutes of training over ${range} days.`}
+              value={range}
+              onChange={setRange}
             />
-          </Card>
+          )}
+
+          {enoughFood ? (
+            <>
+              <Card style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <ThemedText type="heading">Energy</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {averageEnergy} {unit} a day on average
+                  </ThemedText>
+                </View>
+                <BarChart
+                  bars={totals.map((day) => ({
+                    key: day.day,
+                    value: energy(day.energyKj),
+                    label: label(day.day),
+                    soft: day.day === today,
+                  }))}
+                  target={
+                    profile.targetEnergyKj === undefined
+                      ? undefined
+                      : energy(profile.targetEnergyKj)
+                  }
+                  color={theme.energy}
+                  summary={`Energy over ${shownRange} days. Logged on ${span.logged} days, averaging ${averageEnergy} ${unit}.`}
+                />
+              </Card>
+
+              <Card style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <ThemedText type="heading">Protein</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {averageProtein} g a day on average
+                  </ThemedText>
+                </View>
+                <BarChart
+                  bars={totals.map((day) => ({
+                    key: day.day,
+                    value: day.proteinG,
+                    label: label(day.day),
+                    soft: day.day === today,
+                  }))}
+                  target={proteinTarget}
+                  color={theme.protein}
+                  summary={`Protein over ${shownRange} days. Logged on ${span.logged} days, averaging ${averageProtein} grams.`}
+                />
+                {proteinTarget !== undefined && (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Reached your protein target on {hitProtein} of {span.logged}{' '}
+                    logged {span.logged === 1 ? 'day' : 'days'}.
+                  </ThemedText>
+                )}
+              </Card>
+            </>
+          ) : (
+            <ChartWaiting
+              title="Energy and protein"
+              needs={`Log food on ${CHART_POINTS} days ${shownRange === 7 ? 'this week' : 'in these 4 weeks'} and the charts show here.`}
+            />
+          )}
+
+          {span.minutes > 0 ? (
+            <Card style={styles.card}>
+              <View style={styles.cardHeader}>
+                <ThemedText type="heading">Training</ThemedText>
+                <ThemedText type="heading" numeric>
+                  {Math.round(span.minutes)} min
+                </ThemedText>
+              </View>
+              <BarChart
+                bars={totals.map((day) => ({
+                  key: day.day,
+                  value: day.minutes,
+                  label: label(day.day),
+                }))}
+                color={theme.text}
+                summary={`${Math.round(span.minutes)} minutes of training over ${shownRange} days.`}
+              />
+            </Card>
+          ) : (
+            <ChartWaiting
+              title="Training"
+              needs="Tell the coach about a workout and your training minutes show here."
+            />
+          )}
         </>
       )}
 
       <WeightCard today={today} />
-      {game !== undefined && game !== null && (
-        <BadgesCard badges={game.badges} />
-      )}
+      <BadgesCard badges={game.badges} />
     </Screen>
   )
 }
@@ -264,6 +451,28 @@ const styles = StyleSheet.create({
     // A long figure drops under its heading at large text sizes.
     flexWrap: 'wrap',
     columnGap: Spacing.two,
+  },
+  section: { gap: Spacing.two },
+  centred: { textAlign: 'center' },
+  coming: { gap: Spacing.three },
+  comingRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  comingIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  comingText: { flex: 1 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  // Two across. A lone third card takes the full width.
+  stat: {
+    flexGrow: 1,
+    flexBasis: '45%',
+    borderRadius: 20,
+    borderCurve: 'continuous',
+    padding: Spacing.three,
+    gap: 2,
   },
   weighIn: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.three },
 })
