@@ -69,3 +69,33 @@ export function weekdayInitial(day: string): string {
 export function oneDecimal(value: number): string {
   return String(Math.round(value * 10) / 10)
 }
+
+/** Keeps a number on the same line as its unit: "14 kg", "600 kJ". */
+export function keepUnits(text: string): string {
+  return text.replace(
+    /(\d) (?=(?:kJ|kcal|g|kg|km|m|cm|ml|l|min|h|reps|steps)\b)/g,
+    '$1\u00A0',
+  )
+}
+
+/**
+ * A line per sentence, so short copy breaks where the thought does and
+ * not wherever the screen runs out.
+ */
+export function sentenceLines(text: string): string {
+  return keepUnits(text)
+    .split(/(?<=[.!?]["”]?)\s+(?=["“]?[A-Z])/)
+    .join('\n')
+}
+
+/**
+ * How a string is shown anywhere in the app. Two short sentences take a
+ * line each. Longer text flows as a paragraph, since a line per sentence
+ * would turn it into a list.
+ */
+export function tidyCopy(text: string): string {
+  const lines = sentenceLines(text)
+  return text.length <= 110 && lines.split('\n').length === 2
+    ? lines
+    : keepUnits(text)
+}

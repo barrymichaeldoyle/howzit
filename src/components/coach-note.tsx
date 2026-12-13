@@ -8,6 +8,7 @@ import { Spacing } from '@/constants/theme'
 import { reactionOf } from '@/convex/lib/chat'
 import { useMessages } from '@/hooks/use-coach'
 import { useTheme } from '@/hooks/use-theme'
+import { sentenceLines } from '@/lib/format'
 
 type CoachNoteProps = {
   today: string
@@ -70,7 +71,9 @@ export function CoachNote({ today, name, logged }: CoachNoteProps) {
             numberOfLines={4}
             themeColor={reply?.status === 'error' ? 'textSecondary' : 'text'}
           >
-            {reply === null ? greeting(name, logged) : reply.text}
+            {reply === null
+              ? sentenceLines(greeting(name, logged))
+              : reply.text}
           </ThemedText>
         )}
       </Card>

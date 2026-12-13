@@ -1,6 +1,7 @@
 import { Platform, StyleSheet, Text, type TextProps } from 'react-native'
 import type { ThemeColor } from '@/constants/theme'
 import { useTheme } from '@/hooks/use-theme'
+import { tidyCopy } from '@/lib/format'
 
 type ThemedTextProps = TextProps & {
   type?: keyof typeof styles
@@ -14,11 +15,17 @@ export function ThemedText({
   type = 'body',
   themeColor = 'text',
   numeric = false,
+  children,
   ...rest
 }: ThemedTextProps) {
   const theme = useTheme()
   return (
     <Text
+      // Keeps a single word from being left alone on the last line.
+      lineBreakStrategyIOS="standard"
+      textBreakStrategy={
+        type === 'title' || type === 'heading' ? 'balanced' : 'highQuality'
+      }
       style={[
         { color: theme[themeColor] },
         styles[type],
@@ -26,7 +33,10 @@ export function ThemedText({
         style,
       ]}
       {...rest}
-    />
+    >
+      {/* Lines break between sentences and never inside a figure. */}
+      {typeof children === 'string' ? tidyCopy(children) : children}
+    </Text>
   )
 }
 

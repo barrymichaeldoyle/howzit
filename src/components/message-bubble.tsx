@@ -1,10 +1,13 @@
 import { useRouter } from 'expo-router'
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Bubble } from '@/components/bubble'
 import { ThemedText } from '@/components/themed-text'
 import { TypingDots } from '@/components/typing-dots'
 import { Spacing } from '@/constants/theme'
 import { reactionOf } from '@/convex/lib/chat'
+import { useSnug } from '@/hooks/use-snug'
 import { useTheme } from '@/hooks/use-theme'
+import { keepUnits } from '@/lib/format'
 import { replyParagraphs } from '@/lib/reply'
 
 type MessageBubbleProps = {
@@ -29,6 +32,15 @@ export function MessageBubble({
   // A reply that is one emoji is the coach reacting to the message above
   // it, so it sits against that bubble and not in one of its own.
   const reaction = !mine && status !== 'error' ? reactionOf(text) : null
+  const shown = keepUnits(text)
+  const paragraphs = mine ? [] : replyParagraphs(shown)
+  // A photo sets the width itself.
+  const snug = useSnug(
+    text,
+    mine ? 1 : paragraphs.length,
+    status !== 'pending' && imageUrl === null,
+  )
+  const fitted = snug.width === null ? undefined : { width: snug.width }
   if (reaction !== null) {
     return (
       <View
@@ -41,13 +53,7 @@ export function MessageBubble({
     )
   }
   return (
-    <View
-      style={[
-        styles.bubble,
-        mine ? styles.mine : styles.theirs,
-        { backgroundColor: mine ? theme.accent : theme.backgroundElement },
-      ]}
-    >
+    <Bubble mine={mine}>
       {imageUrl !== null && (
         <Image
           source={{ uri: imageUrl }}
@@ -60,17 +66,25 @@ export function MessageBubble({
       ) : (
         text !== '' &&
         (mine ? (
-          <ThemedText themeColor="onAccent">{text}</ThemedText>
+          <ThemedText
+            themeColor="onAccent"
+            style={fitted}
+            onTextLayout={snug.onTextLayout(0)}
+          >
+            {shown}
+          </ThemedText>
         ) : (
           // One Text per paragraph, so the space between paragraphs is
           // a small gap and not a whole empty line.
-          replyParagraphs(text).map((lines, index) => (
+          paragraphs.map((lines, index) => (
             <ThemedText
               // Paragraphs only ever grow at the end while a reply is
               // being written, so the position is a stable key.
               // oxlint-disable-next-line react/no-array-index-key
               key={index}
               themeColor={status === 'error' ? 'textSecondary' : 'text'}
+              style={fitted}
+              onTextLayout={snug.onTextLayout(index)}
             >
               {lines.map((line, at) => (
                 // oxlint-disable-next-line react/no-array-index-key
@@ -97,20 +111,11 @@ export function MessageBubble({
           </ThemedText>
         </Pressable>
       )}
-    </View>
+    </Bubble>
   )
 }
 
 const styles = StyleSheet.create({
-  bubble: {
-    maxWidth: '85%',
-    borderRadius: 18,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two + 2,
-    gap: Spacing.two,
-  },
-  mine: { alignSelf: 'flex-end', borderBottomRightRadius: 6 },
-  theirs: { alignSelf: 'flex-start', borderBottomLeftRadius: 6 },
   image: { width: 220, height: 220, borderRadius: 12 },
   lead: { fontWeight: 600 },
   // Under the right-hand end of the person's bubble, closer than the gap

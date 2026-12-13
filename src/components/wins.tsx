@@ -22,7 +22,7 @@ function countWins(wins: Wins): number {
 
 /**
  * The four things a day can earn, as medallions that fill in. With `live`,
- * a newly earned one bounces and the phone gives a tap.
+ * a newly earned one swells and the phone gives a tap.
  */
 type WinsCardProps = {
   wins: Wins

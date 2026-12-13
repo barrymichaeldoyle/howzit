@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { dayLabel, longDay, oneDecimal, weekdayInitial } from './format'
+import {
+  dayLabel,
+  longDay,
+  oneDecimal,
+  keepUnits,
+  sentenceLines,
+  tidyCopy,
+  weekdayInitial,
+} from './format'
 
 describe('dayLabel', () => {
   it('names the weekday and month', () => {
@@ -26,5 +34,61 @@ describe('oneDecimal', () => {
 describe('longDay', () => {
   it('spells the day out', () => {
     expect(longDay('2026-12-12')).toBe('Saturday 12 December')
+  })
+})
+
+describe('sentenceLines', () => {
+  it('puts each sentence on its own line', () => {
+    expect(sentenceLines('Tell me what you ate. I will do the counting.')).toBe(
+      'Tell me what you ate.\nI will do the counting.',
+    )
+    expect(
+      sentenceLines('Bodies differ. "Rather not say" uses a middle.'),
+    ).toBe('Bodies differ.\n"Rather not say" uses a middle.')
+  })
+
+  it('leaves one sentence and abbreviations alone', () => {
+    expect(sentenceLines('It takes about a minute.')).toBe(
+      'It takes about a minute.',
+    )
+    expect(sentenceLines('A snack, e.g. a banana.')).toBe(
+      'A snack, e.g. a banana.',
+    )
+  })
+
+  it('keeps a number with its unit', () => {
+    expect(sentenceLines('About 1700 kJ and 22 g.')).toBe(
+      'About 1700\u00A0kJ and 22\u00A0g.',
+    )
+  })
+})
+
+describe('keepUnits', () => {
+  it('joins figures to units and nothing else', () => {
+    expect(keepUnits('press, 14 kg, 10 and 8 reps')).toBe(
+      'press, 14\u00A0kg, 10 and 8\u00A0reps',
+    )
+    expect(keepUnits('2 eggs at 7 in the morning')).toBe(
+      '2 eggs at 7 in the morning',
+    )
+  })
+})
+
+describe('tidyCopy', () => {
+  it('gives two short sentences a line each', () => {
+    expect(tidyCopy('Renews until you cancel. Cancel any time.')).toBe(
+      'Renews until you cancel.\nCancel any time.',
+    )
+  })
+
+  it('lets longer text flow', () => {
+    expect(tidyCopy('One. Two. Three, at 5 kg.')).toBe(
+      'One. Two. Three, at 5\u00A0kg.',
+    )
+    const long = `${'A sentence that runs on for a while. '.repeat(3)}End.`
+    expect(tidyCopy(long)).toBe(long)
+    expect(tidyCopy('Has\nits own lines. Leave it.')).toBe(
+      'Has\nits own lines. Leave it.',
+    )
   })
 })

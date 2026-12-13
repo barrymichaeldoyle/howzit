@@ -3,12 +3,12 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSequence,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated'
+import { EASE_OUT } from '@/constants/motion'
 
 /**
- * Gives its children a short bounce each time `on` turns true after the
+ * Swells its children once and settles them each time `on` turns true after the
  * first render, for the moment something is earned.
  */
 export function Pop({ on, children }: { on: boolean; children: ReactNode }) {
@@ -18,8 +18,8 @@ export function Pop({ on, children }: { on: boolean; children: ReactNode }) {
   useEffect(() => {
     if (on && !was.current) {
       scale.value = withSequence(
-        withTiming(1.25, { duration: 140 }),
-        withSpring(1, { damping: 9, stiffness: 180 }),
+        withTiming(1.12, { duration: 120, easing: EASE_OUT }),
+        withTiming(1, { duration: 260, easing: EASE_OUT }),
       )
     }
     was.current = on

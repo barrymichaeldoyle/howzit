@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated'
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated'
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg'
+import { Bubble, BubbleText } from '@/components/bubble'
 import { Ring } from '@/components/ring'
 import { ThemedText } from '@/components/themed-text'
+import { ARRIVE_MS, EASE_OUT } from '@/constants/motion'
 import { Spacing } from '@/constants/theme'
 import { formatEnergy, type EnergyUnit } from '@/convex/lib/energy'
 import { useTheme } from '@/hooks/use-theme'
@@ -16,6 +18,16 @@ const RINGS_AT = 1500
 // The breakfast in the scene: two eggs on toast and a flat white.
 const MEAL = { energyKj: 1700, proteinG: 22 }
 const SHARE = { energy: 0.2, protein: 0.24 }
+
+// A short rise that eases to a stop.
+const arrive = (delay: number) =>
+  FadeInDown.delay(delay)
+    .duration(ARRIVE_MS)
+    .easing(EASE_OUT)
+    .withInitialValues({ transform: [{ translateY: 10 }] })
+
+/** A number and its unit, kept on one line. */
+const figure = (text: string) => text.replaceAll(' ', '\u00A0')
 
 /**
  * The product in one picture, played once: someone says what they ate, the
@@ -52,31 +64,25 @@ export function WelcomeHero({ energyUnit }: { energyUnit: EnergyUnit }) {
         />
       </Svg>
 
-      <Animated.View
-        entering={FadeInDown.delay(SAID_AT).springify().damping(16)}
-        style={[styles.bubble, styles.mine, { backgroundColor: theme.accent }]}
-      >
-        <ThemedText themeColor="onAccent">
-          Two eggs on toast and a flat white
-        </ThemedText>
+      <Animated.View entering={arrive(SAID_AT)}>
+        <Bubble mine>
+          <BubbleText>Two eggs on toast and a flat white</BubbleText>
+        </Bubble>
+      </Animated.View>
+
+      <Animated.View entering={arrive(REPLY_AT)}>
+        <Bubble mine={false}>
+          {/* A line per sentence, so the figures stay together. */}
+          <ThemedText>
+            Logged.{'\n'}
+            {figure(formatEnergy(MEAL.energyKj, energyUnit))} and{' '}
+            {figure(`${MEAL.proteinG} g`)} of protein.
+          </ThemedText>
+        </Bubble>
       </Animated.View>
 
       <Animated.View
-        entering={FadeInDown.delay(REPLY_AT).springify().damping(16)}
-        style={[
-          styles.bubble,
-          styles.theirs,
-          { backgroundColor: theme.backgroundElement },
-        ]}
-      >
-        <ThemedText>
-          Logged. {formatEnergy(MEAL.energyKj, energyUnit)} and {MEAL.proteinG}{' '}
-          g of protein.
-        </ThemedText>
-      </Animated.View>
-
-      <Animated.View
-        entering={ZoomIn.delay(RINGS_AT).springify().damping(14)}
+        entering={FadeIn.delay(RINGS_AT).duration(ARRIVE_MS).easing(EASE_OUT)}
         style={styles.rings}
       >
         <Ring
@@ -108,15 +114,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.four,
   },
   glow: { position: 'absolute', alignSelf: 'center' },
-  bubble: {
-    maxWidth: '82%',
-    borderRadius: 18,
-    borderCurve: 'continuous',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two + 2,
-  },
-  mine: { alignSelf: 'flex-end', borderBottomRightRadius: 6 },
-  theirs: { alignSelf: 'flex-start', borderBottomLeftRadius: 6 },
   rings: {
     flexDirection: 'row',
     justifyContent: 'center',

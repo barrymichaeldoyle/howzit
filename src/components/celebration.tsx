@@ -5,6 +5,7 @@ import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Icon } from '@/components/icon'
 import { ThemedText } from '@/components/themed-text'
+import { ARRIVE_MS, EASE_OUT } from '@/constants/motion'
 import { Spacing } from '@/constants/theme'
 import { useGame } from '@/hooks/use-game'
 import { useTheme } from '@/hooks/use-theme'
@@ -113,7 +114,7 @@ export function Celebration() {
     >
       <Animated.View
         key={showing.key}
-        entering={FadeInUp.springify().damping(14)}
+        entering={FadeInUp.duration(ARRIVE_MS).easing(EASE_OUT)}
         exiting={FadeOutUp}
       >
         <Pressable
