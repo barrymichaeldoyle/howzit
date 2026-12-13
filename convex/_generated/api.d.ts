@@ -35,6 +35,7 @@ import type * as lib_plan from "../lib/plan.js";
 import type * as lib_purchase from "../lib/purchase.js";
 import type * as lib_push from "../lib/push.js";
 import type * as lib_records from "../lib/records.js";
+import type * as lib_release from "../lib/release.js";
 import type * as lib_stats from "../lib/stats.js";
 import type * as lib_svix from "../lib/svix.js";
 import type * as lib_targets from "../lib/targets.js";
@@ -44,6 +45,7 @@ import type * as messages from "../messages.js";
 import type * as plans from "../plans.js";
 import type * as profiles from "../profiles.js";
 import type * as push from "../push.js";
+import type * as release from "../release.js";
 import type * as routines from "../routines.js";
 
 import type {
@@ -80,6 +82,7 @@ declare const fullApi: ApiFromModules<{
   "lib/purchase": typeof lib_purchase;
   "lib/push": typeof lib_push;
   "lib/records": typeof lib_records;
+  "lib/release": typeof lib_release;
   "lib/stats": typeof lib_stats;
   "lib/svix": typeof lib_svix;
   "lib/targets": typeof lib_targets;
@@ -89,6 +92,7 @@ declare const fullApi: ApiFromModules<{
   plans: typeof plans;
   profiles: typeof profiles;
   push: typeof push;
+  release: typeof release;
   routines: typeof routines;
 }>;
 

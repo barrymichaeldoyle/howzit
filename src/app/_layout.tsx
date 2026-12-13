@@ -4,6 +4,7 @@ import { ConvexReactClient } from 'convex/react'
 import { ConvexProviderWithClerk } from 'convex/react-clerk'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
 import { useColorScheme } from 'react-native'
+import { UpdateGate } from '@/components/update-gate'
 import { startCrashReports, withCrashReports } from '@/lib/sentry'
 
 startCrashReports()
@@ -41,6 +42,7 @@ function RootLayout() {
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="plus" options={{ presentation: 'modal' }} />
           </Stack>
+          <UpdateGate />
         </ThemeProvider>
       </ConvexProviderWithClerk>
     </ClerkProvider>

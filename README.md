@@ -446,6 +446,42 @@ pnpm ship:update "Fix the summary line for kcal users"
 - Not covered: source maps for an update are not uploaded to Sentry, so
   a crash in updated code shows minified frames.
 
+## Forcing an update
+
+The backend can refuse apps that are too old. `convex/release.ts` reads
+three floors from the deployment's settings, and `UpdateGate` covers the
+app when it is under one. With no setting there is no floor.
+
+To force new JavaScript on everyone:
+
+1. Raise `BUNDLE` in `src/lib/version.ts` by one, in the change people
+   must have.
+2. Publish it with `pnpm ship:update "..."` and check it arrives on a
+   phone.
+3. Run `npx convex env set MIN_BUNDLE <the new number> --prod`.
+
+Apps on older JavaScript then show "Getting the latest version", fetch
+the update and restart into it. A build that cannot run the update is
+sent to the store.
+
+To force a new store build, wait until it is live in the store or
+TestFlight, then:
+
+```sh
+npx convex env set MIN_IOS_BUILD 12 --prod
+npx convex env set IOS_UPDATE_URL <store or TestFlight link> --prod
+```
+
+- Older builds show "Time to update" with a button to that link. There
+  is no way past it, so set a floor only when the old app is broken or
+  unsafe.
+- `MIN_ANDROID_BUILD` and `ANDROID_UPDATE_URL` do the same for Android.
+- To lift a floor, run `npx convex env remove MIN_IOS_BUILD --prod`.
+- The check fails open. While offline, or before the answer loads, the
+  app carries on.
+- Builds 11 and earlier do not have the gate until they take the update
+  that carries it. Builds 9 and earlier never will.
+
 ## Production
 
 Configure your own Convex deployment, Clerk instance, RevenueCat webhook
@@ -473,7 +509,9 @@ The same checks run before every commit and in CI.
 ## What the data model assumes
 
 - Energy is stored in kilojoules, the unit on South African labels. Each
-  person chooses kilojoules or Calories for display.
+  person chooses kilojoules or Calories for display. New sign-ups start
+  in Calories everywhere, since that is what gyms and other fitness apps
+  count in, and onboarding says so where labels are in kilojoules.
 - A day is the calendar day on the user's device. A meal logged at 23:30
   belongs to that evening.
 - Every entry records whether its numbers are an estimate or were read

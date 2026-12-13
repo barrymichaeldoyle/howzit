@@ -1,0 +1,131 @@
+import * as Updates from 'expo-updates'
+import { useEffect, useState } from 'react'
+import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { Button } from '@/components/button'
+import { ThemedText } from '@/components/themed-text'
+import { Spacing } from '@/constants/theme'
+import { useRelease } from '@/hooks/use-release'
+import { useTheme } from '@/hooks/use-theme'
+
+/** Downloads the newest JavaScript. False when there is none to get. */
+async function fetchLatest(): Promise<boolean> {
+  if (!Updates.isEnabled) {
+    return false
+  }
+  const check = await Updates.checkForUpdateAsync()
+  if (!check.isAvailable) {
+    return false
+  }
+  const fetched = await Updates.fetchUpdateAsync()
+  return fetched.isNew
+}
+
+/**
+ * Covers the app when it is too old for the backend. Old JavaScript is
+ * replaced on the spot. An old store build is sent to the store, and so
+ * is JavaScript with no update to fetch, since that build cannot run the
+ * newer code.
+ */
+export function UpdateGate() {
+  const theme = useTheme()
+  const { needed, storeUrl } = useRelease()
+  const [attempt, setAttempt] = useState(0)
+  const [state, setState] = useState<'fetching' | 'failed' | 'none'>('fetching')
+
+  useEffect(() => {
+    if (needed !== 'bundle') {
+      return
+    }
+    let stale = false
+    fetchLatest()
+      .then(async (found) => {
+        if (stale) {
+          return
+        }
+        if (found) {
+          await Updates.reloadAsync()
+        } else {
+          setState('none')
+        }
+      })
+      .catch(() => {
+        if (!stale) {
+          setState('failed')
+        }
+      })
+    return () => {
+      stale = true
+    }
+  }, [needed, attempt])
+
+  if (needed === 'none') {
+    return null
+  }
+  const store = needed === 'store' || state === 'none'
+  return (
+    <View
+      accessibilityViewIsModal
+      style={[styles.cover, { backgroundColor: theme.background }]}
+    >
+      <SafeAreaView style={styles.content}>
+        {store ? (
+          <>
+            <ThemedText type="title">Time to update</ThemedText>
+            <ThemedText themeColor="textSecondary">
+              {storeUrl === null
+                ? 'This version of Howzit no longer works. Update it from the App Store or TestFlight.'
+                : 'This version of Howzit no longer works. Update to carry on.'}
+            </ThemedText>
+            {storeUrl !== null && (
+              <Button
+                label="Update Howzit"
+                onPress={() => void Linking.openURL(storeUrl)}
+              />
+            )}
+          </>
+        ) : state === 'failed' ? (
+          <>
+            <ThemedText type="title">Update needed</ThemedText>
+            <ThemedText themeColor="textSecondary">
+              Howzit could not download the latest version. Check your
+              connection and try again.
+            </ThemedText>
+            <Button
+              label="Try again"
+              onPress={() => {
+                setState('fetching')
+                setAttempt((count) => count + 1)
+              }}
+            />
+          </>
+        ) : (
+          <>
+            <ActivityIndicator color={theme.accent} />
+            <ThemedText themeColor="textSecondary" style={styles.centred}>
+              Getting the latest version
+            </ThemedText>
+          </>
+        )}
+      </SafeAreaView>
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  cover: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 10,
+  },
+  content: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: Spacing.three,
+    padding: Spacing.four,
+  },
+  centred: { textAlign: 'center' },
+})
