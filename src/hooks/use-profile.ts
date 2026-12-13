@@ -30,6 +30,10 @@ export function useUpdateDetails() {
   return useMutation(api.profiles.updateDetails)
 }
 
+export function useDismissLifestylePrompt() {
+  return useMutation(api.profiles.dismissLifestylePrompt)
+}
+
 export function useSetTargets() {
   return useMutation(api.profiles.setTargets)
 }

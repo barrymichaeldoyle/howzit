@@ -19,6 +19,8 @@ import { LogList } from '@/components/log-list'
 import { PlanList, type PlanItem } from '@/components/plan-list'
 import { WeekRecapCard } from '@/components/week-recap'
 import { HealthPrompt } from '@/components/health-prompt'
+import { LifestylePrompt } from '@/components/lifestyle-prompt'
+import { offersLifestyle } from '@/convex/lib/person'
 import { HealthTiles } from '@/components/health-tiles'
 import { explainBlocked } from '@/components/reminders-card'
 import { Ring } from '@/components/ring'
@@ -515,9 +517,13 @@ export default function TodayScreen() {
       {back === 0 && profile.reminders === undefined && <ReminderPrompt />}
 
       {/* One offer at a time. */}
-      {back === 0 && profile.reminders !== undefined && (
-        <HealthPrompt today={today} />
-      )}
+      {back === 0 &&
+        profile.reminders !== undefined &&
+        (offersLifestyle(profile) ? (
+          <LifestylePrompt />
+        ) : (
+          <HealthPrompt today={today} />
+        ))}
 
       {back === 0 &&
         weekdayOf(today) === 'monday' &&

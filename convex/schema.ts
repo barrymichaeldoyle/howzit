@@ -70,6 +70,9 @@ export default defineSchema({
     // The offer to connect on Today: how often it was turned down, and the
     // day of the last time.
     healthAsked: v.optional(v.object({ times: v.number(), day: v.string() })),
+    // Set once the sleep and habit questions were put to them, answered
+    // or not. Someone from before those questions has it unset.
+    lifestyleAsked: v.optional(v.boolean()),
   }).index('by_token', ['tokenIdentifier']),
 
   entries: defineTable({

@@ -9,7 +9,9 @@ export default function ProgressLayout() {
         options={{
           presentation: 'formSheet',
           headerShown: false,
-          sheetAllowedDetents: [0.55],
+          // The second stop is for large text sizes, where the words
+          // run past the short sheet. Scrolling pulls it up.
+          sheetAllowedDetents: [0.55, 1],
           sheetGrabberVisible: true,
           sheetCornerRadius: 28,
         }}

@@ -41,7 +41,7 @@ export function WeekRecapCard({ recap }: { recap: WeekRecap }) {
         {WIN_KEYS.map((key) => (
           <View
             key={key}
-            style={[styles.cell, roomy && styles.half]}
+            style={[styles.cell, roomy ? styles.half : styles.quarter]}
             accessible
             accessibilityLabel={`${LABELS[key]}: ${recap.wins[key]} of 7 days`}
           >
@@ -76,6 +76,9 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   grid: { flexWrap: 'wrap', rowGap: Spacing.three },
-  cell: { alignItems: 'center', gap: 2, flex: 1 },
-  half: { flexBasis: '50%', flexGrow: 0 },
+  cell: { alignItems: 'center', gap: 2 },
+  quarter: { flex: 1 },
+  // A width, not a flex basis: with a basis the cells collapsed and
+  // the numbers vanished at large text sizes.
+  half: { width: '50%' },
 })

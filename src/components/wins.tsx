@@ -59,7 +59,7 @@ export function WinsCard({ wins, live }: WinsCardProps) {
           return (
             <View
               key={key}
-              style={[styles.win, roomy && styles.half]}
+              style={[styles.win, roomy ? styles.half : styles.quarter]}
               accessible
               accessibilityLabel={`${label}: ${on ? 'earned' : 'not yet'}`}
             >
@@ -103,8 +103,11 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   grid: { flexWrap: 'wrap', rowGap: Spacing.three },
-  win: { alignItems: 'center', gap: Spacing.one, flex: 1 },
-  half: { flexBasis: '50%', flexGrow: 0 },
+  win: { alignItems: 'center', gap: Spacing.one },
+  quarter: { flex: 1 },
+  // A width, not a flex basis: with a basis the cells collapsed and
+  // the labels vanished at large text sizes.
+  half: { width: '50%' },
   medal: {
     width: 52,
     height: 52,

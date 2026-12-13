@@ -525,8 +525,13 @@ function Questions({
 }) {
   const theme = useTheme()
   const router = useRouter()
-  const { edit } = useLocalSearchParams<{ edit?: string }>()
+  const { edit, step: start } = useLocalSearchParams<{
+    edit?: string
+    step?: string
+  }>()
   const editing = edit === '1'
+  // Today's card for the newer questions opens straight on them.
+  const fromPrompt = editing && start === 'sleep'
   const completeOnboarding = useCompleteOnboarding()
   const updateDetails = useUpdateDetails()
   const connectHealth = useConnectHealth()
@@ -551,7 +556,11 @@ function Questions({
   )
   // Editing opens on the summary, which links to each answer.
   const [current, setCurrent] = useState<Step>(
-    editing ? 'summary' : ((draft?.step as Step | undefined) ?? 'welcome'),
+    fromPrompt
+      ? 'sleep'
+      : editing
+        ? 'summary'
+        : ((draft?.step as Step | undefined) ?? 'welcome'),
   )
   const [forward, setForward] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -642,6 +651,10 @@ function Questions({
     if (editing) {
       // Each answer returns to the summary. An answer that brings the
       // pregnancy question with it is the exception.
+      if (fromPrompt && step === 'sleep') {
+        go('habits')
+        return
+      }
       go(step === 'sex' && asksStage(answers.sex) ? 'stage' : 'summary')
       return
     }
@@ -1632,22 +1645,24 @@ function Questions({
                 ? editing
                   ? 'Save'
                   : 'Start'
-                : editing
-                  ? 'Done'
-                  : step === 'welcome'
-                    ? "Let's go"
-                    : offering
-                      ? 'Connect Apple Health'
-                      : (step === 'notes' && answers.notes.trim() === '') ||
-                          (step === 'moves' && answers.moves.trim() === '') ||
-                          (step === 'sleep' && answers.sleep === null) ||
-                          (step === 'habits' &&
-                            answers.alcohol === null &&
-                            answers.smoking === null)
-                        ? 'Skip'
-                        : step === 'focus' && answers.focus.length === 0
-                          ? 'Neither'
-                          : 'Continue'
+                : fromPrompt && step === 'sleep'
+                  ? 'Next'
+                  : editing
+                    ? 'Done'
+                    : step === 'welcome'
+                      ? "Let's go"
+                      : offering
+                        ? 'Connect Apple Health'
+                        : (step === 'notes' && answers.notes.trim() === '') ||
+                            (step === 'moves' && answers.moves.trim() === '') ||
+                            (step === 'sleep' && answers.sleep === null) ||
+                            (step === 'habits' &&
+                              answers.alcohol === null &&
+                              answers.smoking === null)
+                          ? 'Skip'
+                          : step === 'focus' && answers.focus.length === 0
+                            ? 'Neither'
+                            : 'Continue'
             }
             disabled={!ready[step] || saving}
             onPress={

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lifestyleLines } from './person'
+import { lifestyleLines, offersLifestyle } from './person'
 
 describe('lifestyleLines', () => {
   it('says nothing when nothing was answered', () => {
@@ -27,5 +27,20 @@ describe('lifestyleLines', () => {
     expect(lifestyleLines({ alcohol: 'none' })).toEqual([
       'Drinking and smoking: does not drink.',
     ])
+  })
+})
+
+describe('offersLifestyle', () => {
+  it('asks someone who set up before the questions existed', () => {
+    expect(offersLifestyle({})).toBe(true)
+  })
+
+  it('does not ask twice', () => {
+    expect(offersLifestyle({ lifestyleAsked: true })).toBe(false)
+  })
+
+  it('leaves alone anyone with an answer', () => {
+    expect(offersLifestyle({ alcohol: 'none' })).toBe(false)
+    expect(offersLifestyle({ sleepNotes: 'Night shifts' })).toBe(false)
   })
 })

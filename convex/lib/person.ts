@@ -92,6 +92,23 @@ export type LifestyleRead = {
   [Key in keyof Lifestyle]?: Lifestyle[Key] | undefined
 }
 
+/**
+ * Whether Today should point at the sleep and habit questions: only for
+ * someone who set up before they existed and has not been asked since.
+ */
+export function offersLifestyle(
+  profile: LifestyleRead & { lifestyleAsked?: boolean | undefined },
+): boolean {
+  return (
+    profile.lifestyleAsked !== true &&
+    profile.sleep === undefined &&
+    profile.sleepNotes === undefined &&
+    profile.alcohol === undefined &&
+    profile.smoking === undefined &&
+    profile.habitNotes === undefined
+  )
+}
+
 /** The lifestyle answers as lines for the coach. Empty when none given. */
 export function lifestyleLines(life: LifestyleRead): string[] {
   const lines: string[] = []

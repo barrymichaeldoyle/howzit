@@ -185,8 +185,19 @@ function lifestylePatch(life: Lifestyle | undefined) {
     alcohol: life.alcohol,
     smoking: life.smoking,
     habitNotes: text(life.habitNotes),
+    // Skipping every question still counts as having been asked.
+    lifestyleAsked: true,
   }
 }
+
+/** Today's pointer at the sleep and habit questions was used or waved off. */
+export const dismissLifestylePrompt = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const profile = await requireProfile(ctx)
+    await ctx.db.patch(profile._id, { lifestyleAsked: true })
+  },
+})
 
 /** What they wrote about a life stage, trimmed. Empty with no stage. */
 function cleanStageNotes(stage: LifeStage, raw: string | undefined): string {

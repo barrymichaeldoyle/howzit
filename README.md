@@ -13,7 +13,9 @@ What works today, on iOS:
   height, and sets starting targets for energy and protein. Units default
   from the phone's region.
 - Onboarding also asks how the person sleeps, and whether they drink or
-  smoke. Both can be skipped. An answer that has a story behind it (short
+  smoke. Both can be skipped. Someone who set up before these questions
+  existed sees one card on Today pointing at them (`offersLifestyle`).
+  Either button retires it. An answer that has a story behind it (short
   or broken sleep, any drinking, smoking or a recent quit) opens a box for
   it in their own words. The coach gets these as context lines
   (`lifestyleLines` in `convex/lib/person.ts`) and is told not to lecture,
