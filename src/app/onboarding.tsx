@@ -2,7 +2,13 @@ import { useAuth } from '@clerk/expo'
 import { useConvexAuth } from 'convex/react'
 import * as Haptics from 'expo-haptics'
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router'
-import { useRef, useState, type ComponentRef, type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+} from 'react'
 import {
   KeyboardAvoidingView,
   Platform,
@@ -28,6 +34,8 @@ import { ThemedText } from '@/components/themed-text'
 import { WelcomeHero } from '@/components/welcome-hero'
 import { ARRIVE_MS, EASE_OUT, LEAVE_MS } from '@/constants/motion'
 import { Spacing } from '@/constants/theme'
+import { packDraft, unpackDraft } from '@/lib/draft'
+import { clearDraft, readDraft, writeDraft } from '@/lib/draft-store'
 import { sentenceLines } from '@/lib/format'
 import { localDay } from '@/convex/lib/day'
 import { formatEnergy, type EnergyUnit } from '@/convex/lib/energy'
@@ -75,6 +83,22 @@ type Step =
   | 'notes'
   | 'unit'
   | 'summary'
+
+const STEPS: readonly Step[] = [
+  'welcome',
+  'name',
+  'sex',
+  'age',
+  'body',
+  'activity',
+  'stage',
+  'goal',
+  'focus',
+  'moves',
+  'notes',
+  'unit',
+  'summary',
+]
 
 type WeightGoal = WeightSuggestion['goal']
 
@@ -409,14 +433,44 @@ function Questions({
   const updateDetails = useUpdateDetails()
 
   const [year] = useState(() => new Date().getFullYear())
-  const [answers, setAnswers] = useState(() =>
-    fromProfile(profile, year, editing),
+  // Someone who closed the app halfway picks up where they stopped.
+  const [draft] = useState(() =>
+    editing
+      ? null
+      : unpackDraft(
+          readDraft(),
+          profile._id,
+          Date.now(),
+          fromProfile(profile, year, false),
+          STEPS,
+        ),
+  )
+  const [answers, setAnswers] = useState(
+    () => draft?.answers ?? fromProfile(profile, year, editing),
   )
   // Editing opens on the summary, which links to each answer.
-  const [current, setCurrent] = useState<Step>(editing ? 'summary' : 'welcome')
+  const [current, setCurrent] = useState<Step>(
+    editing ? 'summary' : ((draft?.step as Step | undefined) ?? 'welcome'),
+  )
   const [forward, setForward] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const finished = useRef(false)
+  // Saved a moment after the last change, not on every keystroke.
+  useEffect(() => {
+    if (editing) {
+      return
+    }
+    const timer = setTimeout(() => {
+      // Not after finishing, or the next account on this phone to sign
+      // up would find a draft waiting.
+      if (!finished.current) {
+        writeDraft(packDraft(profile._id, current, answers, Date.now()))
+      }
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [editing, profile._id, current, answers])
 
   const set = (change: Partial<Answers>) =>
     setAnswers((before) => ({ ...before, ...change }))
@@ -552,6 +606,8 @@ function Questions({
           ...stageNotes,
           ...(answers.moves.trim() === '' ? {} : { moves: answers.moves }),
         })
+        finished.current = true
+        clearDraft()
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
         router.replace('/')
       }

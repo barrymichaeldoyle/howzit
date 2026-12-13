@@ -10,15 +10,20 @@ import { useTheme } from '@/hooks/use-theme'
 
 /** Downloads the newest JavaScript. False when there is none to get. */
 async function fetchLatest(): Promise<boolean> {
-  if (!Updates.isEnabled) {
+  // After an update that failed to start, the app is back on the code it
+  // shipped with. Fetching again would restart into the same failure, over
+  // and over, so that phone is sent to the store.
+  if (!Updates.isEnabled || Updates.isEmergencyLaunch) {
     return false
   }
   const check = await Updates.checkForUpdateAsync()
   if (!check.isAvailable) {
     return false
   }
-  const fetched = await Updates.fetchUpdateAsync()
-  return fetched.isNew
+  // Already downloaded in the background counts too: it is on the phone
+  // and a restart runs it.
+  await Updates.fetchUpdateAsync()
+  return true
 }
 
 /**
