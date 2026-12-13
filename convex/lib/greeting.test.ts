@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest'
+import { greeting, isEvening, welcomeText } from './greeting'
+
+describe('greeting', () => {
+  const base = { name: 'Thandi', hour: 9, logged: false, daysAway: 1 }
+
+  it('asks about today during the day', () => {
+    expect(greeting(base)).toBe(
+      'Morning, Thandi. What have you eaten so far today?',
+    )
+    expect(greeting({ ...base, hour: 17 })).toContain('Afternoon, Thandi.')
+  })
+
+  it('looks to tomorrow in the evening when nothing is logged', () => {
+    expect(greeting({ ...base, hour: 18 })).toBe(
+      'Evening, Thandi. What would you like tomorrow to look like?',
+    )
+  })
+
+  it('keeps counting in the evening once something is logged', () => {
+    expect(greeting({ ...base, hour: 20, logged: true })).toBe(
+      'Evening, Thandi. Tell me when you eat or train and I will keep count.',
+    )
+  })
+
+  it('welcomes someone back without a word about the gap', () => {
+    const text = greeting({ ...base, daysAway: 9 })
+    expect(text).toBe('Good to see you, Thandi. What is on the menu today?')
+    expect(text).not.toMatch(/miss|away|while|gap|back/i)
+    expect(greeting({ ...base, hour: 21, daysAway: 9 })).toBe(
+      'Good to see you, Thandi. What would you like tomorrow to look like?',
+    )
+  })
+
+  it('greets a new person, who has no last day, as usual', () => {
+    expect(greeting({ ...base, daysAway: null })).toContain('Morning, Thandi.')
+  })
+
+  it('works without a name', () => {
+    expect(greeting({ ...base, name: undefined })).toBe(
+      'Morning. What have you eaten so far today?',
+    )
+  })
+})
+
+describe('isEvening', () => {
+  it('starts at 18:00', () => {
+    expect(isEvening(17)).toBe(false)
+    expect(isEvening(18)).toBe(true)
+    expect(isEvening(23)).toBe(true)
+  })
+})
+
+describe('welcomeText', () => {
+  const base = {
+    name: 'Thandi',
+    energy: '2100 kcal',
+    proteinG: 110,
+    evening: false,
+    event: false,
+  }
+
+  it('asks for food as it happens during the day', () => {
+    expect(welcomeText(base)).toContain('Tell me what you eat as you go')
+  })
+
+  it('points at tomorrow in the evening and keeps today optional', () => {
+    const text = welcomeText({ ...base, evening: true })
+    expect(text).toContain('tomorrow is a good place to start')
+    expect(text).toContain('If you want today counted too')
+    expect(text).not.toContain('as you go')
+  })
+
+  it('asks about the event when there is one', () => {
+    expect(welcomeText({ ...base, event: true })).toMatch(/Which event/)
+  })
+})

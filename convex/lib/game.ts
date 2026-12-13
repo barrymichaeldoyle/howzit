@@ -73,6 +73,8 @@ export type DaysActive = {
   // The same, since Monday.
   thisWeek: number
   today: boolean
+  // The most recent such day, today included. Null when there is none.
+  last: string | null
 }
 
 /**
@@ -89,6 +91,11 @@ export function daysActive(stats: DayStat[], today: string): DaysActive {
     total: active.length,
     thisWeek: active.filter((stat) => stat.day >= monday).length,
     today: active.some((stat) => stat.day === today),
+    last: active.reduce<string | null>(
+      (latest, stat) =>
+        latest === null || stat.day > latest ? stat.day : latest,
+      null,
+    ),
   }
 }
 

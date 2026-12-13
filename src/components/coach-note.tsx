@@ -6,6 +6,7 @@ import { ThemedText } from '@/components/themed-text'
 import { TypingDots } from '@/components/typing-dots'
 import { Spacing } from '@/constants/theme'
 import { reactionOf } from '@/convex/lib/chat'
+import { greeting } from '@/convex/lib/greeting'
 import { useMessages } from '@/hooks/use-coach'
 import { useTheme } from '@/hooks/use-theme'
 import { sentenceLines } from '@/lib/format'
@@ -13,17 +14,12 @@ import { sentenceLines } from '@/lib/format'
 type CoachNoteProps = {
   today: string
   name: string | undefined
+  // The hour on the person's clock.
+  hour: number
   // Whether anything is logged today, which changes what the coach asks.
   logged: boolean
-}
-
-function greeting(name: string | undefined, logged: boolean): string {
-  const hour = new Date().getHours()
-  const part = hour < 12 ? 'Morning' : hour < 18 ? 'Afternoon' : 'Evening'
-  const hello = name === undefined ? `${part}.` : `${part}, ${name}.`
-  return logged
-    ? `${hello} Tell me when you eat or train and I will keep count.`
-    : `${hello} What have you eaten so far today?`
+  // Days since anything was last logged. Null when nothing ever was.
+  daysAway: number | null
 }
 
 /**
@@ -31,7 +27,13 @@ function greeting(name: string | undefined, logged: boolean): string {
  * is being written, or a greeting before anything has been said. Tapping
  * it opens the whole conversation.
  */
-export function CoachNote({ today, name, logged }: CoachNoteProps) {
+export function CoachNote({
+  today,
+  name,
+  hour,
+  logged,
+  daysAway,
+}: CoachNoteProps) {
   const router = useRouter()
   const theme = useTheme()
   const messages = useMessages()
@@ -72,7 +74,14 @@ export function CoachNote({ today, name, logged }: CoachNoteProps) {
             themeColor={reply?.status === 'error' ? 'textSecondary' : 'text'}
           >
             {reply === null
-              ? sentenceLines(greeting(name, logged))
+              ? sentenceLines(
+                  greeting({
+                    name,
+                    hour,
+                    logged,
+                    daysAway,
+                  }),
+                )
               : reply.text}
           </ThemedText>
         )}

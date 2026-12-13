@@ -3,6 +3,7 @@ import { internalMutation, mutation, query } from './_generated/server'
 import { findProfile, requireProfile } from './lib/auth'
 import { isCurrentDay, isDay } from './lib/day'
 import { energyUnit, formatEnergy } from './lib/energy'
+import { welcomeText } from './lib/greeting'
 import {
   activity,
   aimOf,
@@ -175,6 +176,9 @@ export const completeOnboarding = mutation({
     // How they like to exercise and what they have to do it with.
     moves: v.optional(v.string()),
     day: v.string(),
+    // Whether it is evening on the person's clock, which the server cannot
+    // know. The coach then opens with tomorrow.
+    evening: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     if (!isDay(args.day) || !isCurrentDay(args.day, Date.now())) {
@@ -223,7 +227,13 @@ export const completeOnboarding = mutation({
       day: args.day,
       role: 'assistant',
       status: 'done',
-      text: `Howzit, ${name}. Your starting target is about ${formatEnergy(targets.energyKj, args.energyUnit)} and ${targets.proteinG} g of protein a day. Tell me what you eat as you go, by typing, talking or sending a photo, and I will keep count. You can ask me to change the targets at any time.${aimOf(details).event ? ' Which event are you training for, and when is it?' : ''}`,
+      text: welcomeText({
+        name,
+        energy: formatEnergy(targets.energyKj, args.energyUnit),
+        proteinG: targets.proteinG,
+        evening: args.evening === true,
+        event: aimOf(details).event,
+      }),
     })
   },
 })

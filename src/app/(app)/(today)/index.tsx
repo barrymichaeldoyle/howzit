@@ -25,9 +25,10 @@ import { Screen } from '@/components/screen'
 import { ThemedText } from '@/components/themed-text'
 import { WinsCard } from '@/components/wins'
 import { Spacing, type ThemeColor } from '@/constants/theme'
-import { shiftDay, weekdayOf } from '@/convex/lib/day'
+import { daysBetween, shiftDay, weekdayOf } from '@/convex/lib/day'
 import { countdown } from '@/convex/lib/event'
 import { dayWins } from '@/convex/lib/game'
+import { isEvening } from '@/convex/lib/greeting'
 import { liftText } from '@/convex/lib/coach'
 import { sleepText } from '@/convex/lib/health'
 import { formatEnergy, kjToKcal, type EnergyUnit } from '@/convex/lib/energy'
@@ -50,7 +51,7 @@ import {
   useSetReminders,
 } from '@/hooks/use-reminders'
 import { useTheme } from '@/hooks/use-theme'
-import { useToday } from '@/hooks/use-today'
+import { useHour, useToday } from '@/hooks/use-today'
 import { dayLabel, longDay, oneDecimal } from '@/lib/format'
 import { problemText } from '@/lib/problem'
 
@@ -120,6 +121,8 @@ const PLAN_ASKS = [
   'I have entered an event',
 ]
 
+const PLAN_TOMORROW: Starter = { label: 'Plan tomorrow…', text: 'Tomorrow ' }
+
 const STARTERS: Starter[] = [
   { label: 'I just ate…', text: 'I just ate ' },
   { label: "I'm about to eat…", text: "I'm about to eat " },
@@ -131,7 +134,14 @@ const STARTERS: Starter[] = [
  * The box for telling the coach something without leaving the dashboard.
  * The reply shows in the coach's note at the top, and the numbers follow.
  */
-function HomeComposer({ onSend }: { onSend: () => void }) {
+function HomeComposer({
+  onSend,
+  tomorrowFirst,
+}: {
+  onSend: () => void
+  // Late in a day with nothing logged, planning tomorrow is offered first.
+  tomorrowFirst: boolean
+}) {
   const messages = useMessages()
   const sendMessage = useSendMessage()
   const keyboardVisible = useKeyboardVisible()
@@ -169,7 +179,7 @@ function HomeComposer({ onSend }: { onSend: () => void }) {
       <Composer
         disabled={(waitingBehind(messages ?? []) ?? 0) >= MAX_WAITING}
         suggest={!keyboardVisible}
-        starters={STARTERS}
+        starters={tomorrowFirst ? [PLAN_TOMORROW, ...STARTERS] : STARTERS}
         placeholder="Tell the coach"
         onSend={send}
       />
@@ -202,6 +212,62 @@ function PlannedTotals({
       <ThemedText type="small" themeColor="textSecondary">
         {Math.round(proteinG)} g protein across {meals.length} meal
         {meals.length === 1 ? '' : 's'}
+      </ThemedText>
+    </Card>
+  )
+}
+
+const TOMORROW_ASKS = ["Plan tomorrow's meals", "Plan tomorrow's training"]
+
+/**
+ * The main thing on offer late in a day with nothing logged: tomorrow.
+ * Today is still one tap away in the message box under it.
+ */
+function TomorrowCard({
+  planned,
+  onSee,
+}: {
+  // How many things tomorrow already holds.
+  planned: number
+  onSee: () => void
+}) {
+  const router = useRouter()
+  const theme = useTheme()
+  return (
+    <Card style={styles.prompt}>
+      <ThemedText type="heading">Tomorrow</ThemedText>
+      {planned > 0 ? (
+        <>
+          <ThemedText themeColor="textSecondary">
+            {`${planned} ${planned === 1 ? 'thing is' : 'things are'} lined up for tomorrow.`}
+          </ThemedText>
+          <View style={styles.promptRow}>
+            <Button label="See tomorrow" onPress={onSee} />
+          </View>
+        </>
+      ) : (
+        <>
+          <ThemedText themeColor="textSecondary">
+            Line up tomorrow now and the day starts easier.
+          </ThemedText>
+          <View style={styles.asks}>
+            {TOMORROW_ASKS.map((ask) => (
+              <Pressable
+                key={ask}
+                accessibilityRole="button"
+                onPress={() =>
+                  router.navigate({ pathname: '/coach', params: { ask } })
+                }
+                style={[styles.ask, { backgroundColor: theme.raised }]}
+              >
+                <ThemedText type="label">{ask}</ThemedText>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      )}
+      <ThemedText type="small" themeColor="textSecondary">
+        Anything to add for today? Tell the coach below.
       </ThemedText>
     </Card>
   )
@@ -276,6 +342,7 @@ export default function TodayScreen() {
   const router = useRouter()
   const profile = useProfile()
   const today = useToday()
+  const hour = useHour()
   // Days back from today, so the screen follows the date over midnight.
   // Negative for the days ahead, which show what is planned.
   const [back, setBack] = useState(0)
@@ -286,6 +353,7 @@ export default function TodayScreen() {
   const day = useDay(shown)
   const game = useGame(today)
   const planned = usePlans(shown, 1)?.[0]?.plans
+  const tomorrow = usePlans(shiftDay(today, 1), 1)?.[0]?.plans
   const removeEntry = useRemoveEntry()
   const removeWorkout = useRemoveWorkout()
   const removeLift = useRemoveLift()
@@ -296,6 +364,15 @@ export default function TodayScreen() {
     return <Screen titled>{null}</Screen>
   }
   const unit = profile.energyUnit
+  const loggedToday = game?.days.today ?? false
+  // Late in a day with nothing logged, the screen leans towards tomorrow.
+  const lookAhead =
+    back === 0 &&
+    game !== undefined &&
+    game !== null &&
+    !loggedToday &&
+    isEvening(hour)
+  const lastActive = game?.days.last ?? null
 
   const wins =
     day === undefined || day === null
@@ -326,6 +403,7 @@ export default function TodayScreen() {
       // rings move.
       footer={
         <HomeComposer
+          tomorrowFirst={lookAhead}
           onSend={() => {
             setBack(0)
             // The page starts under the header, so its top is that far
@@ -381,8 +459,14 @@ export default function TodayScreen() {
         <CoachNote
           today={today}
           name={profile.name}
-          logged={game?.days.today ?? false}
+          hour={hour}
+          logged={loggedToday}
+          daysAway={lastActive === null ? null : daysBetween(lastActive, today)}
         />
+      )}
+
+      {lookAhead && tomorrow !== undefined && (
+        <TomorrowCard planned={tomorrow.length} onSee={() => setBack(-1)} />
       )}
 
       {back === 0 && profile.reminders === undefined && <ReminderPrompt />}
@@ -426,9 +510,11 @@ export default function TodayScreen() {
             </ThemedText>
             {day.entries.length === 0 ? (
               <ThemedText themeColor="textSecondary">
-                {back === 0
-                  ? 'Nothing logged yet today. Tell the coach below what you ate.'
-                  : 'Nothing was logged for this day.'}
+                {lookAhead
+                  ? 'Anything you ate today can still go in. Tell the coach below.'
+                  : back === 0
+                    ? 'Nothing logged yet today. Tell the coach below what you ate.'
+                    : 'Nothing was logged for this day.'}
               </ThemedText>
             ) : (
               <LogList
@@ -535,45 +621,48 @@ export default function TodayScreen() {
         </View>
       )}
 
-      {planned !== undefined && (back <= 0 || planned.length > 0) && (
-        <View style={styles.section}>
-          <ThemedText type="heading" accessibilityRole="header">
-            Plan
-          </ThemedText>
-          {planned.length === 0 ? (
-            <>
-              <ThemedText themeColor="textSecondary">
-                Nothing planned for {back === 0 ? 'today' : 'this day'}. The
-                coach can plan your training or your meals with you.
-              </ThemedText>
-              <View style={styles.asks}>
-                {PLAN_ASKS.map((ask) => (
-                  <Pressable
-                    key={ask}
-                    accessibilityRole="button"
-                    onPress={() =>
-                      router.navigate({ pathname: '/coach', params: { ask } })
-                    }
-                    style={[
-                      styles.ask,
-                      { backgroundColor: theme.backgroundElement },
-                    ]}
-                  >
-                    <ThemedText type="label">{ask}</ThemedText>
-                  </Pressable>
-                ))}
-              </View>
-            </>
-          ) : (
-            <PlanList
-              plans={planned}
-              unit={unit}
-              today={today}
-              future={future}
-            />
-          )}
-        </View>
-      )}
+      {planned !== undefined &&
+        (back <= 0 || planned.length > 0) &&
+        // The Tomorrow card stands in for an empty plan late in the day.
+        !(lookAhead && planned.length === 0) && (
+          <View style={styles.section}>
+            <ThemedText type="heading" accessibilityRole="header">
+              Plan
+            </ThemedText>
+            {planned.length === 0 ? (
+              <>
+                <ThemedText themeColor="textSecondary">
+                  Nothing planned for {back === 0 ? 'today' : 'this day'}. The
+                  coach can plan your training or your meals with you.
+                </ThemedText>
+                <View style={styles.asks}>
+                  {PLAN_ASKS.map((ask) => (
+                    <Pressable
+                      key={ask}
+                      accessibilityRole="button"
+                      onPress={() =>
+                        router.navigate({ pathname: '/coach', params: { ask } })
+                      }
+                      style={[
+                        styles.ask,
+                        { backgroundColor: theme.backgroundElement },
+                      ]}
+                    >
+                      <ThemedText type="label">{ask}</ThemedText>
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            ) : (
+              <PlanList
+                plans={planned}
+                unit={unit}
+                today={today}
+                future={future}
+              />
+            )}
+          </View>
+        )}
 
       {wins !== null && !future && (
         <WinsCard wins={wins} live={back === 0}>

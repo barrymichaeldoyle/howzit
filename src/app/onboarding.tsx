@@ -32,6 +32,7 @@ import { Icon } from '@/components/icon'
 import { Option } from '@/components/option'
 import { ThemedText } from '@/components/themed-text'
 import { WelcomeHero } from '@/components/welcome-hero'
+import { isEvening } from '@/convex/lib/greeting'
 import { ARRIVE_MS, EASE_OUT, LEAVE_MS } from '@/constants/motion'
 import { Spacing } from '@/constants/theme'
 import { packDraft, unpackDraft } from '@/lib/draft'
@@ -605,6 +606,7 @@ function Questions({
           notes: answers.notes,
           ...stageNotes,
           ...(answers.moves.trim() === '' ? {} : { moves: answers.moves }),
+          evening: isEvening(new Date().getHours()),
         })
         finished.current = true
         clearDraft()

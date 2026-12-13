@@ -21,3 +21,27 @@ export function useToday(): string {
 
   return day
 }
+
+/**
+ * The hour on the device's clock, 0 to 23. Re-read when the app returns to
+ * the foreground, like `useToday`, and once a minute while it stays open.
+ */
+export function useHour(): number {
+  const [hour, setHour] = useState(() => new Date().getHours())
+
+  useEffect(() => {
+    const read = () => setHour(new Date().getHours())
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        read()
+      }
+    })
+    const timer = setInterval(read, 60_000)
+    return () => {
+      subscription.remove()
+      clearInterval(timer)
+    }
+  }, [])
+
+  return hour
+}

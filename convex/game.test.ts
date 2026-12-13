@@ -56,7 +56,12 @@ describe('game.summary', () => {
       })
     }
     const full = await asBarry.query(api.game.summary, { today })
-    expect(full?.days).toEqual({ total: 3, thisWeek: 3, today: true })
+    expect(full?.days).toEqual({
+      total: 3,
+      thisWeek: 3,
+      today: true,
+      last: today,
+    })
     expect(full?.level.xp).toBe(30)
     expect(full?.week.map((past) => past.wins.logged)).toEqual([
       false,
@@ -80,6 +85,7 @@ describe('game.summary', () => {
       total: 2,
       thisWeek: 2,
       today: true,
+      last: today,
     })
   })
 
