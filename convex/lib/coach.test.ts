@@ -177,10 +177,27 @@ describe('parseTargetsInput', () => {
 })
 
 describe('parseGoal', () => {
-  it('accepts the four goals only', () => {
-    expect(parseGoal({ goal: 'gain' })).toBe('gain')
-    expect(parseGoal({ goal: 'train' })).toBe('train')
-    expect(() => parseGoal({ goal: 'shred' })).toThrow('goal')
+  it('reads the weight goal and the focus together', () => {
+    expect(parseGoal({ goal: 'lose', focus: ['muscle'] })).toEqual({
+      goal: 'lose',
+      focus: ['muscle'],
+    })
+    expect(parseGoal({ goal: 'gain', focus: [] })).toEqual({
+      goal: 'gain',
+      focus: [],
+    })
+  })
+
+  it('reads the older train goal as holding steady with an event', () => {
+    expect(parseGoal({ goal: 'train' })).toEqual({
+      goal: 'maintain',
+      focus: ['event'],
+    })
+  })
+
+  it('refuses anything else', () => {
+    expect(() => parseGoal({ goal: 'shred', focus: [] })).toThrow('goal')
+    expect(() => parseGoal({ goal: 'lose', focus: ['abs'] })).toThrow('focus')
   })
 })
 

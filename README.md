@@ -6,8 +6,14 @@ numbers and shows you the day.
 
 What works today, on iOS:
 
-- Onboarding asks for a name, goal, sex, age, height, weight and activity
-  level, and sets starting targets for energy and protein.
+- Onboarding asks for a name, sex, age, height, weight and activity level
+  first. Then it asks where the weight should go (down, the same or up),
+  and whether the person is building muscle or training for an event, in
+  any mix. It suggests a direction from the healthy weight range for their
+  height, and sets starting targets for energy and protein. Units default
+  from the phone's region.
+- Health conditions, injuries and limited mobility given in onboarding go
+  to the coach as notes. They do not change the target formula.
 - The coach logs food, training and weigh-ins from a typed message, a
   dictated one or a photo. It remembers allergies, goals and shorthand,
   and can change the targets.

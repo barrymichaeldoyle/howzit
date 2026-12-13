@@ -15,14 +15,26 @@ export const activity = v.union(
 )
 export type Activity = Infer<typeof activity>
 
+// Where the person wants their weight to go. `train` is an older answer
+// that meant "hold my weight and train for an event". It is still accepted
+// and read, see `aimOf`.
 export const goal = v.union(
   v.literal('lose'),
   v.literal('maintain'),
   v.literal('gain'),
-  // Training towards an event: a race, a triathlon, a long hike.
   v.literal('train'),
 )
 export type Goal = Infer<typeof goal>
+
+// What the person is training for, alongside their weight goal. Any mix.
+export const focus = v.union(
+  // Building muscle or strength.
+  v.literal('muscle'),
+  // An event: a race, a triathlon, a long hike.
+  v.literal('event'),
+)
+export type Focus = Infer<typeof focus>
+export const FOCUSES: Focus[] = ['muscle', 'event']
 
 export const lifeStage = v.union(
   v.literal('none'),
@@ -38,11 +50,82 @@ export const ACTIVITY_LABELS: Record<Activity, string> = {
   active: 'Very active',
 }
 
-export const GOAL_LABELS: Record<Goal, string> = {
-  lose: 'Lose weight',
-  maintain: 'Eat better and hold my weight',
-  gain: 'Build muscle',
-  train: 'Train for an event',
+export type Aim = {
+  weight: 'down' | 'same' | 'up'
+  muscle: boolean
+  event: boolean
+}
+
+/**
+ * What a goal and a focus add up to. Profiles saved before `focus` existed
+ * have none, and their goal carried the training with it: `gain` meant
+ * building muscle and `train` meant an event.
+ */
+export function aimOf(details: {
+  goal: Goal
+  focus?: readonly Focus[] | undefined
+}): Aim {
+  const { goal, focus } = details
+  const weight = goal === 'lose' ? 'down' : goal === 'gain' ? 'up' : 'same'
+  if (focus === undefined) {
+    return { weight, muscle: goal === 'gain', event: goal === 'train' }
+  }
+  return {
+    weight,
+    muscle: focus.includes('muscle'),
+    event: focus.includes('event') || goal === 'train',
+  }
+}
+
+/** The goal and focus an aim is saved as. Never writes the older `train`. */
+export function aimFields(aim: Aim): {
+  goal: Exclude<Goal, 'train'>
+  focus: Focus[]
+} {
+  return {
+    goal:
+      aim.weight === 'down'
+        ? 'lose'
+        : aim.weight === 'up'
+          ? 'gain'
+          : 'maintain',
+    focus: FOCUSES.filter((one) => (one === 'muscle' ? aim.muscle : aim.event)),
+  }
+}
+
+/** "a, b and c". */
+function list(parts: string[]): string {
+  const last = parts.at(-1) ?? ''
+  return parts.length < 2
+    ? last
+    : `${parts.slice(0, -1).join(', ')} and ${last}`
+}
+
+const AIM_WORDS = {
+  down: 'lose weight',
+  same: 'hold my weight',
+  up: 'gain weight',
+  muscle: 'build muscle',
+  event: 'train for an event',
+} as const
+
+/** An aim in the person's own voice: "Lose weight and build muscle". */
+export function aimLabel(aim: Aim): string {
+  const text = list([
+    AIM_WORDS[aim.weight],
+    ...(aim.muscle ? [AIM_WORDS.muscle] : []),
+    ...(aim.event ? [AIM_WORDS.event] : []),
+  ])
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** An aim as the coach is told it: "lose weight and build muscle". */
+export function aimText(aim: Aim): string {
+  return list([
+    aim.weight === 'same' ? 'hold their weight' : AIM_WORDS[aim.weight],
+    ...(aim.muscle ? [AIM_WORDS.muscle] : []),
+    ...(aim.event ? [AIM_WORDS.event] : []),
+  ])
 }
 
 /** The limits a person's details must sit inside. Shared by form and server. */
@@ -61,7 +144,49 @@ export type Details = {
   weightKg: number
   activity: Activity
   goal: Goal
+  // Absent on profiles saved before the question was split in two.
+  focus?: Focus[] | undefined
   lifeStage: LifeStage
+}
+
+// The usual healthy range for adults, as body mass index. A little more
+// weight is protective in later life, so the top of the range is higher
+// from 65.
+const HEALTHY_BMI = { min: 18.5, max: 25, maxFrom65: 27 } as const
+
+export type WeightSuggestion = {
+  goal: Exclude<Goal, 'train'>
+  // The usual healthy weight range for this height, or null when the
+  // range does not apply: under 18, or pregnant.
+  range: { minKg: number; maxKg: number } | null
+}
+
+/**
+ * A weight goal to offer someone who is not sure. A rule of thumb from
+ * height and weight, so it is a suggestion to accept or ignore. It never
+ * proposes losing weight to someone under 18, pregnant or underweight.
+ */
+export function suggestWeightGoal(
+  details: Pick<Details, 'heightCm' | 'weightKg' | 'birthYear' | 'lifeStage'>,
+  year: number,
+): WeightSuggestion {
+  const age = ageIn(year, details.birthYear)
+  if (age < 18 || details.lifeStage === 'pregnant') {
+    return { goal: 'maintain', range: null }
+  }
+  const metres = details.heightCm / 100
+  const maxBmi = age >= 65 ? HEALTHY_BMI.maxFrom65 : HEALTHY_BMI.max
+  const range = {
+    minKg: Math.ceil(HEALTHY_BMI.min * metres * metres),
+    maxKg: Math.floor(maxBmi * metres * metres),
+  }
+  const goal =
+    details.weightKg < range.minKg
+      ? 'gain'
+      : details.weightKg > range.maxKg
+        ? 'lose'
+        : 'maintain'
+  return { goal, range }
 }
 
 export function ageIn(year: number, birthYear: number): number {

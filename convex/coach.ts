@@ -143,7 +143,7 @@ async function runTool(
     case 'set_goal':
       return await ctx.runMutation(internal.coachData.setGoal, {
         profileId,
-        goal: parseGoal(input),
+        ...parseGoal(input),
       })
     case 'remember':
       return await ctx.runMutation(internal.coachData.remember, {

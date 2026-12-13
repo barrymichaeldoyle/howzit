@@ -266,10 +266,15 @@ describe('targets', () => {
     expect((await asBarry.query(api.profiles.me))?.targetsCustom).toBe(true)
 
     expect(
-      await t.mutation(internal.coachData.setGoal, { profileId, goal: 'gain' }),
+      await t.mutation(internal.coachData.setGoal, {
+        profileId,
+        goal: 'lose',
+        focus: ['muscle'],
+      }),
     ).toContain('Goal changed. Daily targets are now')
     expect(await asBarry.query(api.profiles.me)).toMatchObject({
-      goal: 'gain',
+      goal: 'lose',
+      focus: ['muscle'],
       targetsCustom: false,
     })
   })
@@ -278,7 +283,11 @@ describe('targets', () => {
     const t = convexTest(schema, modules)
     const profileId = await t.withIdentity(barry).mutation(api.profiles.ensure)
     expect(
-      await t.mutation(internal.coachData.setGoal, { profileId, goal: 'gain' }),
+      await t.mutation(internal.coachData.setGoal, {
+        profileId,
+        goal: 'gain',
+        focus: [],
+      }),
     ).toContain('not finished')
   })
 })

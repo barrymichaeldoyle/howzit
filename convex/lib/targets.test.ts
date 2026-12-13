@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { Details } from './person'
 import {
+  aimFields,
+  aimLabel,
+  aimOf,
+  aimText,
   cmToFeetInches,
   detailsProblem,
   feetInchesToCm,
   kgToLb,
   lbToKg,
+  suggestWeightGoal,
 } from './person'
 import { computeTargets, restingEnergyKj } from './targets'
 
@@ -76,6 +81,46 @@ describe('computeTargets', () => {
     const train = computeTargets({ ...woman, goal: 'train' }, YEAR)
     // 68 kg * 1.4 = 95.2 g
     expect(train).toEqual({ energyKj: 8000, proteinG: 95 })
+  })
+
+  it('keeps the deficit and raises protein to lose weight and build muscle', () => {
+    const cut = computeTargets({ ...woman, goal: 'lose', focus: [] }, YEAR)
+    const recomp = computeTargets(
+      { ...woman, goal: 'lose', focus: ['muscle'] },
+      YEAR,
+    )
+    expect(recomp.energyKj).toBe(cut.energyKj)
+    // 68 kg * 2 = 136 g
+    expect(recomp.proteinG).toBe(135)
+  })
+
+  it('eases the deficit when losing weight with an event to train for', () => {
+    const cut = computeTargets({ ...woman, goal: 'lose', focus: [] }, YEAR)
+    const racing = computeTargets(
+      { ...woman, goal: 'lose', focus: ['event'] },
+      YEAR,
+    )
+    expect(racing.energyKj).toBeGreaterThan(cut.energyKj)
+    expect(racing.energyKj).toBeLessThan(8000)
+  })
+
+  it('reads goals saved before the focus existed the way they were meant', () => {
+    expect(computeTargets({ ...man, goal: 'gain' }, YEAR)).toEqual(
+      computeTargets({ ...man, goal: 'gain', focus: ['muscle'] }, YEAR),
+    )
+    expect(computeTargets({ ...woman, goal: 'train' }, YEAR)).toEqual(
+      computeTargets({ ...woman, goal: 'maintain', focus: ['event'] }, YEAR),
+    )
+  })
+
+  it('gains weight without a muscle focus on a little less protein', () => {
+    const plain = computeTargets({ ...man, goal: 'gain', focus: [] }, YEAR)
+    const lifting = computeTargets(
+      { ...man, goal: 'gain', focus: ['muscle'] },
+      YEAR,
+    )
+    expect(plain.energyKj).toBe(lifting.energyKj)
+    expect(plain.proteinG).toBeLessThan(lifting.proteinG)
   })
 
   it('never sets a deficit in pregnancy', () => {
@@ -165,5 +210,74 @@ describe('unit conversion', () => {
   it('converts pounds to kilograms and back', () => {
     expect(lbToKg(187)).toBeCloseTo(84.82, 1)
     expect(kgToLb(85)).toBeCloseTo(187.39, 1)
+  })
+})
+
+describe('aims', () => {
+  it('names a weight goal and its focus together', () => {
+    expect(aimLabel(aimOf({ goal: 'lose', focus: ['muscle'] }))).toBe(
+      'Lose weight and build muscle',
+    )
+    expect(aimLabel(aimOf({ goal: 'maintain', focus: [] }))).toBe(
+      'Hold my weight',
+    )
+    expect(aimText(aimOf({ goal: 'lose', focus: ['muscle', 'event'] }))).toBe(
+      'lose weight, build muscle and train for an event',
+    )
+    expect(aimText(aimOf({ goal: 'maintain', focus: [] }))).toBe(
+      'hold their weight',
+    )
+  })
+
+  it('reads older goals as the training they implied', () => {
+    expect(aimOf({ goal: 'gain' })).toEqual({
+      weight: 'up',
+      muscle: true,
+      event: false,
+    })
+    expect(aimFields(aimOf({ goal: 'train' }))).toEqual({
+      goal: 'maintain',
+      focus: ['event'],
+    })
+  })
+})
+
+describe('suggestWeightGoal', () => {
+  const adult = { birthYear: 1991, heightCm: 180, lifeStage: 'none' } as const
+
+  it('gives the healthy range for the height', () => {
+    // 18.5 and 25 at 1.80 m are 59.9 and 81 kg.
+    expect(suggestWeightGoal({ ...adult, weightKg: 75 }, YEAR)).toEqual({
+      goal: 'maintain',
+      range: { minKg: 60, maxKg: 81 },
+    })
+  })
+
+  it('suggests a direction outside the range', () => {
+    expect(suggestWeightGoal({ ...adult, weightKg: 95 }, YEAR).goal).toBe(
+      'lose',
+    )
+    expect(suggestWeightGoal({ ...adult, weightKg: 55 }, YEAR).goal).toBe(
+      'gain',
+    )
+  })
+
+  it('allows a little more weight from 65', () => {
+    // 27 at 1.80 m is 87.5 kg.
+    expect(
+      suggestWeightGoal({ ...adult, weightKg: 85, birthYear: 1956 }, YEAR),
+    ).toEqual({ goal: 'maintain', range: { minKg: 60, maxKg: 87 } })
+  })
+
+  it('never suggests losing weight in pregnancy or under 18', () => {
+    expect(
+      suggestWeightGoal(
+        { ...adult, weightKg: 95, lifeStage: 'pregnant' },
+        YEAR,
+      ),
+    ).toEqual({ goal: 'maintain', range: null })
+    expect(
+      suggestWeightGoal({ ...adult, weightKg: 95, birthYear: 2010 }, YEAR),
+    ).toEqual({ goal: 'maintain', range: null })
   })
 })

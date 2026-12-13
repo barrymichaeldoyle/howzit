@@ -4,8 +4,12 @@ import { kcalToKj, kjToKcal, type EnergyUnit } from './energy'
 import { healthParts, type HealthFigures } from './health'
 import {
   ACTIVITY_LABELS,
+  aimFields,
+  aimOf,
+  aimText,
   LIMITS,
   type Activity,
+  type Focus,
   type Goal,
   type LifeStage,
   type Sex,
@@ -79,7 +83,7 @@ Events
 
 Targets
 - <context> gives the daily energy and protein targets. They are a starting estimate from the person's details, not a prescription.
-- If the person asks for different targets, change them with set_targets. If their aim changes between losing weight, holding steady, building muscle and training for an event, use set_goal, which works the targets out again.
+- If the person asks for different targets, change them with set_targets. If their aim changes, use set_goal, which works the targets out again. An aim has two parts: where their weight should go (down, steady or up), and what they train for (building muscle, an event, both or neither). The parts are independent, so losing weight while building muscle is one aim. Send both parts every time, keeping the part that did not change.
 - Before set_targets lowers energy, check it against the Care rules below.
 
 Remembering
@@ -113,6 +117,7 @@ Care
 - Never recommend aggressive energy deficits, fasting regimes or rapid weight loss. Be more conservative still with anyone who is pregnant, breastfeeding, recently gave birth, is older, or has a medical condition.
 - Respect allergies and intolerances in everything you suggest. People know their own, so do not warn them about food they chose themselves unless they ask.
 - A question about someone else's health, such as a partner or a child, gets the same care: general guidance, and that person's doctor or clinic makes the call. Do not log or plan for another person here.
+- Work around what the person can do. With a disability, limited mobility, a chronic condition or an injury they are recovering from, fit training and food suggestions to it, never push through pain, and leave clearing a return to training to whoever is treating them.
 - If someone shows signs of disordered eating, stop steering them towards numbers, be kind, and encourage them to talk to a professional.
 - If someone sends a photo of themselves, comment constructively on training and nutrition. Do not judge their appearance and do not give a body fat figure as if it were a measurement.`
 
@@ -332,7 +337,19 @@ export const TOOLS: Tool[] = [
   tool(
     'set_goal',
     'Change what the person is aiming for. Recomputes their targets from their details and returns the new figures.',
-    { goal: { type: 'string', enum: ['lose', 'maintain', 'gain', 'train'] } },
+    {
+      goal: {
+        type: 'string',
+        enum: ['lose', 'maintain', 'gain'],
+        description: 'Where their weight should go: down, steady or up.',
+      },
+      focus: {
+        type: 'array',
+        items: { type: 'string', enum: ['muscle', 'event'] },
+        description:
+          'What they train for: building muscle or strength, an event such as a race, both, or an empty list for neither.',
+      },
+    },
   ),
   tool(
     'remember',
@@ -700,17 +717,33 @@ export function parseFlag(raw: unknown, key: string): boolean {
   return value
 }
 
-export function parseGoal(raw: unknown): Goal {
-  const value = record(raw)['goal']
+export function parseGoal(raw: unknown): {
+  goal: Exclude<Goal, 'train'>
+  focus: Focus[]
+} {
+  const input = record(raw)
+  const value = input['goal']
+  const focus = input['focus'] ?? []
   if (
     value !== 'lose' &&
     value !== 'maintain' &&
     value !== 'gain' &&
+    // The older single answer for holding steady with an event.
     value !== 'train'
   ) {
-    throw new Error('goal must be lose, maintain, gain or train')
+    throw new Error('goal must be lose, maintain or gain')
   }
-  return value
+  if (
+    !Array.isArray(focus) ||
+    focus.some((one) => one !== 'muscle' && one !== 'event')
+  ) {
+    throw new Error('focus must be a list of muscle and event')
+  }
+  return aimFields({
+    weight: value === 'lose' ? 'down' : value === 'gain' ? 'up' : 'same',
+    muscle: focus.includes('muscle'),
+    event: focus.includes('event') || value === 'train',
+  })
 }
 
 export function parseTextField(raw: unknown, key: string): string {
@@ -766,6 +799,7 @@ export type ContextInput = {
     weightKg: number
     activity: Activity
     goal: Goal
+    focus?: Focus[] | undefined
     lifeStage: LifeStage
   } | null
   targets: Targets | null
@@ -825,13 +859,6 @@ function planLine(plan: PlanLine): string {
   return `- [${plan.id}] ${plan.day} ${planFigures(plan)}${plan.done ? ', done' : ''}`
 }
 
-const GOAL_TEXT: Record<Goal, string> = {
-  lose: 'lose weight',
-  maintain: 'hold their weight and eat better',
-  gain: 'build muscle',
-  train: 'train for an event',
-}
-
 function logLines(log: DayLog): string[] {
   const lines: string[] = []
   for (const entry of log.entries) {
@@ -872,7 +899,7 @@ export function buildContext(input: ContextInput): string {
     lines.push(
       '',
       `About ${person.name}: ${sex}${person.age} years old, ${Math.round(person.heightCm)} cm, ${Math.round(person.weightKg * 10) / 10} kg${stage}.`,
-      `Activity: ${ACTIVITY_LABELS[person.activity].toLowerCase()}. Aim: ${GOAL_TEXT[person.goal]}.`,
+      `Activity: ${ACTIVITY_LABELS[person.activity].toLowerCase()}. Aim: ${aimText(aimOf(person))}.`,
     )
   }
   if (targets !== null) {

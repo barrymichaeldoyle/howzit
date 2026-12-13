@@ -5,7 +5,10 @@ import { isCurrentDay, isDay } from './lib/day'
 import { energyUnit, formatEnergy } from './lib/energy'
 import {
   activity,
+  aimOf,
   detailsProblem,
+  focus,
+  FOCUSES,
   goal,
   lifeStage,
   isClockTime,
@@ -25,6 +28,8 @@ const detailsArgs = {
   weightKg: v.number(),
   activity,
   goal,
+  // Left out by app versions from before the goal question was split.
+  focus: v.optional(v.array(focus)),
   lifeStage,
 }
 
@@ -45,6 +50,7 @@ function checkDetails(args: {
   weightKg: number
   activity: 'sedentary' | 'light' | 'moderate' | 'active'
   goal: 'lose' | 'maintain' | 'gain' | 'train'
+  focus?: ('muscle' | 'event')[]
   lifeStage: 'none' | 'pregnant' | 'breastfeeding'
 }) {
   const details = {
@@ -54,6 +60,12 @@ function checkDetails(args: {
     weightKg: args.weightKg,
     activity: args.activity,
     goal: args.goal,
+    // In a fixed order and without repeats. Undefined clears a stored
+    // focus, so an older app's answer is read the way it meant it.
+    focus:
+      args.focus === undefined
+        ? undefined
+        : FOCUSES.filter((one) => args.focus?.includes(one)),
     // Only asked of women, so anything else is stored as none.
     lifeStage: args.sex === 'female' ? args.lifeStage : ('none' as const),
   }
@@ -143,7 +155,7 @@ export const completeOnboarding = mutation({
       day: args.day,
       role: 'assistant',
       status: 'done',
-      text: `Howzit, ${name}. Your starting target is about ${formatEnergy(targets.energyKj, args.energyUnit)} and ${targets.proteinG} g of protein a day. Tell me what you eat as you go, by typing, talking or sending a photo, and I will keep count. You can ask me to change the targets at any time.${args.goal === 'train' ? ' Which event are you training for, and when is it?' : ''}`,
+      text: `Howzit, ${name}. Your starting target is about ${formatEnergy(targets.energyKj, args.energyUnit)} and ${targets.proteinG} g of protein a day. Tell me what you eat as you go, by typing, talking or sending a photo, and I will keep count. You can ask me to change the targets at any time.${aimOf(details).event ? ' Which event are you training for, and when is it?' : ''}`,
     })
   },
 })
@@ -189,12 +201,11 @@ export const updateDetails = mutation({
       })
     }
     if (details.weightKg !== profile.weightKg) {
-      await recordWeight(
-        ctx,
-        { ...profile, ...details },
-        args.day,
-        details.weightKg,
-      )
+      // Read back, so the weigh-in works from the details just saved.
+      const saved = await ctx.db.get(profile._id)
+      if (saved !== null) {
+        await recordWeight(ctx, saved, args.day, details.weightKg)
+      }
     }
   },
 })

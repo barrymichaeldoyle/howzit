@@ -102,7 +102,7 @@ function standIn(
     }
     case 'set_goal':
       return done(
-        { goal: parseGoal(input) },
+        { ...parseGoal(input) },
         'Goal changed. Targets worked out again.',
       )
     case 'remember':

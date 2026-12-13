@@ -19,7 +19,7 @@ import {
   kjToKcal,
   type EnergyUnit,
 } from '@/convex/lib/energy'
-import { ACTIVITY_LABELS, GOAL_LABELS } from '@/convex/lib/person'
+import { ACTIVITY_LABELS, aimLabel, aimOf } from '@/convex/lib/person'
 import { useMemories, useRemoveMemory } from '@/hooks/use-memories'
 import {
   useDeleteEverything,
@@ -242,7 +242,9 @@ export default function ProfileScreen() {
     return <Screen titled>{null}</Screen>
   }
   const facts = [
-    profile.goal === undefined ? null : GOAL_LABELS[profile.goal],
+    profile.goal === undefined
+      ? null
+      : aimLabel(aimOf({ goal: profile.goal, focus: profile.focus })),
     profile.heightCm === undefined
       ? null
       : `${Math.round(profile.heightCm)} cm`,

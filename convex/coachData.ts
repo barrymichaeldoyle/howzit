@@ -12,7 +12,7 @@ import { liftText } from './lib/coach'
 import { formatEnergy } from './lib/energy'
 import { EVENT_RECOVERY_DAYS, MAX_EVENTS } from './lib/event'
 import { daysActive } from './lib/game'
-import { ageIn, goal } from './lib/person'
+import { ageIn, focus, goal } from './lib/person'
 import { currentYear, detailsOf, recordWeight, targetsFor } from './lib/records'
 import {
   completePlan as finishPlan,
@@ -523,17 +523,20 @@ export const setTargets = internalMutation({
 })
 
 export const setGoal = internalMutation({
-  args: { profileId: v.id('profiles'), goal },
+  args: { profileId: v.id('profiles'), goal, focus: v.array(focus) },
   handler: async (ctx, args) => {
     const profile = await ctx.db.get(args.profileId)
     const details =
-      profile === null ? null : detailsOf({ ...profile, goal: args.goal })
+      profile === null
+        ? null
+        : detailsOf({ ...profile, goal: args.goal, focus: args.focus })
     if (details === null) {
       return 'This person has not finished setting up their profile.'
     }
     const targets = targetsFor(details)
     await ctx.db.patch(args.profileId, {
       goal: args.goal,
+      focus: args.focus,
       targetEnergyKj: targets.energyKj,
       targetProteinG: targets.proteinG,
       targetsCustom: false,

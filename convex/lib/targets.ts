@@ -1,5 +1,5 @@
 import { kcalToKj } from './energy'
-import { ageIn, type Activity, type Details, type Goal } from './person'
+import { aimOf, ageIn, type Activity, type Aim, type Details } from './person'
 
 export type Targets = { energyKj: number; proteinG: number }
 
@@ -12,20 +12,41 @@ const ACTIVITY_FACTOR: Record<Activity, number> = {
 }
 
 // A modest deficit or surplus. The coach never goes more aggressive.
-const GOAL_FACTOR: Record<Goal, number> = {
-  lose: 0.85,
-  maintain: 1,
-  gain: 1.1,
-  // Fuel the training. The coach adds more on long days.
-  train: 1,
+const WEIGHT_FACTOR: Record<Aim['weight'], number> = {
+  down: 0.85,
+  same: 1,
+  up: 1.1,
+}
+// A smaller deficit when there is an event to fuel.
+const DOWN_WITH_EVENT_FACTOR = 0.9
+
+const PROTEIN_G_PER_KG: Record<Aim['weight'], number> = {
+  down: 1.6,
+  same: 1.2,
+  up: 1.4,
+}
+// Building muscle wants more, and most of all in a deficit, where protein
+// is what keeps the loss from coming out of muscle.
+const MUSCLE_PROTEIN_G_PER_KG: Record<Aim['weight'], number> = {
+  down: 2,
+  same: 1.8,
+  up: 1.6,
+}
+// Endurance training wants more than holding steady does.
+const EVENT_PROTEIN_G_PER_KG = 1.4
+
+function energyFactor(aim: Aim): number {
+  return aim.weight === 'down' && aim.event
+    ? DOWN_WITH_EVENT_FACTOR
+    : WEIGHT_FACTOR[aim.weight]
 }
 
-const PROTEIN_G_PER_KG: Record<Goal, number> = {
-  lose: 1.6,
-  maintain: 1.2,
-  gain: 1.6,
-  // Endurance training wants more than holding steady does.
-  train: 1.4,
+function proteinPerKg(aim: Aim): number {
+  return Math.max(
+    PROTEIN_G_PER_KG[aim.weight],
+    aim.muscle ? MUSCLE_PROTEIN_G_PER_KG[aim.weight] : 0,
+    aim.event ? EVENT_PROTEIN_G_PER_KG : 0,
+  )
 }
 
 // Extra daily energy, in kJ. Pregnancy needs vary by trimester, so this is
@@ -55,6 +76,7 @@ export function restingEnergyKj(details: Details, year: number): number {
  * equations, not a prescription: the coach or the person can override it.
  */
 export function computeTargets(details: Details, year: number): Targets {
+  const aim = aimOf(details)
   const resting = restingEnergyKj(details, year)
   const maintenance = resting * ACTIVITY_FACTOR[details.activity]
 
@@ -64,12 +86,10 @@ export function computeTargets(details: Details, year: number): Targets {
     energyKj = maintenance + PREGNANCY_EXTRA_KJ
   } else if (details.lifeStage === 'breastfeeding') {
     const factor =
-      details.goal === 'lose'
-        ? BREASTFEEDING_LOSE_FACTOR
-        : GOAL_FACTOR[details.goal]
+      aim.weight === 'down' ? BREASTFEEDING_LOSE_FACTOR : energyFactor(aim)
     energyKj = (maintenance + BREASTFEEDING_EXTRA_KJ) * factor
   } else {
-    energyKj = maintenance * GOAL_FACTOR[details.goal]
+    energyKj = maintenance * energyFactor(aim)
   }
   energyKj = Math.max(energyKj, resting, FLOOR_KJ[details.sex])
 
@@ -79,8 +99,8 @@ export function computeTargets(details: Details, year: number): Targets {
   const referenceKg = Math.min(details.weightKg, 30 * metres * metres)
   const perKg =
     details.lifeStage === 'none'
-      ? PROTEIN_G_PER_KG[details.goal]
-      : Math.max(PROTEIN_G_PER_KG[details.goal], CARE_PROTEIN_G_PER_KG)
+      ? proteinPerKg(aim)
+      : Math.max(proteinPerKg(aim), CARE_PROTEIN_G_PER_KG)
 
   return {
     energyKj: Math.round(energyKj / 100) * 100,
@@ -103,7 +123,7 @@ export function energyFloorKj(details: Details, year: number): number {
   if (details.lifeStage === 'none') {
     return FLOOR_KJ[details.sex]
   }
-  return computeTargets({ ...details, goal: 'lose' }, year).energyKj
+  return computeTargets({ ...details, goal: 'lose', focus: [] }, year).energyKj
 }
 
 /**

@@ -6,8 +6,16 @@ import { computeTargets, type Targets } from './targets'
 
 /** The details targets are computed from, or null before onboarding. */
 export function detailsOf(profile: Doc<'profiles'>): Details | null {
-  const { sex, birthYear, heightCm, weightKg, activity, goal, lifeStage } =
-    profile
+  const {
+    sex,
+    birthYear,
+    heightCm,
+    weightKg,
+    activity,
+    goal,
+    focus,
+    lifeStage,
+  } = profile
   if (
     sex === undefined ||
     birthYear === undefined ||
@@ -19,7 +27,16 @@ export function detailsOf(profile: Doc<'profiles'>): Details | null {
   ) {
     return null
   }
-  return { sex, birthYear, heightCm, weightKg, activity, goal, lifeStage }
+  return {
+    sex,
+    birthYear,
+    heightCm,
+    weightKg,
+    activity,
+    goal,
+    ...(focus === undefined ? {} : { focus }),
+    lifeStage,
+  }
 }
 
 export function currentYear(): number {

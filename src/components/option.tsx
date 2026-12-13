@@ -7,17 +7,25 @@ type OptionProps = {
   label: string
   detail?: string
   selected: boolean
+  // One of several that can be on together, so it reads as a checkbox.
+  multiple?: boolean
   onPress: () => void
 }
 
-/** One choice in a single-choice list. */
-export function Option({ label, detail, selected, onPress }: OptionProps) {
+/** One choice in a list. Single-choice unless `multiple` is set. */
+export function Option({
+  label,
+  detail,
+  selected,
+  multiple = false,
+  onPress,
+}: OptionProps) {
   const theme = useTheme()
   return (
     <Pressable
-      accessibilityRole="radio"
+      accessibilityRole={multiple ? 'checkbox' : 'radio'}
       accessibilityLabel={detail === undefined ? label : `${label}. ${detail}`}
-      accessibilityState={{ selected }}
+      accessibilityState={multiple ? { checked: selected } : { selected }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.option,
