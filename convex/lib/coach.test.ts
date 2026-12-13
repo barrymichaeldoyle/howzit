@@ -283,6 +283,33 @@ describe('buildContext', () => {
     expect(context).toContain('Total today: 2302 kJ, 54 g protein')
   })
 
+  it('says when a recorded life stage has outlasted itself', () => {
+    const woman = {
+      name: 'Thandi',
+      age: 31,
+      sex: 'female' as const,
+      heightCm: 166,
+      weightKg: 72,
+      activity: 'light' as const,
+      goal: 'maintain' as const,
+      lifeStage: 'pregnant' as const,
+    }
+    const fresh = buildContext({
+      ...empty,
+      day: '2026-12-12',
+      person: { ...woman, lifeStageSince: '2026-06-01' },
+    })
+    expect(fresh).toContain('(recorded 2026-06-01)')
+    const stale = buildContext({
+      ...empty,
+      day: '2026-12-12',
+      person: { ...woman, lifeStageSince: '2025-10-05' },
+    })
+    expect(stale).toContain(
+      '(recorded 2025-10-05, 14 months ago, so probably out of date)',
+    )
+  })
+
   it('describes the person, their targets and what is left', () => {
     const context = buildContext({
       ...empty,

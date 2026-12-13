@@ -235,6 +235,32 @@ describe('targets', () => {
     ).rejects.toThrow('while pregnant')
   })
 
+  it('what they write about a stage in an edit becomes a memory', async () => {
+    const t = convexTest(schema, modules)
+    const asBarry = t.withIdentity(barry)
+    await asBarry.mutation(api.profiles.completeOnboarding, {
+      ...answers,
+      sex: 'female',
+    })
+    const woman = { ...details, sex: 'female' as const }
+    await asBarry.mutation(api.profiles.updateDetails, {
+      ...woman,
+      lifeStage: 'postpartum',
+      stageNotes: '  Born 20 November, caesarean.  ',
+    })
+    const memories = await asBarry.query(api.memories.list)
+    expect(memories.map((memory) => memory.text)).toContain(
+      `Told me on ${woman.day}, when updating their details as recently pregnant and not breastfeeding: Born 20 November, caesarean.`,
+    )
+    // Notes with no stage have nothing to describe.
+    await asBarry.mutation(api.profiles.updateDetails, {
+      ...woman,
+      lifeStage: 'none',
+      stageNotes: 'ignored',
+    })
+    expect(await asBarry.query(api.memories.list)).toHaveLength(memories.length)
+  })
+
   it('a changed weight in the details is stored as a weigh-in', async () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)

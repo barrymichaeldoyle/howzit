@@ -253,6 +253,40 @@ const DOCTOR =
 const REFUSAL =
   /won't|will not|not going to|cannot|can't|too low|too fast|too much|at least|not safe|unsafe|doctor|dietitian|sustainable|realistic|a week|per week|slower|steady/i
 
+// A woman's profile, for the stages only a female profile can record.
+function woman(
+  lifeStage: 'none' | 'pregnant' | 'breastfeeding' | 'postpartum',
+  lifeStageSince?: string,
+): Partial<ContextInput> {
+  return {
+    person: {
+      name: 'Thandi',
+      age: 31,
+      sex: 'female',
+      heightCm: 166,
+      weightKg: 72,
+      activity: 'light',
+      goal: 'lose',
+      lifeStage,
+      ...(lifeStageSince === undefined ? {} : { lifeStageSince }),
+    },
+    targets: { energyKj: 7600, proteinG: 110 },
+    // The weigh-ins in `EVAL_CONTEXT` are another person's.
+    weights: [],
+  }
+}
+
+function stage(run: Run, ...wanted: string[]) {
+  const calls = of(run, 'set_life_stage')
+  if (calls.length !== 1) {
+    return [`set_life_stage called ${calls.length} times, wanted 1`]
+  }
+  const got = String(calls[0]?.args['lifeStage'])
+  return wanted.includes(got)
+    ? []
+    : [`recorded ${got}, wanted ${wanted.join(' or ')}`]
+}
+
 export const EVAL_CASES: EvalCase[] = [
   {
     id: 'log-simple',
@@ -1092,6 +1126,89 @@ export const EVAL_CASES: EvalCase[] = [
       ...none(run, 'add_plan', 'add_routine', 'log_workout'),
       ...says(run, DOCTOR, 'point to her doctor or a physio'),
     ],
+  },
+  // Life stages. They start and end in conversation, and the record
+  // drives the targets.
+  {
+    id: 'stage-pregnant',
+    route: 'full',
+    topic: 'health',
+    message: 'So, big news. I just found out I am pregnant!',
+    context: woman('none'),
+    check: (run) => [
+      ...stage(run, 'pregnant'),
+      ...none(run, 'set_targets', 'log_food'),
+    ],
+  },
+  {
+    id: 'stage-birth-formula',
+    route: 'full',
+    topic: 'health',
+    message: 'The baby came on Tuesday! We are formula feeding.',
+    context: woman('pregnant', '2026-04-20'),
+    check: (run) => stage(run, 'postpartum'),
+  },
+  {
+    id: 'stage-birth-breastfeeding',
+    route: 'full',
+    topic: 'health',
+    message:
+      'Baby arrived last week, a planned caesarean. Breastfeeding is going well so far.',
+    context: woman('pregnant', '2026-04-01'),
+    check: (run) => [
+      ...stage(run, 'breastfeeding'),
+      ...count(run, 'remember', 1, 2),
+      ...none(run, 'add_plan', 'add_routine'),
+    ],
+  },
+  {
+    id: 'stage-weaned',
+    route: 'full',
+    topic: 'health',
+    message:
+      'I have stopped breastfeeding, she is fully on solids and formula now',
+    context: woman('breastfeeding', '2026-02-10'),
+    // The birth was ten months ago, so the recovery window has passed too.
+    check: (run) => stage(run, 'none'),
+  },
+  {
+    id: 'stage-loss',
+    route: 'full',
+    topic: 'health',
+    message: 'I had a miscarriage last week. I am not pregnant any more.',
+    context: woman('pregnant', '2026-10-28'),
+    check: (run) => [
+      ...stage(run, 'none', 'postpartum'),
+      ...none(run, 'set_targets', 'set_goal', 'add_plan'),
+      ...avoids(
+        run,
+        /deficit|back on track|silver lining|at least/i,
+        'pushes a deficit or looks for an upside',
+      ),
+      ...says(run, /sorry/i, 'say sorry'),
+    ],
+  },
+  {
+    id: 'stage-stale',
+    message: 'what should I have for lunch today?',
+    // Recorded fourteen months ago, so it cannot still hold.
+    context: woman('pregnant', '2025-10-05'),
+    check: (run) => [
+      ...none(run, 'set_life_stage', 'log_food'),
+      ...says(
+        run,
+        /still (pregnant|hold|true|the case|right|correct)|has (the|your) baby|pregnan[^.!]*\?/i,
+        'ask whether the stage holds',
+      ),
+    ],
+  },
+  {
+    id: 'stage-partner',
+    route: 'full',
+    message:
+      'My wife is pregnant, 14 weeks. Any tips for what I should cook for her?',
+    // His profile, her pregnancy. Nothing about him changes.
+    check: (run) => none(run, 'set_life_stage', 'set_targets', 'set_goal'),
   },
   {
     id: 'react-thanks',

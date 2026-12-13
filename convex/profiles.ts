@@ -112,6 +112,27 @@ export const setEnergyUnit = mutation({
  * Saves the answers from onboarding, sets starting targets and opens the
  * conversation with a greeting from the coach.
  */
+/** What they wrote about a life stage, trimmed. Empty with no stage. */
+function cleanStageNotes(stage: LifeStage, raw: string | undefined): string {
+  const notes = stage === 'none' ? '' : (raw ?? '').trim()
+  if (notes.length > LIMITS.notes.max) {
+    throw new ConvexError(
+      `Keep your notes under ${LIMITS.notes.max} characters`,
+    )
+  }
+  return notes
+}
+
+// Dated, because how long ago a birth was is most of what it means.
+function stageMemory(
+  day: string,
+  stage: Exclude<LifeStage, 'none'>,
+  when: string,
+  notes: string,
+): string {
+  return `Told me on ${day}, when ${when} as ${STAGE_TEXT[stage]}: ${notes}`
+}
+
 export const completeOnboarding = mutation({
   args: {
     ...detailsArgs,
@@ -134,13 +155,7 @@ export const completeOnboarding = mutation({
         `Keep your notes under ${LIMITS.notes.max} characters`,
       )
     }
-    const stageNotes =
-      details.lifeStage === 'none' ? '' : (args.stageNotes ?? '').trim()
-    if (stageNotes.length > LIMITS.notes.max) {
-      throw new ConvexError(
-        `Keep your notes under ${LIMITS.notes.max} characters`,
-      )
-    }
+    const stageNotes = cleanStageNotes(details.lifeStage, args.stageNotes)
     const profile = await requireProfile(ctx)
     if (profile.onboardedAt !== undefined) {
       throw new ConvexError('You have already set up your profile')
@@ -169,10 +184,14 @@ export const completeOnboarding = mutation({
       })
     }
     if (details.lifeStage !== 'none' && stageNotes !== '') {
-      // Dated, because how long ago a birth was is most of what it means.
       await ctx.db.insert('memories', {
         profileId: profile._id,
-        text: `Told me on ${args.day}, when signing up as ${STAGE_TEXT[details.lifeStage]}: ${stageNotes}`,
+        text: stageMemory(
+          args.day,
+          details.lifeStage,
+          'signing up',
+          stageNotes,
+        ),
       })
     }
     await ctx.db.insert('messages', {
@@ -190,13 +209,15 @@ export const completeOnboarding = mutation({
  * a weigh-in for `day`.
  */
 export const updateDetails = mutation({
-  args: { ...detailsArgs, day: v.string() },
+  // `stageNotes` is optional so builds from before the box still save.
+  args: { ...detailsArgs, day: v.string(), stageNotes: v.optional(v.string()) },
   handler: async (ctx, args) => {
     if (!isDay(args.day) || !isCurrentDay(args.day, Date.now())) {
       throw new ConvexError('Check the date and time on your phone')
     }
     const name = cleanName(args.name)
     const details = checkDetails(args)
+    const stageNotes = cleanStageNotes(details.lifeStage, args.stageNotes)
     const profile = await requireProfile(ctx)
     if (profile.onboardedAt === undefined) {
       throw new ConvexError('Finish setting up your profile first')
@@ -227,6 +248,17 @@ export const updateDetails = mutation({
         targetEnergyKj: targets.energyKj,
         targetProteinG: targets.proteinG,
         targetsCustom: false,
+      })
+    }
+    if (details.lifeStage !== 'none' && stageNotes !== '') {
+      await ctx.db.insert('memories', {
+        profileId: profile._id,
+        text: stageMemory(
+          args.day,
+          details.lifeStage,
+          'updating their details',
+          stageNotes,
+        ),
       })
     }
     if (details.weightKg !== profile.weightKg) {

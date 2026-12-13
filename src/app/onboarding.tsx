@@ -506,17 +506,19 @@ function Questions({
         name: answers.name,
         day: localDay(new Date()),
       }
+      const stageNotes =
+        details.lifeStage !== 'none' && answers.stageNotes.trim() !== ''
+          ? { stageNotes: answers.stageNotes }
+          : {}
       if (editing) {
-        await updateDetails(shared)
+        await updateDetails({ ...shared, ...stageNotes })
         router.back()
       } else {
         await completeOnboarding({
           ...shared,
           energyUnit: answers.energyUnit,
           notes: answers.notes,
-          ...(details.lifeStage !== 'none' && answers.stageNotes.trim() !== ''
-            ? { stageNotes: answers.stageNotes }
-            : {}),
+          ...stageNotes,
         })
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
         router.replace('/')
@@ -756,7 +758,7 @@ function Questions({
               onPress={() => {
                 // Everything but "none" has a story worth telling, so those
                 // stay on the question and open a box for it.
-                if (value === 'none' || editing) {
+                if (value === 'none') {
                   choose({ lifeStage: value })
                 } else {
                   void Haptics.selectionAsync()
@@ -770,7 +772,7 @@ function Questions({
               }}
             />
           ))}
-          {answers.lifeStage !== 'none' && !editing && (
+          {answers.lifeStage !== 'none' && (
             <Animated.View
               entering={FadeInDown.duration(ARRIVE_MS).easing(EASE_OUT)}
               style={styles.group}

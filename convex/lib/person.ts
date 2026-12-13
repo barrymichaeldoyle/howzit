@@ -60,6 +60,27 @@ export const STAGE_REASON: Record<Exclude<LifeStage, 'none'>, string> = {
   postpartum: 'this soon after a pregnancy',
 }
 
+// How long a stage can plausibly last, in days. Pregnancy runs about 280,
+// the recovery window about three months, and feeding rarely past two
+// years.
+const STAGE_MAX_DAYS: Record<Exclude<LifeStage, 'none'>, number> = {
+  pregnant: 300,
+  postpartum: 100,
+  breastfeeding: 730,
+}
+
+/** Whether a stage has been recorded for longer than it can last. */
+export function stageIsStale(
+  stage: LifeStage,
+  daysSince: number | undefined,
+): boolean {
+  return (
+    stage !== 'none' &&
+    daysSince !== undefined &&
+    daysSince > STAGE_MAX_DAYS[stage]
+  )
+}
+
 export const ACTIVITY_LABELS: Record<Activity, string> = {
   sedentary: 'Mostly sitting',
   light: 'On my feet a bit',

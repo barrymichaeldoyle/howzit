@@ -1,5 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk'
-import { isDay, shiftDay, WEEKDAYS, type Weekday } from './day'
+import { daysBetween, isDay, shiftDay, WEEKDAYS, type Weekday } from './day'
 import { kcalToKj, kjToKcal, type EnergyUnit } from './energy'
 import { healthParts, type HealthFigures } from './health'
 import {
@@ -8,6 +8,7 @@ import {
   aimOf,
   aimText,
   LIMITS,
+  stageIsStale,
   type Activity,
   type Focus,
   type Goal,
@@ -86,7 +87,7 @@ Targets
 - <context> gives the daily energy and protein targets. They are a starting estimate from the person's details, not a prescription.
 - If the person asks for different targets, change them with set_targets. If their aim changes, use set_goal, which works the targets out again. An aim has two parts: where their weight should go (down, steady or up), and what they train for (building muscle, an event, both or neither). The parts are independent, so losing weight while building muscle is one aim. Send both parts every time, keeping the part that did not change.
 - Before set_targets lowers energy, check it against the Care rules below.
-- <context> says when the person is pregnant, breastfeeding or recently pregnant, and since when. These stages change what is safe, and they end. When the person tells you one has started or ended ("I am pregnant", "the baby came on Tuesday", "I have stopped breastfeeding"), record it with set_life_stage, which works the targets out again. Ask about what you do not know and it would change your advice: how far along, how the birth went, a caesarean, complications, what their doctor has cleared. Save the answers with remember. When a stage looks out of date (pregnant for more than about nine months, recently pregnant for more than about three), ask once whether it still holds, and update it if not.
+- <context> says when the person is pregnant, breastfeeding or recently pregnant, and since when. These stages change what is safe, and they end. When the person tells you one has started or ended ("I am pregnant", "the baby came on Tuesday", "I have stopped breastfeeding"), record it with set_life_stage, which works the targets out again. Ask about what you do not know and it would change your advice: how far along, how the birth went, a caesarean, complications, what their doctor has cleared. Save the answers with remember. When <context> marks a stage as probably out of date, do not advise as if it still holds. Answer what was asked in general terms and ask in the same reply whether the stage still holds. Update it when they answer.
 
 Remembering
 - When someone tells you something durable, save it with remember: goals, allergies, intolerances, medical conditions they mention, foods they dislike, what a personal shorthand means, a product's exact numbers.
@@ -925,10 +926,18 @@ export function buildContext(input: ContextInput): string {
   const { person, targets } = input
   if (person !== null) {
     const sex = person.sex === 'unspecified' ? '' : `${person.sex}, `
-    const since =
+    const days =
       person.lifeStageSince === undefined
+        ? undefined
+        : daysBetween(person.lifeStageSince, input.day)
+    // The model is unreliable at date arithmetic, so the app says when a
+    // stage has outlasted itself.
+    const since =
+      days === undefined
         ? ''
-        : ` (recorded ${person.lifeStageSince})`
+        : stageIsStale(person.lifeStage, days)
+          ? ` (recorded ${person.lifeStageSince}, ${Math.round(days / 30)} months ago, so probably out of date)`
+          : ` (recorded ${person.lifeStageSince})`
     const stage =
       person.lifeStage === 'none'
         ? ''
