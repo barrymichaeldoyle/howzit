@@ -2,6 +2,7 @@ import { httpRouter } from 'convex/server'
 import { internal } from './_generated/api'
 import { httpAction } from './_generated/server'
 import { purchaseChange } from './lib/purchase'
+import { readSvixHeaders, verifySvixSignature } from './lib/svix'
 
 const http = httpRouter()
 
@@ -32,5 +33,60 @@ http.route({
     return new Response(null, { status: 200 })
   }),
 })
+
+// Clerk calls this when an account is deleted, however that happened: from
+// its own account screen in the app, its dashboard or its API. Without it
+// the person would be gone from Clerk while their health data stayed here.
+http.route({
+  path: '/clerk',
+  method: 'POST',
+  handler: httpAction(async (ctx, request) => {
+    const secret = process.env.CLERK_WEBHOOK_SECRET
+    if (secret === undefined || secret === '') {
+      // A 500 is retried, so the event survives until the secret is set.
+      console.error('CLERK_WEBHOOK_SECRET is not set on this deployment')
+      return new Response('Not set up', { status: 500 })
+    }
+    const headers = readSvixHeaders(request.headers)
+    if (headers === null) {
+      return new Response('Missing Svix headers', { status: 400 })
+    }
+    const body = await request.text()
+    const verified = await verifySvixSignature({
+      secret,
+      headers,
+      body,
+      now: Date.now(),
+    })
+    if (!verified) {
+      return new Response('Not allowed', { status: 401 })
+    }
+    const userId = deletedUserId(body)
+    if (userId !== null) {
+      await ctx.runMutation(internal.account.deleteForClerkUser, { userId })
+    }
+    // Any other event is acknowledged, or it is sent again for days.
+    return new Response(null, { status: 200 })
+  }),
+})
+
+/** The Clerk user a `user.deleted` event names, or null for anything else. */
+function deletedUserId(body: string): string | null {
+  let event: unknown
+  try {
+    event = JSON.parse(body)
+  } catch {
+    return null
+  }
+  if (typeof event !== 'object' || event === null) {
+    return null
+  }
+  const { type, data } = event as { type?: unknown; data?: unknown }
+  if (type !== 'user.deleted' || typeof data !== 'object' || data === null) {
+    return null
+  }
+  const { id } = data as { id?: unknown }
+  return typeof id === 'string' ? id : null
+}
 
 export default http

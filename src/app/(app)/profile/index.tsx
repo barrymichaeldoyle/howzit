@@ -301,6 +301,11 @@ export default function ProfileScreen() {
         <ThemedText>
           {user?.primaryEmailAddress?.emailAddress ?? user?.fullName ?? ''}
         </ThemedText>
+        <Button
+          kind="quiet"
+          label="Sign-in and security"
+          onPress={() => router.push('/profile/account')}
+        />
         <View style={styles.row}>
           <Button kind="quiet" label="Sign out" onPress={() => void leave()} />
           <Button kind="quiet" label="Delete account" onPress={confirmDelete} />

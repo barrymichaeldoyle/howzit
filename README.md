@@ -34,7 +34,9 @@ What works today, on iOS:
 - Reminders on the phone: an evening nudge to log, a morning note on days
   with a plan, and a weekly weigh-in.
 - Profile edits details and targets, lists what the coach remembers, and
-  deletes the account with all its data.
+  deletes the account with all its data. "Sign-in and security" opens
+  Clerk's own screen for email, password, two-step verification and
+  signed-in devices.
 
 What it does not do: read Garmin data, import workouts from Apple Health,
 or look food up in a database. Every number is the model's estimate unless
@@ -452,6 +454,10 @@ The same checks run before every commit and in CI.
 - There is one weigh-in per day. A second one replaces the first.
 - Deleting an account removes the profile at once and the rest in
   batches, then deletes the Clerk user from the app.
+- An account deleted at Clerk instead (its own screen in the app, its
+  dashboard or its API) is cleaned up the same way. Clerk posts
+  `user.deleted` to `/clerk` on the Convex site URL, signed with
+  `CLERK_WEBHOOK_SECRET`, which must be set on the deployment.
 
 Conventions for prose, commits and code are in [AGENTS.md](AGENTS.md).
 

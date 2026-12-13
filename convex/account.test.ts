@@ -62,6 +62,30 @@ describe('account.deleteEverything', () => {
     vi.useRealTimers()
   })
 
+  it('does the same when the account is deleted at Clerk', async () => {
+    vi.stubEnv('CLERK_JWT_ISSUER_DOMAIN', 'https://clerk.test')
+    const t = convexTest(schema, modules)
+    await fill(t, barry)
+    await fill(t, dad)
+
+    await t.mutation(internal.account.deleteForClerkUser, { userId: 'barry' })
+    // Clerk may send the event twice, and the app's own delete comes first.
+    await t.mutation(internal.account.deleteForClerkUser, { userId: 'barry' })
+    await t.finishAllScheduledFunctions(vi.runAllTimers)
+
+    const left = await t.run(async (ctx) => ({
+      profiles: await ctx.db.query('profiles').collect(),
+      entries: (await ctx.db.query('entries').collect()).length,
+      memories: (await ctx.db.query('memories').collect()).length,
+    }))
+    expect(left.profiles.map((one) => one.tokenIdentifier)).toEqual([
+      dad.tokenIdentifier,
+    ])
+    expect(left.entries).toBe(1)
+    expect(left.memories).toBe(1)
+    vi.unstubAllEnvs()
+  })
+
   it("removes all of one person's data and nobody else's", async () => {
     const t = convexTest(schema, modules)
     const asBarry = await fill(t, barry)

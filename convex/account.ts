@@ -113,6 +113,34 @@ export const deleteEverything = mutation({
   },
 })
 
+/**
+ * The same deletion, for an account that was deleted at Clerk. Called by
+ * the webhook in `http.ts`. Does nothing when the profile is already gone,
+ * which is the usual case after `deleteEverything`.
+ */
+export const deleteForClerkUser = internalMutation({
+  args: { userId: v.string() },
+  handler: async (ctx, { userId }) => {
+    const issuer = process.env.CLERK_JWT_ISSUER_DOMAIN
+    if (issuer === undefined) {
+      throw new Error('CLERK_JWT_ISSUER_DOMAIN is not set on this deployment')
+    }
+    const profile = await ctx.db
+      .query('profiles')
+      .withIndex('by_token', (q) =>
+        q.eq('tokenIdentifier', `${issuer}|${userId}`),
+      )
+      .unique()
+    if (profile === null) {
+      return
+    }
+    await ctx.db.delete(profile._id)
+    await ctx.scheduler.runAfter(0, internal.account.purge, {
+      profileId: profile._id,
+    })
+  },
+})
+
 export const purge = internalMutation({
   args: { profileId: v.id('profiles') },
   handler: async (ctx, args) => {
