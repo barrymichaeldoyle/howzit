@@ -1,66 +1,69 @@
-import { StyleSheet, View } from 'react-native'
+import { useRouter } from 'expo-router'
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { BadgeArt } from '@/components/badge-art'
 import { Card } from '@/components/card'
-import { Icon } from '@/components/icon'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
 import type { Badge } from '@/convex/lib/game'
-import { useTheme } from '@/hooks/use-theme'
 
-/** Every badge, earned ones first, each with how far along it is. */
+/** What VoiceOver says for a badge: its name, its state and how far along. */
+function badgeLabel(badge: Badge): string {
+  return `${badge.title}. ${badge.earned ? 'Earned' : `Locked, ${badge.have} of ${badge.goal}`}. ${badge.detail}.`
+}
+
+/**
+ * Every badge as a medal in a grid, in the order they are usually earned.
+ * Tapping one opens what it is for.
+ */
 export function BadgesCard({ badges }: { badges: Badge[] }) {
-  const theme = useTheme()
+  const router = useRouter()
+  // Three across, or two when the text is large enough to need the room.
+  const roomy = useWindowDimensions().fontScale > 1.3
   const earned = badges.filter((badge) => badge.earned).length
-  const ordered = [
-    ...badges.filter((badge) => badge.earned),
-    ...badges.filter((badge) => !badge.earned),
-  ]
   return (
     <Card style={styles.card}>
       <View style={styles.header}>
         <ThemedText type="heading">Badges</ThemedText>
-        <ThemedText type="label" themeColor="gold">
+        <ThemedText type="label" themeColor="gold" numeric>
           {earned} of {badges.length}
         </ThemedText>
       </View>
-      {ordered.map((badge) => (
-        <View
-          key={badge.id}
-          style={styles.badge}
-          accessible
-          accessibilityLabel={`${badge.title}. ${badge.detail}. ${badge.earned ? 'Earned' : `${badge.have} of ${badge.goal}`}`}
-        >
-          <View
-            style={[
-              styles.medal,
-              badge.earned
-                ? { backgroundColor: theme.medal }
-                : { backgroundColor: theme.track },
+      <View style={styles.grid}>
+        {badges.map((badge) => (
+          <Pressable
+            key={badge.id}
+            accessibilityRole="button"
+            accessibilityLabel={badgeLabel(badge)}
+            accessibilityHint="Shows what this badge is for"
+            onPress={() =>
+              router.push({
+                pathname: '/progress/badge',
+                params: { id: badge.id },
+              })
+            }
+            style={({ pressed }) => [
+              styles.tile,
+              roomy ? styles.half : styles.third,
+              pressed && styles.pressed,
             ]}
           >
-            <Icon
-              name={badge.earned ? 'check' : 'lock'}
-              color={badge.earned ? theme.onMedal : theme.textSecondary}
-              size={20}
+            <BadgeArt
+              group={badge.group}
+              goal={badge.goal}
+              earned={badge.earned}
+              have={badge.have}
+              size={64}
             />
-          </View>
-          <View style={styles.text}>
             <ThemedText
-              type="label"
+              type="small"
               themeColor={badge.earned ? 'text' : 'textSecondary'}
+              style={styles.name}
             >
               {badge.title}
             </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {badge.detail}
-            </ThemedText>
-          </View>
-          {!badge.earned && (
-            <ThemedText type="small" themeColor="textSecondary">
-              {badge.have}/{badge.goal}
-            </ThemedText>
-          )}
-        </View>
-      ))}
+          </Pressable>
+        ))}
+      </View>
     </Card>
   )
 }
@@ -72,13 +75,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  medal: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  text: { flex: 1 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: Spacing.four },
+  tile: { alignItems: 'center', gap: Spacing.two + 2 },
+  third: { width: '33.33%' },
+  half: { width: '50%' },
+  pressed: { opacity: 0.6 },
+  name: { textAlign: 'center', paddingHorizontal: Spacing.one },
 })

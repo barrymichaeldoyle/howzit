@@ -17,6 +17,14 @@ export type IconName =
   | 'scale'
   | 'lock'
   | 'flag'
+  | 'sparkles'
+  | 'calendar'
+  | 'star'
+  | 'moon'
+  | 'walk'
+  | 'flame'
+  | 'heart'
+  | 'pulse'
 
 type IconProps = { name: IconName; color: string; size?: number }
 
@@ -37,6 +45,14 @@ const SF_SYMBOLS: Record<IconName, SFSymbol> = {
   scale: 'scalemass.fill',
   lock: 'lock.fill',
   flag: 'flag.checkered',
+  sparkles: 'sparkles',
+  calendar: 'calendar',
+  star: 'star.fill',
+  moon: 'moon.fill',
+  walk: 'figure.walk',
+  flame: 'flame.fill',
+  heart: 'heart.fill',
+  pulse: 'waveform.path.ecg',
 }
 
 /** SF Symbols on iOS. Elsewhere, line icons drawn on a 24 unit grid. */
@@ -147,6 +163,58 @@ function DrawnIcon({ name, color, size = 24 }: IconProps) {
           <Line x1={6} y1={3} x2={6} y2={21} {...line} />
           <Path d="M6 4h12l-3 4.5 3 4.5H6" {...line} />
         </>
+      )}
+      {name === 'sparkles' && (
+        <>
+          <Path
+            d="M10 4l1.6 4.4L16 10l-4.4 1.6L10 16l-1.6-4.4L4 10l4.4-1.6z"
+            {...line}
+          />
+          <Path
+            d="M18 14l.8 2.2L21 17l-2.2.8L18 20l-.8-2.2L15 17l2.2-.8z"
+            {...line}
+          />
+        </>
+      )}
+      {name === 'calendar' && (
+        <>
+          <Rect x={4} y={5} width={16} height={15} rx={3} {...line} />
+          <Line x1={4} y1={10} x2={20} y2={10} {...line} />
+          <Line x1={8} y1={3} x2={8} y2={7} {...line} />
+          <Line x1={16} y1={3} x2={16} y2={7} {...line} />
+        </>
+      )}
+      {name === 'star' && (
+        <Path
+          d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"
+          {...line}
+        />
+      )}
+      {name === 'moon' && (
+        <Path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" {...line} />
+      )}
+      {name === 'walk' && (
+        <>
+          <Circle cx={13} cy={4.5} r={1.8} {...line} />
+          <Path d="M9 21l2.5-6-2-2.5 1-4.5 3 1.5 1.5 3 3 1" {...line} />
+          <Path d="M13.5 14.5l2 2.5.5 4" {...line} />
+          <Path d="M10.5 8L7.5 9.5 7 13" {...line} />
+        </>
+      )}
+      {name === 'flame' && (
+        <Path
+          d="M12 3c.5 3.5 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.5 1.5 1.5 2 2 2 .5-2.5-.5-5 1-8z"
+          {...line}
+        />
+      )}
+      {name === 'heart' && (
+        <Path
+          d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.5 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"
+          {...line}
+        />
+      )}
+      {name === 'pulse' && (
+        <Polyline points="3,12 8,12 10,6 13.5,18 16,12 21,12" {...line} />
       )}
     </Svg>
   )

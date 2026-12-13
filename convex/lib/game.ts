@@ -207,11 +207,34 @@ export function countsOf(stats: DayStat[], plansDone: number): Counts {
   return counts
 }
 
+// What a badge is about. Badges in a group share an icon, and the goal
+// printed on the medal tells them apart.
+export type BadgeGroup =
+  | 'days'
+  | 'protein'
+  | 'energy'
+  | 'sweep'
+  | 'training'
+  | 'weight'
+  | 'plans'
+
+const GROUP_OF: Record<keyof Counts, BadgeGroup> = {
+  loggedDays: 'days',
+  proteinDays: 'protein',
+  energyDays: 'energy',
+  perfectDays: 'sweep',
+  trainedDays: 'training',
+  weighIns: 'weight',
+  plansDone: 'plans',
+}
+
 type BadgeRule = {
   id: string
   title: string
   // What it takes, written for the person.
   detail: string
+  // Said once it is earned: what they did and why it counts.
+  cheer: string
   count: keyof Counts
   goal: number
 }
@@ -221,6 +244,7 @@ const BADGE_RULES: BadgeRule[] = [
     id: 'first-log',
     title: 'First bite',
     detail: 'Log food on one day',
+    cheer: 'Your first day of food is logged. Everything else builds on this.',
     count: 'loggedDays',
     goal: 1,
   },
@@ -228,6 +252,7 @@ const BADGE_RULES: BadgeRule[] = [
     id: 'days-3',
     title: 'Three days',
     detail: 'Log food on 3 days',
+    cheer: 'Food logged on 3 days. The coach is starting to know how you eat.',
     count: 'loggedDays',
     goal: 3,
   },
@@ -235,6 +260,8 @@ const BADGE_RULES: BadgeRule[] = [
     id: 'days-7',
     title: 'Seven days',
     detail: 'Log food on 7 days',
+    cheer:
+      "Food logged on 7 days. That is a week's worth of knowing what you eat.",
     count: 'loggedDays',
     goal: 7,
   },
@@ -242,6 +269,8 @@ const BADGE_RULES: BadgeRule[] = [
     id: 'days-14',
     title: 'Fourteen days',
     detail: 'Log food on 14 days',
+    cheer:
+      'Food logged on 14 days. Logging is turning into something you just do.',
     count: 'loggedDays',
     goal: 14,
   },
@@ -249,6 +278,7 @@ const BADGE_RULES: BadgeRule[] = [
     id: 'days-30',
     title: 'Thirty strong',
     detail: 'Log food on 30 days',
+    cheer: 'Food logged on 30 days. Few people get this far.',
     count: 'loggedDays',
     goal: 30,
   },
@@ -256,6 +286,8 @@ const BADGE_RULES: BadgeRule[] = [
     id: 'protein-1',
     title: 'Protein day',
     detail: 'Reach your protein target once',
+    cheer:
+      'You reached your protein target. It keeps you full and holds on to muscle.',
     count: 'proteinDays',
     goal: 1,
   },
@@ -263,6 +295,8 @@ const BADGE_RULES: BadgeRule[] = [
     id: 'protein-10',
     title: 'Protein habit',
     detail: 'Reach your protein target on 10 days',
+    cheer:
+      'Protein target reached on 10 days. Your meals are doing the work now.',
     count: 'proteinDays',
     goal: 10,
   },
@@ -270,6 +304,7 @@ const BADGE_RULES: BadgeRule[] = [
     id: 'energy-5',
     title: 'On the mark',
     detail: 'Land close to your energy target on 5 days',
+    cheer: 'Close to your energy target on 5 days. Steady beats perfect.',
     count: 'energyDays',
     goal: 5,
   },
@@ -277,6 +312,7 @@ const BADGE_RULES: BadgeRule[] = [
     id: 'perfect-1',
     title: 'Clean sweep',
     detail: 'Log, protein and energy all in one day',
+    cheer: 'Logged, protein reached and energy close, all in one day.',
     count: 'perfectDays',
     goal: 1,
   },
@@ -284,6 +320,7 @@ const BADGE_RULES: BadgeRule[] = [
     id: 'perfect-7',
     title: 'Seven sweeps',
     detail: 'Seven clean sweep days',
+    cheer: 'Seven days with everything lined up. That takes planning.',
     count: 'perfectDays',
     goal: 7,
   },
@@ -291,6 +328,7 @@ const BADGE_RULES: BadgeRule[] = [
     id: 'train-1',
     title: 'Moving',
     detail: 'Log one training day',
+    cheer: 'Your first training day is logged. Showing up is the hard part.',
     count: 'trainedDays',
     goal: 1,
   },
@@ -298,6 +336,7 @@ const BADGE_RULES: BadgeRule[] = [
     id: 'train-10',
     title: 'Regular',
     detail: 'Train on 10 days',
+    cheer: 'Training logged on 10 days. It is part of your week now.',
     count: 'trainedDays',
     goal: 10,
   },
@@ -305,6 +344,7 @@ const BADGE_RULES: BadgeRule[] = [
     id: 'train-25',
     title: 'Athlete',
     detail: 'Train on 25 days',
+    cheer: 'Training logged on 25 days. That is real fitness in the bank.',
     count: 'trainedDays',
     goal: 25,
   },
@@ -312,6 +352,7 @@ const BADGE_RULES: BadgeRule[] = [
     id: 'weigh-4',
     title: 'On the scale',
     detail: 'Weigh in 4 times',
+    cheer: 'Four weigh-ins. Enough for the trend to mean something.',
     count: 'weighIns',
     goal: 4,
   },
@@ -319,6 +360,7 @@ const BADGE_RULES: BadgeRule[] = [
     id: 'plan-1',
     title: 'Planned and done',
     detail: 'Finish something you planned',
+    cheer: 'You planned something and did it. A plan makes the day easier.',
     count: 'plansDone',
     goal: 1,
   },
@@ -326,6 +368,8 @@ const BADGE_RULES: BadgeRule[] = [
     id: 'plan-10',
     title: 'Planner',
     detail: 'Finish 10 planned things',
+    cheer:
+      'Ten planned things done. You are deciding ahead, not in the moment.',
     count: 'plansDone',
     goal: 10,
   },
@@ -333,21 +377,69 @@ const BADGE_RULES: BadgeRule[] = [
 
 export type Badge = {
   id: string
+  group: BadgeGroup
   title: string
   detail: string
+  cheer: string
   earned: boolean
   // Progress towards it, capped at the goal.
   have: number
   goal: number
+  // The day it was earned, or null when it is not earned or the day is too
+  // far back to work out.
+  earnedOn: string | null
 }
 
-export function badgesFor(counts: Counts): Badge[] {
-  return BADGE_RULES.map(({ id, title, detail, count, goal }) => ({
+/**
+ * The day each badge was earned, by badge id. Worked out by replaying the
+ * days in order, so nothing has to be stored. `planDays` holds the day of
+ * every finished plan.
+ */
+export function earnedDays(
+  stats: DayStat[],
+  planDays: string[],
+): Map<string, string> {
+  const earned = new Map<string, string>()
+  const ordered = stats.toSorted((a, b) => a.day.localeCompare(b.day))
+  const counts = countsOf([], 0)
+  for (const stat of ordered) {
+    const day = countsOf([stat], 0)
+    for (const key of Object.keys(counts) as (keyof Counts)[]) {
+      counts[key] += day[key]
+    }
+    for (const rule of BADGE_RULES) {
+      if (
+        rule.count !== 'plansDone' &&
+        !earned.has(rule.id) &&
+        counts[rule.count] >= rule.goal
+      ) {
+        earned.set(rule.id, stat.day)
+      }
+    }
+  }
+  const plans = planDays.toSorted()
+  for (const rule of BADGE_RULES) {
+    const day = plans[rule.goal - 1]
+    if (rule.count === 'plansDone' && day !== undefined) {
+      earned.set(rule.id, day)
+    }
+  }
+  return earned
+}
+
+export function badgesFor(
+  counts: Counts,
+  earnedOn: Map<string, string> = new Map(),
+): Badge[] {
+  return BADGE_RULES.map(({ id, title, detail, cheer, count, goal }) => ({
     id,
+    group: GROUP_OF[count],
     title,
     detail,
+    cheer,
     earned: counts[count] >= goal,
     have: Math.min(counts[count], goal),
     goal,
+    earnedOn: counts[count] >= goal ? (earnedOn.get(id) ?? null) : null,
   }))
 }

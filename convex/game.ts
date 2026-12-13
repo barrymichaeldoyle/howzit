@@ -6,6 +6,7 @@ import {
   badgesFor,
   countsOf,
   daysActive,
+  earnedDays,
   dayWins,
   dayXp,
   levelFor,
@@ -44,7 +45,9 @@ export const summary = query({
       )
       .order('desc')
       .take(MAX_DAYS)
-    const plansDone = done.filter((plan) => plan.doneAt !== undefined).length
+    const planDays = done
+      .filter((plan) => plan.doneAt !== undefined)
+      .map((plan) => plan.day)
 
     const byDay = new Map(stats.map((stat) => [stat.day, stat]))
     let xp = 0
@@ -60,7 +63,10 @@ export const summary = query({
         wins: dayWins(byDay.get(day)),
       })),
       lastWeek: weekRecap(stats, args.today),
-      badges: badgesFor(countsOf(stats, plansDone)),
+      badges: badgesFor(
+        countsOf(stats, planDays.length),
+        earnedDays(stats, planDays),
+      ),
     }
   },
 })

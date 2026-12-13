@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router'
+import type { ReactNode } from 'react'
 import { useTheme } from '@/hooks/use-theme'
 
 /**
@@ -6,7 +7,7 @@ import { useTheme } from '@/hooks/use-theme'
  * header: a large title that shrinks into the bar as the page scrolls,
  * with the page blurring away underneath it.
  */
-export function TabStack({ title, large = true }: TabStackProps) {
+export function TabStack({ title, large = true, children }: TabStackProps) {
   const theme = useTheme()
   return (
     <Stack
@@ -24,7 +25,9 @@ export function TabStack({ title, large = true }: TabStackProps) {
         headerLargeTitleStyle: { color: theme.text },
         contentStyle: { backgroundColor: theme.background },
       }}
-    />
+    >
+      {children}
+    </Stack>
   )
 }
 
@@ -33,4 +36,6 @@ type TabStackProps = {
   // A screen that pins its content to the bottom, like a chat, has no
   // room for a title that grows.
   large?: boolean
+  // `Stack.Screen` entries for screens that are not plain pages.
+  children?: ReactNode
 }

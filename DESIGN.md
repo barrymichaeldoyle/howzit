@@ -171,7 +171,7 @@ components:
   celebration-banner:
     backgroundColor: '{colors.medal-dark}'
     textColor: '{colors.on-medal-dark}'
-    rounded: '{rounded.card}'
+    rounded: '24px'
     padding: '16px'
 ---
 
@@ -414,10 +414,20 @@ when the coach logs something.
 
 Four 52pt medallions: earned ones are medal-filled with an `onMedal` glyph,
 unearned ones a 2pt `track` outline with a `textSecondary` glyph. A newly
-earned medallion pops to 1.25 and springs back, with a success haptic. The
-level bar is 8pt tall, `track` with a medal fill. Badges are 40pt circles,
-medal with a check when earned, `track` with a lock when not, plus "3/10"
-progress. The days logged chip is a 36pt `goldSoft` pill with `gold` text.
+earned medallion swells to 1.12 and settles, with a success haptic. The
+level bar is 8pt tall, `track` with a medal fill. The days logged chip is a
+36pt `goldSoft` pill with `gold` text.
+
+Badges are medals in a grid, three across and two at large text sizes, each
+64pt with its name under it. A badge shows the icon of its group: food
+logging, protein, energy, clean sweeps, training, weigh-ins or plans. When
+a group has more than one badge, the goal sits on a pill tag at the bottom
+of the medal ("7", "30"), which is what tells them apart. Earned medals are
+medal-filled with a soft white sheen from the top left, an `onMedal` icon
+and a hairline inner ring. Locked medals are `raised` with the same icon in
+`textSecondary`, inside a ring that fills with progress in `textSecondary`.
+Medal yellow is never used for progress. Tapping a badge opens a sheet with
+a 112pt medal, what it is for, progress, and the day it was earned.
 
 ### Messages
 
@@ -438,9 +448,21 @@ read out as one summary sentence.
 ### Celebration
 
 A medal-yellow banner that drops in under the status bar when a badge,
-level or day milestone is earned while the app is open. It holds a 40pt
-`onMedal` circle and a title and detail in `onMedal`, stays 4.5 seconds and
-dismisses on tap.
+level or day milestone is earned while the app is open. A sheen runs across
+the yellow, lighter at the top left and deeper at the bottom right, and
+stays inside the medal hue. It reads in three steps, all in `onMedal`: a
+small capitals line naming the kind ("Badge earned", "Level up",
+"Milestone"), the title in `heading` type, and a line on what was done and
+why it counts.
+
+On the left sits a 52pt medal in the inverted pair, `onMedal` with a medal
+icon. A badge shows its own medal art. A level shows a star and a day
+milestone a calendar. The banner slides down over 340ms, the medal grows
+from half size 140ms later, and a small sparkle glints once at its corner.
+Nothing overshoots. With reduced motion everything fades in. A success
+haptic marks the banner and a light tap marks the medal landing. It stays
+5.5 seconds and leaves on a tap or a flick upwards. Several achievements
+queue and show one after another.
 
 ## Do's and Don'ts
 

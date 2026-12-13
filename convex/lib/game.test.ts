@@ -4,6 +4,7 @@ import {
   countsOf,
   dayWins,
   dayXp,
+  earnedDays,
   levelFor,
   type DayStat,
   weekRecap,
@@ -118,6 +119,33 @@ describe('badges', () => {
       have: 3,
       goal: 7,
     })
+  })
+})
+
+describe('earnedDays', () => {
+  it('dates each badge by the day its count was reached', () => {
+    const stats = [
+      day({ day: '2026-12-11', proteinG: 20 }),
+      day({ day: '2026-12-09' }),
+      day({ day: '2026-12-10', workouts: 1 }),
+    ]
+    const earned = earnedDays(stats, ['2026-12-12', '2026-12-10'])
+    expect(earned.get('first-log')).toBe('2026-12-09')
+    expect(earned.get('train-1')).toBe('2026-12-10')
+    expect(earned.get('days-3')).toBe('2026-12-11')
+    expect(earned.get('plan-1')).toBe('2026-12-10')
+    expect(earned.has('days-7')).toBe(false)
+    expect(earned.has('plan-10')).toBe(false)
+  })
+
+  it('gives earned badges their day and unearned ones none', () => {
+    const stats = [day({ day: '2026-12-09' })]
+    const badges = badgesFor(countsOf(stats, 0), earnedDays(stats, []))
+    expect(badges.find((badge) => badge.id === 'first-log')).toMatchObject({
+      group: 'days',
+      earnedOn: '2026-12-09',
+    })
+    expect(badges.find((badge) => badge.id === 'days-3')?.earnedOn).toBeNull()
   })
 })
 
