@@ -35,8 +35,12 @@ What works today, on iOS:
   with a plan, and a weekly weigh-in.
 - Profile edits details and targets, lists what the coach remembers, and
   deletes the account with all its data. "Sign-in and security" opens
-  Clerk's own screen for email, password, two-step verification and
-  signed-in devices.
+  Clerk's own screen for email, password, passkeys, two-step verification
+  and signed-in devices.
+- Passkeys rely on the `webcredentials` associated domain in `app.json`,
+  which is the production Clerk domain, and on the Associated Domains
+  capability in the provisioning profile. They do not work in a
+  development build, which talks to the dev Clerk instance.
 
 What it does not do: read Garmin data, import workouts from Apple Health,
 or look food up in a database. Every number is the model's estimate unless
