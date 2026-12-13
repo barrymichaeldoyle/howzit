@@ -33,6 +33,7 @@ import type * as lib_event from "../lib/event.js";
 import type * as lib_game from "../lib/game.js";
 import type * as lib_greeting from "../lib/greeting.js";
 import type * as lib_health from "../lib/health.js";
+import type * as lib_healthImport from "../lib/healthImport.js";
 import type * as lib_person from "../lib/person.js";
 import type * as lib_plan from "../lib/plan.js";
 import type * as lib_purchase from "../lib/purchase.js";
@@ -83,6 +84,7 @@ declare const fullApi: ApiFromModules<{
   "lib/game": typeof lib_game;
   "lib/greeting": typeof lib_greeting;
   "lib/health": typeof lib_health;
+  "lib/healthImport": typeof lib_healthImport;
   "lib/person": typeof lib_person;
   "lib/plan": typeof lib_plan;
   "lib/purchase": typeof lib_purchase;

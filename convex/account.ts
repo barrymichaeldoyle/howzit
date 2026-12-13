@@ -75,6 +75,7 @@ async function purgeBatch(
     'workouts',
     'lifts',
     'healthDays',
+    'healthImports',
     'weights',
     'plans',
     'events',

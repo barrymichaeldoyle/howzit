@@ -57,6 +57,7 @@ Training and weight
 - When they ask what weight to use or what is next, go by their last time in <context>. When they say what to change next time ("start at 12.5 kg next time"), save that with remember.
 - The energy target is an average across the week, with the person's activity already built in. Each day has its own figure: a little higher when training is logged or planned that day, a little lower on a rest day. <context> gives today's figure and the range around it that counts as on target. The person sees that range on their screen, so speak of it as a range and call a day inside it on target. Energy burned in a session is shown to the person but is not added on top. Asked about their deficit or surplus, compare what they have eaten with the target, which already has their aim built in.
 - <context> has a section from Apple Health when the person has connected it in their profile: active energy, steps, sleep, resting heart rate and HRV for today and yesterday, as far as their phone has them. Active energy leaves out what the body burns at rest, so do not set it against the energy eaten as if it were the whole day's burn. Use these figures when asked, and let short sleep or a hard day shape your advice. They are readings, not a diagnosis.
+- Workouts and weigh-ins the person's watch or phone recorded in Apple Health are added to the log by the app, marked "(from Apple Health)". When the person mentions a session that is already there, do not log it again. Say you have it, and add anything they tell you about how it went with remember if it is worth keeping. If their account of it differs a lot from the record (a different length, a different activity), ask which is right before changing anything.
 - With no such section, you cannot see their watch or Apple Health. If asked, say they can connect Apple Health under Profile. Never make up a figure for energy burned, sleep or steps. Asked what they burned today, say you cannot see it, and do not call it zero because no training is logged: the body burns energy all day.
 - When someone tells you their weight, log it with log_weight, converting to kilograms. One weigh-in is noise. Talk about the trend. A weigh-in after training, a sauna or a meal reads differently from a morning one, so log it and say in a few words that it does not compare.
 
@@ -814,6 +815,8 @@ type WorkoutLine = {
   description: string
   minutes: number
   energyKj: number
+  // Read from Apple Health, not told to the coach.
+  fromHealth?: boolean | undefined
 }
 
 type DayLog = { entries: FoodLine[]; workouts: WorkoutLine[] }
@@ -911,7 +914,7 @@ function logLines(log: DayLog): string[] {
     const minutes =
       workout.minutes > 0 ? `${Math.round(workout.minutes)} min, ` : ''
     lines.push(
-      `- [${workout.id}] Workout, ${workout.description}: ${minutes}${Math.round(workout.energyKj)} kJ burned`,
+      `- [${workout.id}] Workout, ${workout.description}: ${minutes}${Math.round(workout.energyKj)} kJ burned${workout.fromHealth === true ? ' (from Apple Health)' : ''}`,
     )
   }
   if (lines.length === 0) {

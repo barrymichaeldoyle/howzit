@@ -19,6 +19,8 @@ import { LevelBar } from '@/components/level'
 import { LogList } from '@/components/log-list'
 import { PlanList, type PlanItem } from '@/components/plan-list'
 import { WeekRecapCard } from '@/components/week-recap'
+import { HealthPrompt } from '@/components/health-prompt'
+import { HealthTiles } from '@/components/health-tiles'
 import { explainBlocked } from '@/components/reminders-card'
 import { Ring } from '@/components/ring'
 import { Screen } from '@/components/screen'
@@ -31,7 +33,6 @@ import { LOAD_TEXT } from '@/convex/lib/dayTarget'
 import { dayWins } from '@/convex/lib/game'
 import { isEvening } from '@/convex/lib/greeting'
 import { liftText } from '@/convex/lib/coach'
-import { sleepText } from '@/convex/lib/health'
 import { formatEnergy, kjToKcal, type EnergyUnit } from '@/convex/lib/energy'
 import { useMessages, useSendMessage, type Photo } from '@/hooks/use-coach'
 import { useDay } from '@/hooks/use-day'
@@ -354,26 +355,21 @@ function confirmRemove(name: string, remove: () => Promise<null>) {
   ])
 }
 
-/** A day's Apple Health figures in a sentence, or '' when there are none. */
-function healthLine(
-  health: {
-    activeKj: number | null
-    steps: number | null
-    sleepMinutes: number | null
-  },
+/** A workout's length and energy. A watch measured its own, so no "about". */
+function workoutDetail(
+  workout: { minutes: number; energyKj: number; fromHealth?: boolean },
   unit: EnergyUnit,
 ): string {
+  const measured = workout.fromHealth === true
   return [
-    ...(health.activeKj === null
-      ? []
-      : [`${formatEnergy(health.activeKj, unit)} active`]),
-    ...(health.steps === null
-      ? []
-      : [`${health.steps.toLocaleString('en-GB')} steps`]),
-    ...(health.sleepMinutes === null
-      ? []
-      : [`slept ${sleepText(health.sleepMinutes)}`]),
-  ].join(' · ')
+    ...(workout.minutes > 0 ? [`${Math.round(workout.minutes)} min`] : []),
+    ...(workout.energyKj > 0
+      ? [
+          `${measured ? '' : 'about '}${formatEnergy(workout.energyKj, unit)} burned`,
+        ]
+      : []),
+    ...(measured ? ['from Apple Health'] : []),
+  ].join(', ')
 }
 
 export default function TodayScreen() {
@@ -517,6 +513,11 @@ export default function TodayScreen() {
 
       {back === 0 && profile.reminders === undefined && <ReminderPrompt />}
 
+      {/* One offer at a time. */}
+      {back === 0 && profile.reminders !== undefined && (
+        <HealthPrompt today={today} />
+      )}
+
       {back === 0 &&
         weekdayOf(today) === 'monday' &&
         game !== undefined &&
@@ -563,6 +564,14 @@ export default function TodayScreen() {
             />
           </Card>
 
+          {day.health !== null && (
+            <HealthTiles
+              health={day.health}
+              unit={unit}
+              lastNight={back === 0}
+            />
+          )}
+
           <View style={styles.section}>
             <ThemedText type="heading" accessibilityRole="header">
               Food
@@ -597,17 +606,6 @@ export default function TodayScreen() {
             )}
           </View>
 
-          {day.health !== null && healthLine(day.health, unit) !== '' && (
-            <View style={styles.section}>
-              <ThemedText type="heading" accessibilityRole="header">
-                From Apple Health
-              </ThemedText>
-              <ThemedText themeColor="textSecondary">
-                {healthLine(day.health, unit)}
-              </ThemedText>
-            </View>
-          )}
-
           {(day.workouts.length > 0 ||
             day.lifts.length > 0 ||
             day.weightKg !== null) && (
@@ -621,7 +619,7 @@ export default function TodayScreen() {
                     key: workout._id,
                     icon: 'dumbbell' as const,
                     title: workout.description,
-                    detail: `${workout.minutes > 0 ? `${Math.round(workout.minutes)} min, ` : ''}about ${formatEnergy(workout.energyKj, unit)} burned`,
+                    detail: workoutDetail(workout, unit),
                     hint: 'Removes this workout after asking',
                     onPress: () =>
                       confirmRemove(workout.description, () =>

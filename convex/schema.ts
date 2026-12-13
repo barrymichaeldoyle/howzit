@@ -48,6 +48,11 @@ export default defineSchema({
     purchaseEventAt: v.optional(v.number()),
     // True once the person has chosen to share Apple Health with the coach.
     appleHealth: v.optional(v.boolean()),
+    // When the first import of recent history from Apple Health ran.
+    healthBackfilledAt: v.optional(v.number()),
+    // The offer to connect on Today: how often it was turned down, and the
+    // day of the last time.
+    healthAsked: v.optional(v.object({ times: v.number(), day: v.string() })),
   }).index('by_token', ['tokenIdentifier']),
 
   entries: defineTable({
@@ -87,6 +92,8 @@ export default defineSchema({
     // energy target. A day with training gets a slightly higher target
     // instead, see `lib/dayTarget.ts`.
     energyKj: v.number(),
+    // Set when it was read from Apple Health and not told to the coach.
+    fromHealth: v.optional(v.boolean()),
   }).index('by_profile_and_day', ['profileId', 'day']),
 
   // What the phone read from Apple Health for a day, see `health.ts`. Only
@@ -96,6 +103,17 @@ export default defineSchema({
     day: v.string(),
     ...healthFigures,
   }).index('by_profile_and_day', ['profileId', 'day']),
+
+  // Every Apple Health workout already looked at, whether it was added to
+  // the log or left out as a twin of one the person logged. Kept so a
+  // workout the person removes is not brought back by the next sync.
+  healthImports: defineTable({
+    profileId: v.id('profiles'),
+    day: v.string(),
+    healthId: v.string(),
+  })
+    .index('by_profile_and_day', ['profileId', 'day'])
+    .index('by_profile_and_health', ['profileId', 'healthId']),
 
   // Something the person has entered or is aiming at: a race, a triathlon,
   // a long hike. The coach shapes training, rest and eating around its day.

@@ -22,7 +22,10 @@ export default function AppLayout() {
   usePurchaseIdentity(profile?._id)
   useReminderSchedule()
   usePushRegistration()
-  useHealthSync(profile?.appleHealth === true)
+  useHealthSync(
+    profile?.appleHealth === true,
+    profile?.healthBackfilledAt !== undefined,
+  )
 
   useEffect(() => {
     if (isAuthenticated) {

@@ -28,11 +28,12 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { Button } from '@/components/button'
 import { Card } from '@/components/card'
 import { Field } from '@/components/field'
-import { Icon } from '@/components/icon'
+import { Icon, type IconName } from '@/components/icon'
 import { Option } from '@/components/option'
 import { ThemedText } from '@/components/themed-text'
 import { WelcomeHero } from '@/components/welcome-hero'
 import { isEvening } from '@/convex/lib/greeting'
+import { suggestActivity } from '@/convex/lib/healthImport'
 import { ARRIVE_MS, EASE_OUT, LEAVE_MS } from '@/constants/motion'
 import { Spacing } from '@/constants/theme'
 import { packDraft, unpackDraft } from '@/lib/draft'
@@ -70,13 +71,20 @@ import {
   useProfile,
   useUpdateDetails,
 } from '@/hooks/use-profile'
+import { useConnectHealth } from '@/hooks/use-health'
 import { useTheme } from '@/hooks/use-theme'
+import {
+  healthAvailable,
+  readHealthProfile,
+  readRecentActivity,
+} from '@/lib/health'
 import { problemText } from '@/lib/problem'
 import { deviceLocale, unitsFor } from '@/lib/units'
 
 type Step =
   | 'welcome'
   | 'name'
+  | 'health'
   | 'sex'
   | 'age'
   | 'body'
@@ -92,6 +100,7 @@ type Step =
 const STEPS: readonly Step[] = [
   'welcome',
   'name',
+  'health',
   'sex',
   'age',
   'body',
@@ -127,6 +136,8 @@ type Answers = {
   moves: string
   notes: string
   energyUnit: EnergyUnit
+  // The questions Apple Health answered, so each can say where it came from.
+  fromHealth: string[]
 }
 
 const WEIGHT_GOALS: { value: WeightGoal; label: string; detail: string }[] = [
@@ -268,9 +279,30 @@ const CARE_IDEAS = NOTE_GROUPS.filter(({ title }) => title !== 'Food').flatMap(
   ({ ideas }) => ideas,
 )
 
+// What connecting shares, said before Apple's own sheet asks.
+const HEALTH_READS: { icon: IconName; label: string; detail: string }[] = [
+  {
+    icon: 'moon',
+    label: 'Sleep and recovery',
+    detail: 'Time asleep, resting heart rate and HRV, so I know a rough night',
+  },
+  {
+    icon: 'walk',
+    label: 'Movement',
+    detail: 'Steps and active energy. Workouts go into your log for you',
+  },
+  {
+    icon: 'pulse',
+    label: 'Your details',
+    detail:
+      'Weight, height, date of birth and sex, to fill in the next questions',
+  },
+]
+
 const TITLES: Record<Step, string> = {
   welcome: 'Howzit',
   name: 'What should I call you?',
+  health: 'Connect Apple Health?',
   goal: 'Where should your weight go?',
   focus: 'Training for anything?',
   sex: 'What is your sex?',
@@ -293,6 +325,8 @@ const CHOSEN_MS = 180
 
 // One or two short sentences. Anything longer goes unread.
 const HINTS: Partial<Record<Step, string>> = {
+  health:
+    'Sleep, steps and training change what your body needs. Connected, I can see them without you logging a thing.',
   sex: 'Bodies burn energy differently. "Rather not say" uses a middle figure.',
   age: 'Energy needs change with age.',
   body: 'A recent guess is fine. You can update it any time.',
@@ -373,6 +407,7 @@ function fromProfile(
     notes: profile.notes ?? '',
     // A new profile is created in kilojoules, which is nobody's choice yet.
     energyUnit: editing ? profile.energyUnit : units.energyUnit,
+    fromHealth: [],
   }
 }
 
@@ -436,6 +471,9 @@ function Questions({
   const editing = edit === '1'
   const completeOnboarding = useCompleteOnboarding()
   const updateDetails = useUpdateDetails()
+  const connectHealth = useConnectHealth()
+  // Android, or an iPad without Health, is never asked.
+  const [offersHealth] = useState(() => !editing && healthAvailable())
 
   const [year] = useState(() => new Date().getFullYear())
   // Someone who closed the app halfway picks up where they stopped.
@@ -483,6 +521,8 @@ function Questions({
   const steps: Step[] = [
     ...(editing ? [] : (['welcome'] as const)),
     'name',
+    // Before the questions it can answer.
+    ...(offersHealth ? (['health'] as const) : []),
     'sex',
     'age',
     'body',
@@ -506,6 +546,7 @@ function Questions({
   const { heightCm, weightKg } = measures(answers)
   const ready: Record<Step, boolean> = {
     welcome: true,
+    health: true,
     name: answers.name.trim() !== '' && answers.name.length <= LIMITS.name.max,
     goal: answers.goal !== null,
     focus: true,
@@ -577,6 +618,67 @@ function Questions({
       moving.current = false
       go(to)
     }, CHOSEN_MS)
+  }
+
+  /**
+   * Shows Apple's sheet, then fills in what Apple Health already knows.
+   * Only blank answers are filled, and each stays open to change.
+   */
+  const connect = async () => {
+    setSaving(true)
+    setError(null)
+    try {
+      await connectHealth()
+      const found = await readHealthProfile()
+      const recent = await readRecentActivity(localDay(new Date()))
+      const change: Partial<Answers> = {}
+      const filled: string[] = []
+      if (answers.sex === null && found.sex !== undefined) {
+        change.sex = found.sex
+        filled.push('sex')
+      }
+      const years =
+        found.birthYear === undefined ? undefined : year - found.birthYear
+      if (
+        answers.age === '' &&
+        years !== undefined &&
+        years >= LIMITS.age.min &&
+        years <= LIMITS.age.max
+      ) {
+        change.age = String(years)
+        filled.push('age')
+      }
+      const { heightCm: cm, weightKg: kg } = found
+      if (answers.height === '' && cm !== undefined) {
+        const imperial = cmToFeetInches(cm)
+        change.height = String(answers.metric ? Math.round(cm) : imperial.feet)
+        change.inches = answers.metric ? '' : String(imperial.inches)
+        filled.push('body')
+      }
+      if (answers.weight === '' && kg !== undefined) {
+        change.weight = String(
+          answers.metric ? Math.round(kg * 10) / 10 : Math.round(kgToLb(kg)),
+        )
+        filled.push('body')
+      }
+      const activity = suggestActivity(recent)
+      if (answers.activity === null && activity !== null) {
+        change.activity = activity
+        filled.push('activity')
+      }
+      set({ ...change, fromHealth: filled })
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+      go(steps[index + 1] ?? 'summary')
+    } catch (caught) {
+      setError(
+        problemText(
+          caught,
+          'Apple Health did not connect. You can try again later in Profile.',
+        ),
+      )
+    } finally {
+      setSaving(false)
+    }
   }
 
   const finish = async () => {
@@ -713,6 +815,31 @@ function Questions({
 
   let body: ReactNode = null
   switch (step) {
+    case 'health':
+      body = (
+        <>
+          <Card style={styles.reads}>
+            {HEALTH_READS.map(({ icon, label, detail }) => (
+              <View key={label} style={styles.read}>
+                <Icon name={icon} color={theme.accent} />
+                <View style={styles.answerText}>
+                  <ThemedText type="label">{label}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {detail}
+                  </ThemedText>
+                </View>
+              </View>
+            ))}
+          </Card>
+          <ThemedText type="small" themeColor="textSecondary">
+            These figures are sent to our server and to the AI model that writes
+            the coach’s replies. Howzit only reads. It never writes to Apple
+            Health. You choose what to share on the next screen, and you can
+            disconnect in Profile at any time.
+          </ThemedText>
+        </>
+      )
+      break
     case 'name':
       body = (
         <Field
@@ -1161,7 +1288,12 @@ function Questions({
   // The welcome is not a question, so it is not counted as one.
   const asked = steps.filter((one): boolean => one !== 'welcome')
   const place = asked.indexOf(step) + 1
-  const hint = HINTS[step]
+  const hint = answers.fromHealth.includes(step)
+    ? step === 'activity'
+      ? 'Suggested from your recent steps and workouts in Apple Health. Pick another if it is off.'
+      : 'Filled in from Apple Health. Change it if it is wrong.'
+    : HINTS[step]
+  const offering = step === 'health' && profile.appleHealth !== true
   return (
     <SafeAreaView
       style={[styles.screen, { backgroundColor: theme.background }]}
@@ -1274,16 +1406,32 @@ function Questions({
                   ? 'Done'
                   : step === 'welcome'
                     ? "Let's go"
-                    : (step === 'notes' && answers.notes.trim() === '') ||
-                        (step === 'moves' && answers.moves.trim() === '')
-                      ? 'Skip'
-                      : step === 'focus' && answers.focus.length === 0
-                        ? 'Neither'
-                        : 'Continue'
+                    : offering
+                      ? 'Connect Apple Health'
+                      : (step === 'notes' && answers.notes.trim() === '') ||
+                          (step === 'moves' && answers.moves.trim() === '')
+                        ? 'Skip'
+                        : step === 'focus' && answers.focus.length === 0
+                          ? 'Neither'
+                          : 'Continue'
             }
             disabled={!ready[step] || saving}
-            onPress={last ? () => void finish() : next}
+            onPress={
+              last
+                ? () => void finish()
+                : offering
+                  ? () => void connect()
+                  : next
+            }
           />
+          {offering && (
+            <Button
+              kind="quiet"
+              label="Not now"
+              disabled={saving}
+              onPress={next}
+            />
+          )}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -1316,6 +1464,8 @@ const styles = StyleSheet.create({
   targets: { gap: Spacing.two },
   target: { alignSelf: 'stretch' },
   answer: { flexDirection: 'row', alignItems: 'center' },
+  reads: { gap: Spacing.three },
+  read: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
   answerText: { flex: 1, gap: 2 },
   point: { fontSize: 17, lineHeight: 22 },
   hello: { fontSize: 48, lineHeight: 54 },

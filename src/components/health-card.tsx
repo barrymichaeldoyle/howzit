@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Alert, StyleSheet, View } from 'react-native'
 import { Button } from '@/components/button'
@@ -13,6 +14,7 @@ import { problemText } from '@/lib/problem'
  * person agrees, because they leave the phone and reach the coach's model.
  */
 export function HealthCard({ connected }: { connected: boolean }) {
+  const router = useRouter()
   const connect = useConnectHealth()
   const disconnect = useDisconnectHealth()
   const [error, setError] = useState<string | null>(null)
@@ -31,7 +33,7 @@ export function HealthCard({ connected }: { connected: boolean }) {
   const confirmDisconnect = () => {
     Alert.alert(
       'Disconnect Apple Health?',
-      'The coach stops seeing these figures, and the ones already stored are deleted.',
+      'The coach stops seeing your figures, and the daily ones already stored are deleted. Workouts and weigh-ins already in your log stay until you remove them.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -48,12 +50,23 @@ export function HealthCard({ connected }: { connected: boolean }) {
       <ThemedText type="heading">Apple Health</ThemedText>
       <ThemedText themeColor="textSecondary">
         {connected
-          ? 'Connected. The coach sees your active energy, steps, sleep, resting heart rate and HRV for today and yesterday.'
-          : 'Let the coach see your active energy, steps, sleep, resting heart rate and HRV for today and yesterday. These figures are sent to our server and to the AI model that writes the coach’s replies. Howzit never writes to Apple Health.'}
+          ? 'Connected. The coach sees your sleep, steps, active energy, resting heart rate and HRV. Workouts and weigh-ins are added to your log.'
+          : 'Let the coach see your sleep, steps, active energy, resting heart rate and HRV, and add your workouts and weigh-ins to your log. These are sent to our server and to the AI model that writes the coach’s replies. Howzit never writes to Apple Health.'}
       </ThemedText>
       <View style={styles.row}>
         {connected ? (
-          <Button kind="quiet" label="Disconnect" onPress={confirmDisconnect} />
+          <>
+            <Button
+              kind="quiet"
+              label="What is shared"
+              onPress={() => router.push('/profile/health')}
+            />
+            <Button
+              kind="quiet"
+              label="Disconnect"
+              onPress={confirmDisconnect}
+            />
+          </>
         ) : (
           <Button
             kind="quiet"

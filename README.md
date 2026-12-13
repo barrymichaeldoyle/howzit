@@ -42,8 +42,7 @@ What works today, on iOS:
   capability in the provisioning profile. They do not work in a
   development build, which talks to the dev Clerk instance.
 
-What it does not do: read Garmin data, import workouts from Apple Health,
-or look food up in a database. Every number is the model's estimate unless
+What it does not do: read Garmin data or look food up in a database. Every number is the model's estimate unless
 you show it a label. The Android build has not
 been tested since reminders and photo resizing were added.
 
@@ -328,28 +327,52 @@ stops. It follows the evening nudge setting. The timing rules are in
 
 ## Apple Health
 
-Reading only, and only after the person connects it on the Profile screen.
-`src/lib/health.ts` reads active energy, steps, sleep, resting heart rate
-and HRV for today and yesterday with
-`@kingstinct/react-native-healthkit`. `use-health.ts` sends them to
-`convex/health.ts` when the app opens and on each return to the
-foreground.
+Reading only, and only after the person connects it. Onboarding offers it
+as its second question, Today offers it again later to someone who
+skipped, and the Profile card connects or disconnects at any time.
+`src/lib/health.ts` reads with `@kingstinct/react-native-healthkit`, and
+`use-health.ts` sends what it finds to `convex/health.ts` when the app
+opens and on each return to the foreground.
 
-- The coach sees them in `<context>`, and Today shows a line of them.
+- Daily figures: active energy, steps, sleep, resting heart rate and HRV.
+  The coach sees them in `<context>`, and Today shows sleep, steps and
+  active energy as tiles.
+- Workouts and weigh-ins join the person's own log. `healthImports`
+  remembers each workout's Apple Health id, so it is brought in once.
+- A session the person already told the coach about is not added again.
+  `workoutsToAdd` in `convex/lib/healthImport.ts` pairs a hand-logged
+  session with one from Apple Health when the lengths are within 15
+  minutes, or when the logged one has no length. This is a guess. Two
+  different sessions of the same length on one day count as one.
+- A day with a hand-entered weigh-in keeps it. Apple Health's is skipped.
+- The first sync after connecting sends 28 days (`health.backfill`). After
+  that each sync sends today and yesterday.
+- In onboarding, height, weight, date of birth and sex from Apple Health
+  fill in the blank answers, and recent steps and workouts suggest an
+  activity level (`suggestActivity`). Every answer stays editable.
+- The Today offer follows `offersHealth`: not in the first two days, a
+  week between offers, three refusals at most, and never after a
+  disconnect.
+- `profile/health.tsx` lists each kind of data with what it is for and
+  whether any came back in the last 30 days. Apple does not say whether
+  the person allowed a type, so a refusal and a phone with no data look
+  the same and the screen says "No data found" for both.
 - Howzit never writes to Apple Health, and the write permission string is
   left out of the build.
-- Disconnecting deletes every stored figure. So does deleting the account.
-- Apple does not say whether the person allowed each type. A refusal and
-  a phone with no data look the same: no figures.
+- Disconnecting deletes the daily figures. Imported workouts and
+  weigh-ins stay in the log. Deleting the account deletes everything.
 - Active energy leaves out resting burn. The prompt tells the coach not to
   treat it as the whole day's burn.
-- The connect card says the figures go to our server and to the AI model
-  before the person agrees. App Review asks for that.
-- Checked in the simulator on 13 December 2026 with a steps sample added
-  by hand: Today showed it and the coach quoted it. Sleep, heart rate and
-  HRV have not been checked against real data from a watch.
-- Workouts are not imported, so a run tracked on a watch still needs
-  telling to the coach. Importing them risks logging a session twice.
+- Each place that offers to connect says the figures go to our server and
+  to the AI model before Apple's sheet shows. App Review asks for that.
+- `NSHealthShareUsageDescription` in `app.json` still names only the
+  first five figures. Changing it changes the fingerprint, so it waits
+  for the next native build.
+- Checked in the simulator on 14 December 2026 with a run and a weigh-in
+  added in the Health app: both reached the log, the run as "Run, 3.3 km".
+  Sleep, heart rate and HRV have not been checked against real data from
+  a watch, and the onboarding prefill has not been checked with a new
+  account.
 
 ## Emoji reactions
 

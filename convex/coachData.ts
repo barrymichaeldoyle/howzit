@@ -146,6 +146,7 @@ async function dayLog(ctx: QueryCtx, profileId: Id<'profiles'>, day: string) {
       description: workout.description,
       minutes: workout.minutes,
       energyKj: workout.energyKj,
+      fromHealth: workout.fromHealth,
     })),
   }
 }

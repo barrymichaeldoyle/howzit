@@ -89,6 +89,11 @@ function Medal({ cheer, still }: { cheer: Cheer; still: boolean }) {
   )
 }
 
+// A first import from Apple Health can earn several things at once. A few
+// banners are a treat and a dozen are a queue to sit through. The rest are
+// on Progress.
+const MAX_QUEUE = 3
+
 /**
  * A banner over every tab for the moment something is earned: a badge, a
  * level, a round number of days logged. It compares each update with the one before,
@@ -166,7 +171,7 @@ export function Celebration() {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
       // An update from the server, not a render, is what adds to the queue.
       // oxlint-disable-next-line react/set-state-in-effect
-      setQueue((current) => [...current, ...cheers])
+      setQueue((current) => [...current, ...cheers].slice(0, MAX_QUEUE))
     }
     // `earnedKey` stands in for `earned`, which is a new array every render.
     // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
