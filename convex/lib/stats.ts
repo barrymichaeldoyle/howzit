@@ -1,10 +1,11 @@
 import type { Id } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
+import { dayTargetOf, loadOn } from './dayEnergy'
 
 /**
  * Rebuilds the one-row summary of a day from what is logged on it. Call it
- * after every write to `entries`, `workouts` or `weights`, for each day the
- * write touched. The game layer reads these rows and nothing else.
+ * after every write to `entries`, `workouts` or `weights`, and after a plan
+ * is added or removed, for each day the write touched. The game layer reads these rows and nothing else.
  */
 export async function refreshDay(
   ctx: MutationCtx,
@@ -58,6 +59,8 @@ export async function refreshDay(
   for (const workout of workouts) {
     minutes += workout.minutes
   }
+  // The day's own target and range, which is what the energy win uses.
+  const target = dayTargetOf(profile, await loadOn(ctx, profileId, day))
   const stat = {
     profileId,
     day,
@@ -67,9 +70,13 @@ export async function refreshDay(
     workouts: workouts.length,
     minutes,
     weighed,
-    ...(profile.targetEnergyKj === undefined
+    ...(target === null
       ? {}
-      : { targetEnergyKj: profile.targetEnergyKj }),
+      : {
+          targetEnergyKj: target.energyKj,
+          energyMinKj: target.minKj,
+          energyMaxKj: target.maxKj,
+        }),
     ...(profile.targetProteinG === undefined
       ? {}
       : { targetProteinG: profile.targetProteinG }),

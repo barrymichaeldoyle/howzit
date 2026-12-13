@@ -92,7 +92,7 @@ describe('onboarding', () => {
     expect(messages).toHaveLength(1)
     expect(messages[0]?.role).toBe('assistant')
     expect(messages[0]?.text).toContain('Howzit, Barry.')
-    expect(messages[0]?.text).toContain('8800 kJ and 135 g')
+    expect(messages[0]?.text).toContain('7900 to 9700 kJ and 130 to 140 g')
   })
 
   it('stores no memory when there are no notes', async () => {

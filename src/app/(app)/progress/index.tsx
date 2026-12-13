@@ -371,6 +371,8 @@ export default function ProgressScreen() {
                       ? undefined
                       : energy(profile.targetEnergyKj)
                   }
+                  targetNote="The line is your average target. Training days sit a little above it."
+
                   color={theme.energy}
                   summary={`Energy over ${shownRange} days. Logged on ${span.logged} days, averaging ${averageEnergy} ${unit}.`}
                 />

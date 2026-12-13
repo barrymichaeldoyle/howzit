@@ -361,8 +361,27 @@ describe('buildContext', () => {
       'About Barry: male, 35 years old, 180 cm, 84.6 kg.',
     )
     expect(context).toContain('Activity: on my feet a bit. Aim: lose weight.')
-    expect(context).toContain('Daily targets: 8800 kJ, 135 g protein.')
+    expect(context).toContain(
+      'Daily targets: 8800 kJ a day on average, 135 g protein.',
+    )
     expect(context).toContain('Left today: 8300 kJ, 111 g protein')
+  })
+
+  it("gives today's own target and range, and counts down to it", () => {
+    const context = buildContext({
+      ...empty,
+      targets: { energyKj: 8800, proteinG: 135 },
+      todayTarget: {
+        load: 'training',
+        energyKj: 9240,
+        minKj: 8300,
+        maxKj: 10_200,
+      },
+    })
+    expect(context).toContain(
+      "Today is a training day, so today's energy target is 9240 kJ. From 8300 to 10200 kJ counts as on target.",
+    )
+    expect(context).toContain('Left today: 9240 kJ, 135 g protein')
   })
 
   it('names the life stage and leaves out an unspecified sex', () => {

@@ -27,6 +27,7 @@ import { WinsCard } from '@/components/wins'
 import { Spacing, type ThemeColor } from '@/constants/theme'
 import { daysBetween, shiftDay, weekdayOf } from '@/convex/lib/day'
 import { countdown } from '@/convex/lib/event'
+import { LOAD_TEXT } from '@/convex/lib/dayTarget'
 import { dayWins } from '@/convex/lib/game'
 import { isEvening } from '@/convex/lib/greeting'
 import { liftText } from '@/convex/lib/coach'
@@ -61,20 +62,49 @@ type GaugeProps = {
   target: number | undefined
   unit: string
   color: ThemeColor
+  // The span around the target that counts as on target, when there is one.
+  range?: { min: number; max: number } | undefined
+  // A line under the figures, such as what kind of day it is.
+  note?: string | undefined
 }
 
-/** A ring showing how much of a daily target is used, and what is left. */
-function Gauge({ label, eaten, target, unit, color }: GaugeProps) {
+/**
+ * A ring showing how much of a daily target is used. With a range, a day
+ * inside it reads as on target, and "over" is counted from the top of the
+ * range, since the whole range is the target.
+ */
+function Gauge({ label, eaten, target, unit, color, range, note }: GaugeProps) {
   const theme = useTheme()
-  const left = target === undefined ? null : Math.round(target - eaten)
+  const ate = Math.round(eaten)
+  const state =
+    target === undefined
+      ? ('none' as const)
+      : range !== undefined && eaten >= range.min && eaten <= range.max
+        ? ('on' as const)
+        : eaten > (range?.max ?? target)
+          ? ('over' as const)
+          : ('under' as const)
+  const figure =
+    state === 'none' || state === 'on'
+      ? ate
+      : state === 'over'
+        ? Math.round(eaten - (range?.max ?? target ?? 0))
+        : Math.round((target ?? 0) - eaten)
+  const word = { none: '', on: 'on target', over: 'over', under: 'left' }[state]
+  const goal =
+    range === undefined
+      ? target === undefined
+        ? ''
+        : `${Math.round(target)}`
+      : `${Math.round(range.min)} to ${Math.round(range.max)}`
   return (
     <View
       style={styles.gauge}
       accessible
       accessibilityLabel={
-        target === undefined || left === null
-          ? `${label}: ${Math.round(eaten)} ${unit}`
-          : `${label}: ${Math.round(eaten)} of ${Math.round(target)} ${unit}, ${Math.abs(left)} ${left < 0 ? 'over' : 'left'}`
+        state === 'none'
+          ? `${label}: ${ate} ${unit}`
+          : `${label}: ${ate} of ${goal} ${unit}, ${state === 'on' ? 'on target' : `${figure} ${word}`}${note === undefined ? '' : `. ${note}`}`
       }
     >
       <Ring
@@ -86,14 +116,14 @@ function Gauge({ label, eaten, target, unit, color }: GaugeProps) {
         {/* The ring is a fixed size, so the text inside stops growing
             before it spills over the stroke. */}
         <ThemedText type="figure" maxFontSizeMultiplier={1.3}>
-          {left === null ? Math.round(eaten) : Math.abs(left)}
+          {figure}
         </ThemedText>
         <ThemedText
           type="small"
           themeColor="textSecondary"
           maxFontSizeMultiplier={1.3}
         >
-          {unit} {left === null ? '' : left < 0 ? 'over' : 'left'}
+          {state === 'on' ? word : `${unit} ${word}`}
         </ThemedText>
       </Ring>
       <ThemedText type="label" style={styles.centred}>
@@ -105,7 +135,16 @@ function Gauge({ label, eaten, target, unit, color }: GaugeProps) {
           themeColor="textSecondary"
           style={styles.centred}
         >
-          {Math.round(eaten)} of {Math.round(target)} {unit}
+          {ate} of {goal} {unit}
+        </ThemedText>
+      )}
+      {note !== undefined && (
+        <ThemedText
+          type="small"
+          themeColor="textSecondary"
+          style={styles.centred}
+        >
+          {note}
         </ThemedText>
       )}
     </View>
@@ -373,6 +412,9 @@ export default function TodayScreen() {
     !loggedToday &&
     isEvening(hour)
   const lastActive = game?.days.last ?? null
+  // The day's own target and range. A backend from before day targets
+  // sends none, and the ring then counts towards the average.
+  const energyTarget = day?.target ?? null
 
   const wins =
     day === undefined || day === null
@@ -387,9 +429,13 @@ export default function TodayScreen() {
             workouts: day.workouts.length,
             minutes: day.minutes,
             weighed: day.weightKg !== null,
-            ...(profile.targetEnergyKj === undefined
+            ...(energyTarget === null
               ? {}
-              : { targetEnergyKj: profile.targetEnergyKj }),
+              : {
+                  targetEnergyKj: energyTarget.energyKj,
+                  energyMinKj: energyTarget.minKj,
+                  energyMaxKj: energyTarget.maxKj,
+                }),
             ...(profile.targetProteinG === undefined
               ? {}
               : { targetProteinG: profile.targetProteinG }),
@@ -488,9 +534,22 @@ export default function TodayScreen() {
               label="Energy"
               eaten={inUnit(day.energyKj, unit)}
               target={
-                profile.targetEnergyKj === undefined
+                energyTarget !== null
+                  ? inUnit(energyTarget.energyKj, unit)
+                  : profile.targetEnergyKj === undefined
+                    ? undefined
+                    : inUnit(profile.targetEnergyKj, unit)
+              }
+              range={
+                energyTarget === null
                   ? undefined
-                  : inUnit(profile.targetEnergyKj, unit)
+                  : {
+                      min: inUnit(energyTarget.minKj, unit),
+                      max: inUnit(energyTarget.maxKj, unit),
+                    }
+              }
+              note={
+                energyTarget === null ? undefined : LOAD_TEXT[energyTarget.load]
               }
               unit={unit}
               color="energy"

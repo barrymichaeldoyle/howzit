@@ -3,6 +3,7 @@ import { mutation, query } from './_generated/server'
 import { findProfile, requireProfile } from './lib/auth'
 import { daysEnding, isCurrentDay, isDay, shiftDay } from './lib/day'
 import { completePlan, MAX_DAYS_AHEAD } from './lib/plan'
+import { refreshDay } from './lib/stats'
 
 /**
  * What is planned from `from` onwards, for `count` days, oldest first. The
@@ -87,6 +88,8 @@ export const remove = mutation({
   handler: async (ctx, args) => {
     const plan = await ownPlan(ctx, args.planId)
     await ctx.db.delete(plan._id)
+    // A planned session changes the day's energy target.
+    await refreshDay(ctx, plan.profileId, plan.day)
     return null
   },
 })

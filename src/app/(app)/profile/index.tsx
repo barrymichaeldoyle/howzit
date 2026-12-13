@@ -1,3 +1,4 @@
+import { rangeText } from '@/convex/lib/dayTarget'
 import { proteinRange } from '@/convex/lib/targets'
 import { useClerk, useUser } from '@clerk/expo'
 import { Stack, useRouter } from 'expo-router'
@@ -24,6 +25,7 @@ import { ACTIVITY_LABELS, aimLabel, aimOf } from '@/convex/lib/person'
 import { useMemories, useRemoveMemory } from '@/hooks/use-memories'
 import {
   useDeleteEverything,
+  useEnergyRange,
   useProfile,
   useResetTargets,
   useSetEnergyUnit,
@@ -43,6 +45,7 @@ type Profile = NonNullable<ReturnType<typeof useProfile>>
 function TargetsCard({ profile }: { profile: Profile }) {
   const setTargets = useSetTargets()
   const resetTargets = useResetTargets()
+  const range = useEnergyRange()
   const unit = profile.energyUnit
   const [editing, setEditing] = useState(false)
   const [energy, setEnergy] = useState('')
@@ -82,6 +85,10 @@ function TargetsCard({ profile }: { profile: Profile }) {
     )
 
   const band = proteinRange(targetProteinG)
+  const energyText =
+    range === undefined || range === null
+      ? formatEnergy(targetEnergyKj, unit)
+      : rangeText(range, unit)
   return (
     <Card style={styles.card}>
       <ThemedText type="heading">Daily targets</ThemedText>
@@ -90,7 +97,7 @@ function TargetsCard({ profile }: { profile: Profile }) {
           <View style={styles.row}>
             <Field
               onCard
-              label="Energy"
+              label="Average energy"
               unit={unit}
               value={energy}
               onChangeText={setEnergy}
@@ -128,8 +135,11 @@ function TargetsCard({ profile }: { profile: Profile }) {
       ) : (
         <>
           <ThemedText>
-            {formatEnergy(targetEnergyKj, unit)} and {band.min} to {band.max} g
-            protein
+            {energyText} and {band.min} to {band.max} g protein
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Energy is an average across the week. It sits a little higher on
+            days you train and a little lower on rest days.
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             {profile.targetsCustom === true

@@ -6,6 +6,14 @@ export function useProfile() {
   return useQuery(api.profiles.me)
 }
 
+/**
+ * The average energy target as a range. `undefined` while loading or when
+ * the backend is from before ranges, null before targets are set.
+ */
+export function useEnergyRange() {
+  return useQuery(api.profiles.energyRange)
+}
+
 export function useEnsureProfile() {
   return useMutation(api.profiles.ensure)
 }

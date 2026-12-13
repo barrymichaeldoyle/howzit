@@ -84,7 +84,8 @@ export default defineSchema({
     // Zero when the person did not say and the coach could not tell.
     minutes: v.number(),
     // The coach's estimate of energy burned. Shown, never added to the
-    // energy target, since the activity level already allows for exercise.
+    // energy target. A day with training gets a slightly higher target
+    // instead, see `lib/dayTarget.ts`.
     energyKj: v.number(),
   }).index('by_profile_and_day', ['profileId', 'day']),
 
@@ -159,7 +160,12 @@ export default defineSchema({
     workouts: v.number(),
     minutes: v.number(),
     weighed: v.boolean(),
+    // The day's own energy target, see `lib/dayTarget.ts`, and the range
+    // that counts as on target. Rows from before day targets hold the
+    // profile's average here and no range.
     targetEnergyKj: v.optional(v.number()),
+    energyMinKj: v.optional(v.number()),
+    energyMaxKj: v.optional(v.number()),
     targetProteinG: v.optional(v.number()),
   }).index('by_profile_and_day', ['profileId', 'day']),
 

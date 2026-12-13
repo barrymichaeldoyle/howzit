@@ -1,3 +1,4 @@
+import { rangeAround, type EnergyRange } from './dayTarget'
 import { kcalToKj, kjToKcal, type EnergyUnit } from './energy'
 import {
   aimOf,
@@ -199,4 +200,29 @@ export function targetsProblem(
  */
 export function proteinRange(proteinG: number): { min: number; max: number } {
   return { min: Math.max(0, proteinG - 5), max: proteinG + 5 }
+}
+
+/**
+ * The lowest energy any single day is set to: the floor for hand-set
+ * targets or resting energy, whichever is higher. A rest day stops here.
+ */
+export function lowestDayKj(details: Details, year: number): number {
+  return Math.max(energyFloorKj(details, year), restingEnergyKj(details, year))
+}
+
+/**
+ * The average energy target as the range it really is. Each day's own
+ * range sits a little above or below this one, see `dayTarget.ts`.
+ */
+export function averageRange(
+  averageKj: number,
+  unit: EnergyUnit,
+  details: Details | null,
+  year: number,
+): EnergyRange {
+  return rangeAround(
+    averageKj,
+    unit,
+    details === null ? undefined : lowestDayKj(details, year),
+  )
 }

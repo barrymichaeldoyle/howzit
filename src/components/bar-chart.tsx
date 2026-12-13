@@ -9,6 +9,8 @@ type BarChartProps = {
   bars: { key: string; value: number; label: string; soft?: boolean }[]
   // Drawn as a line across the chart when given.
   target?: number | undefined
+  // What the line is, said under the chart.
+  targetNote?: string
   color: string
   summary: string
 }
@@ -16,7 +18,13 @@ type BarChartProps = {
 const HEIGHT = 120
 
 /** Daily bars with an optional target line. `summary` is read out instead. */
-export function BarChart({ bars, target, color, summary }: BarChartProps) {
+export function BarChart({
+  bars,
+  target,
+  targetNote = 'The line is your target.',
+  color,
+  summary,
+}: BarChartProps) {
   const theme = useTheme()
   // Leave headroom so a bar on target does not touch the top.
   const top = Math.max(...bars.map((bar) => bar.value), target ?? 0, 1) * 1.1
@@ -72,7 +80,7 @@ export function BarChart({ bars, target, color, summary }: BarChartProps) {
       </View>
       {target !== undefined && (
         <ThemedText type="small" themeColor="textSecondary">
-          The line is your target.
+          {targetNote}
         </ThemedText>
       )}
     </View>

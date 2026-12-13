@@ -39,7 +39,7 @@ import { packDraft, unpackDraft } from '@/lib/draft'
 import { clearDraft, readDraft, writeDraft } from '@/lib/draft-store'
 import { sentenceLines } from '@/lib/format'
 import { localDay } from '@/convex/lib/day'
-import { formatEnergy, type EnergyUnit } from '@/convex/lib/energy'
+import { kjToKcal, type EnergyUnit } from '@/convex/lib/energy'
 import {
   ACTIVITY_LABELS,
   aimFields,
@@ -60,7 +60,11 @@ import {
   type Sex,
   type WeightSuggestion,
 } from '@/convex/lib/person'
-import { computeTargets, proteinRange } from '@/convex/lib/targets'
+import {
+  averageRange,
+  computeTargets,
+  proteinRange,
+} from '@/convex/lib/targets'
 import {
   useCompleteOnboarding,
   useProfile,
@@ -1061,6 +1065,14 @@ function Questions({
         },
       )
       const protein = proteinRange(targets.proteinG)
+      const energy = averageRange(
+        targets.energyKj,
+        answers.energyUnit,
+        details,
+        year,
+      )
+      const shown = (kj: number) =>
+        Math.round(answers.energyUnit === 'kJ' ? kj : kjToKcal(kj))
       const care = CARE_IDEAS.some((idea) => answers.notes.includes(idea))
       body = (
         <>
@@ -1086,13 +1098,13 @@ function Questions({
           {!editing && (
             <ThemedText type="label">{aimLabel(aimOf(details))}</ThemedText>
           )}
-          <View style={styles.row}>
+          <View style={styles.targets}>
             <Card style={styles.target}>
               <ThemedText type="small" themeColor="textSecondary">
                 Energy a day
               </ThemedText>
               <ThemedText type="figure" numberOfLines={1} adjustsFontSizeToFit>
-                {formatEnergy(targets.energyKj, answers.energyUnit)}
+                {`${shown(energy.minKj)} to ${shown(energy.maxKj)}\u00A0${answers.energyUnit}`}
               </ThemedText>
             </Card>
             <Card style={styles.target}>
@@ -1100,7 +1112,7 @@ function Questions({
                 Protein a day
               </ThemedText>
               <ThemedText type="figure" numberOfLines={1} adjustsFontSizeToFit>
-                {`${protein.min}-${protein.max}\u00A0g`}
+                {`${protein.min} to ${protein.max}\u00A0g`}
               </ThemedText>
             </Card>
           </View>
@@ -1108,6 +1120,10 @@ function Questions({
             {keepsOwn
               ? 'Your own targets stay as they are. These are what your answers work out to.'
               : 'A starting point, not medical advice. Ask the coach to change it any time.'}
+          </ThemedText>
+          <ThemedText themeColor="textSecondary">
+            Energy sits a little higher on days you train and a little lower on
+            rest days.
           </ThemedText>
           {details.lifeStage === 'postpartum' ? (
             <ThemedText themeColor="textSecondary">
@@ -1297,7 +1313,8 @@ const styles = StyleSheet.create({
   step: { gap: Spacing.three },
   body: { gap: Spacing.three, marginTop: Spacing.three },
   row: { flexDirection: 'row', gap: Spacing.three },
-  target: { flex: 1 },
+  targets: { gap: Spacing.two },
+  target: { alignSelf: 'stretch' },
   answer: { flexDirection: 'row', alignItems: 'center' },
   answerText: { flex: 1, gap: 2 },
   point: { fontSize: 17, lineHeight: 22 },

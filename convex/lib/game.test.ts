@@ -43,6 +43,15 @@ describe('dayWins', () => {
     expect(dayWins(day({ energyKj: 9700 })).energy).toBe(false)
   })
 
+  it("uses the day's own range when it has one", () => {
+    const ranged = { energyMinKj: 7900, energyMaxKj: 9700 }
+    expect(dayWins(day({ ...ranged, energyKj: 7900 })).energy).toBe(true)
+    expect(dayWins(day({ ...ranged, energyKj: 9700 })).energy).toBe(true)
+    // Inside the old band, outside the day's range.
+    expect(dayWins(day({ ...ranged, energyKj: 7100 })).energy).toBe(false)
+    expect(dayWins(day({ ...ranged, energyKj: 9750 })).energy).toBe(false)
+  })
+
   it('needs protein within a tenth of the target', () => {
     expect(dayWins(day({ proteinG: 121.5 })).protein).toBe(true)
     expect(dayWins(day({ proteinG: 121 })).protein).toBe(false)

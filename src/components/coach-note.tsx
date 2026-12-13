@@ -46,7 +46,9 @@ export function CoachNote({
   // An emoji reaction is not a note to read, so the card keeps the last
   // reply in words and shows the reaction beside the label.
   const reaction =
-    last !== undefined && last.status === 'done' ? reactionOf(last.text) : null
+    last !== undefined && last.status === 'done' && last.day === today
+      ? reactionOf(last.text)
+      : null
   const worded = messages.findLast(
     (message) =>
       message.role === 'assistant' && reactionOf(message.text) === null,

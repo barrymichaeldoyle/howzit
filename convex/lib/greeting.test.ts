@@ -54,11 +54,17 @@ describe('isEvening', () => {
 describe('welcomeText', () => {
   const base = {
     name: 'Thandi',
-    energy: '2100 kcal',
-    proteinG: 110,
+    energy: '1900 to 2300 kcal',
+    protein: { min: 105, max: 115 },
     evening: false,
     event: false,
   }
+
+  it('gives both targets as ranges', () => {
+    expect(welcomeText(base)).toContain(
+      'Your starting target is 1900 to 2300 kcal and 105 to 115 g of protein a day.',
+    )
+  })
 
   it('asks for food as it happens during the day', () => {
     expect(welcomeText(base)).toContain('Tell me what you eat as you go')

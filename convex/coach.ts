@@ -298,6 +298,7 @@ export const reply = internalAction({
             energyUnit: state.energyUnit,
             person: state.person,
             targets: state.targets,
+            todayTarget: state.todayTarget,
             memories: state.memories,
             today: state.today,
             yesterday: state.yesterday,

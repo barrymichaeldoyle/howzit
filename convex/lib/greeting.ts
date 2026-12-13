@@ -57,9 +57,9 @@ export function greeting({
 
 type WelcomeInput = {
   name: string
-  // The energy target, already written in the person's unit.
+  // The energy range, already written in the person's unit.
   energy: string
-  proteinG: number
+  protein: { min: number; max: number }
   // Whether onboarding finished late in the person's day.
   evening: boolean
   // Whether they are training for an event, which the coach asks about.
@@ -70,11 +70,11 @@ type WelcomeInput = {
 export function welcomeText({
   name,
   energy,
-  proteinG,
+  protein,
   evening,
   event,
 }: WelcomeInput): string {
-  const targets = `Howzit, ${name}. Your starting target is about ${energy} and ${proteinG} g of protein a day.`
+  const targets = `Howzit, ${name}. Your starting target is ${energy} and ${protein.min} to ${protein.max} g of protein a day.`
   const next = evening
     ? 'It is late in the day, so tomorrow is a good place to start. Tell me what you would like it to look like and I will help you plan it. If you want today counted too, tell me what you ate.'
     : 'Tell me what you eat as you go, by typing, talking or sending a photo, and I will keep count.'

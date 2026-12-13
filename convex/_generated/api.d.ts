@@ -25,6 +25,8 @@ import type * as lib_chat from "../lib/chat.js";
 import type * as lib_coach from "../lib/coach.js";
 import type * as lib_cost from "../lib/cost.js";
 import type * as lib_day from "../lib/day.js";
+import type * as lib_dayEnergy from "../lib/dayEnergy.js";
+import type * as lib_dayTarget from "../lib/dayTarget.js";
 import type * as lib_energy from "../lib/energy.js";
 import type * as lib_evalCases from "../lib/evalCases.js";
 import type * as lib_event from "../lib/event.js";
@@ -73,6 +75,8 @@ declare const fullApi: ApiFromModules<{
   "lib/coach": typeof lib_coach;
   "lib/cost": typeof lib_cost;
   "lib/day": typeof lib_day;
+  "lib/dayEnergy": typeof lib_dayEnergy;
+  "lib/dayTarget": typeof lib_dayTarget;
   "lib/energy": typeof lib_energy;
   "lib/evalCases": typeof lib_evalCases;
   "lib/event": typeof lib_event;

@@ -17,6 +17,9 @@ export type DayStat = {
   // The targets in force when the day was last touched.
   targetEnergyKj?: number
   targetProteinG?: number
+  // The range that counts as on target. Absent on days from before ranges.
+  energyMinKj?: number
+  energyMaxKj?: number
 }
 
 export type Wins = {
@@ -30,8 +33,10 @@ export const WIN_KEYS = ['logged', 'protein', 'energy', 'trained'] as const
 export type WinKey = (typeof WIN_KEYS)[number]
 
 const PROTEIN_SHARE = 0.9
-const ENERGY_LOW = 0.8
-const ENERGY_HIGH = 1.1
+// The band for days stored before each day carried its own range. Kept so
+// those days hold on to the wins they earned.
+const OLD_ENERGY_LOW = 0.8
+const OLD_ENERGY_HIGH = 1.1
 
 const XP = { logged: 10, protein: 15, energy: 15, trained: 15, weighed: 5 }
 
@@ -41,6 +46,8 @@ export function dayWins(stat: DayStat | undefined): Wins {
   }
   const logged = stat.entries > 0
   const { targetEnergyKj, targetProteinG } = stat
+  const low = stat.energyMinKj ?? (targetEnergyKj ?? 0) * OLD_ENERGY_LOW
+  const high = stat.energyMaxKj ?? (targetEnergyKj ?? 0) * OLD_ENERGY_HIGH
   return {
     logged,
     protein:
@@ -50,8 +57,8 @@ export function dayWins(stat: DayStat | undefined): Wins {
     energy:
       logged &&
       targetEnergyKj !== undefined &&
-      stat.energyKj >= targetEnergyKj * ENERGY_LOW &&
-      stat.energyKj <= targetEnergyKj * ENERGY_HIGH,
+      stat.energyKj >= low &&
+      stat.energyKj <= high,
     trained: stat.workouts > 0,
   }
 }

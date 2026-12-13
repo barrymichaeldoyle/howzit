@@ -407,7 +407,14 @@ medal fill with a check when done, and the title struck through.
 The energy and protein rings share one card. Each holds the amount left in
 `figure` type and the unit with "left" or "over" in `small` type. Under the
 ring sit the label and "2350 of 8800 kJ". VoiceOver reads the whole gauge
-as one sentence. The fill sweeps over 700ms with an exponential ease out
+as one sentence.
+
+Energy is a range, not one number. The ring still fills towards the day's
+figure, and the line under it gives the range: "4100 of 8300 to 10200 kJ".
+Inside the range the centre shows what was eaten with "on target". "Over"
+is counted from the top of the range. A third line names the kind of day
+("Rest day", "Training day", "Long session day"), since that is why the
+range moved. The fill sweeps over 700ms with an exponential ease out
 when the coach logs something.
 
 ### Wins, level and badges

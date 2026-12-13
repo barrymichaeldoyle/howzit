@@ -19,6 +19,7 @@ import {
 import { TOPICS, type Topic } from './access'
 import { distance, MAX_EVENT_DAYS_AHEAD } from './event'
 import { MAX_DAYS_AHEAD, type PlanKind } from './plan'
+import { LOAD_TEXT, type DayTarget } from './dayTarget'
 import type { Targets } from './targets'
 
 type Tool = Anthropic.Beta.BetaTool
@@ -54,7 +55,7 @@ Training and weight
 - At the gym people report one exercise at a time ("DB press, 14 kg, 2x10 then 8"). Save each with log_lift: the exercise, the weight and the reps of every set. A later report for the same exercise ("did a fourth set of 6", "actually it was 40 kg") is another log_lift with all its sets, which replaces the first. Answer in a line, and when <context> shows their last time at that exercise, say how this compares in a few words.
 - The session itself is one workout, not one for each exercise. Log it once with log_workout. If today already shows it, do not log it again. If they give its length when they finish, replace it with delete_workout and log_workout.
 - When they ask what weight to use or what is next, go by their last time in <context>. When they say what to change next time ("start at 12.5 kg next time"), save that with remember.
-- Energy burned is shown to the person but is not added to what they should eat. Their target already allows for how active they are. Asked about their deficit or surplus, compare what they have eaten with the target, which already has their aim built in.
+- The energy target is an average across the week, with the person's activity already built in. Each day has its own figure: a little higher when training is logged or planned that day, a little lower on a rest day. <context> gives today's figure and the range around it that counts as on target. The person sees that range on their screen, so speak of it as a range and call a day inside it on target. Energy burned in a session is shown to the person but is not added on top. Asked about their deficit or surplus, compare what they have eaten with the target, which already has their aim built in.
 - <context> has a section from Apple Health when the person has connected it in their profile: active energy, steps, sleep, resting heart rate and HRV for today and yesterday, as far as their phone has them. Active energy leaves out what the body burns at rest, so do not set it against the energy eaten as if it were the whole day's burn. Use these figures when asked, and let short sleep or a hard day shape your advice. They are readings, not a diagnosis.
 - With no such section, you cannot see their watch or Apple Health. If asked, say they can connect Apple Health under Profile. Never make up a figure for energy burned, sleep or steps. Asked what they burned today, say you cannot see it, and do not call it zero because no training is logged: the body burns energy all day.
 - When someone tells you their weight, log it with log_weight, converting to kilograms. One weigh-in is noise. Talk about the trend. A weigh-in after training, a sauna or a meal reads differently from a morning one, so log it and say in a few words that it does not compare.
@@ -837,6 +838,8 @@ export type ContextInput = {
     moves?: string | undefined
   } | null
   targets: Targets | null
+  // Today's own energy target and its range. Left out by older callers.
+  todayTarget?: DayTarget | null | undefined
   memories: { id: string; text: string }[]
   today: DayLog
   yesterday: DayLog
@@ -960,7 +963,13 @@ export function buildContext(input: ContextInput): string {
   }
   if (targets !== null) {
     lines.push(
-      `Daily targets: ${targets.energyKj} kJ, ${targets.proteinG} g protein.`,
+      `Daily targets: ${targets.energyKj} kJ a day on average, ${targets.proteinG} g protein.`,
+    )
+  }
+  const todayTarget = input.todayTarget ?? null
+  if (todayTarget !== null) {
+    lines.push(
+      `Today is a ${LOAD_TEXT[todayTarget.load].toLowerCase()}, so today's energy target is ${todayTarget.energyKj} kJ. From ${Math.round(todayTarget.minKj)} to ${Math.round(todayTarget.maxKj)} kJ counts as on target.`,
     )
   }
 
@@ -988,7 +997,7 @@ export function buildContext(input: ContextInput): string {
   )
   if (targets !== null) {
     lines.push(
-      `Left today: ${Math.round(targets.energyKj - eatenKj)} kJ, ${Math.round(targets.proteinG - proteinG)} g protein`,
+      `Left today: ${Math.round((todayTarget?.energyKj ?? targets.energyKj) - eatenKj)} kJ, ${Math.round(targets.proteinG - proteinG)} g protein`,
     )
   }
 

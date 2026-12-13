@@ -29,6 +29,7 @@ import {
   planKind,
   weekday,
 } from './lib/plan'
+import { dayTargetOf, loadOn } from './lib/dayEnergy'
 import { refreshDay } from './lib/stats'
 import { targetsProblem } from './lib/targets'
 import { countedReplies } from './access'
@@ -308,6 +309,8 @@ export const context = internalQuery({
               energyKj: profile.targetEnergyKj,
               proteinG: profile.targetProteinG,
             },
+      // Today's own energy target and range, which is what the person sees.
+      todayTarget: dayTargetOf(profile, await loadOn(ctx, profileId, day)),
       // Newest kept when over the limit, shown oldest first.
       memories: memories.toReversed().map((memory) => ({
         id: memory._id,
@@ -641,6 +644,8 @@ export const addPlan = internalMutation({
       return `Not added. ${args.day} already has ${MAX_PLANS_PER_DAY} planned items.`
     }
     const id = await ctx.db.insert('plans', args)
+    // A planned session changes the day's energy target.
+    await refreshDay(ctx, args.profileId, args.day)
     return `Planned for ${args.day}, id ${id}.`
   },
 })
@@ -653,6 +658,7 @@ export const removePlan = internalMutation({
       return `No planned item with id ${planId}.`
     }
     await ctx.db.delete(plan._id)
+    await refreshDay(ctx, profileId, plan.day)
     return 'Removed from the plan.'
   },
 })

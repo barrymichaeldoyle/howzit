@@ -2,7 +2,8 @@ import { ConvexError, v } from 'convex/values'
 import { internalMutation, mutation, query } from './_generated/server'
 import { findProfile, requireProfile } from './lib/auth'
 import { isCurrentDay, isDay } from './lib/day'
-import { energyUnit, formatEnergy } from './lib/energy'
+import { rangeText } from './lib/dayTarget'
+import { energyUnit } from './lib/energy'
 import { welcomeText } from './lib/greeting'
 import {
   activity,
@@ -27,7 +28,7 @@ import {
   targetsFor,
 } from './lib/records'
 import { refreshDay } from './lib/stats'
-import { targetsProblem } from './lib/targets'
+import { averageRange, proteinRange, targetsProblem } from './lib/targets'
 
 const detailsArgs = {
   name: v.string(),
@@ -89,6 +90,26 @@ export const me = query({
   args: {},
   handler: async (ctx) => {
     return await findProfile(ctx)
+  },
+})
+
+/**
+ * The caller's average energy target as a range, or null before targets
+ * are set. Each day's own range sits a little above or below it.
+ */
+export const energyRange = query({
+  args: {},
+  handler: async (ctx) => {
+    const profile = await findProfile(ctx)
+    if (profile === null || profile.targetEnergyKj === undefined) {
+      return null
+    }
+    return averageRange(
+      profile.targetEnergyKj,
+      profile.energyUnit,
+      detailsOf(profile),
+      currentYear(),
+    )
   },
 })
 
@@ -229,8 +250,16 @@ export const completeOnboarding = mutation({
       status: 'done',
       text: welcomeText({
         name,
-        energy: formatEnergy(targets.energyKj, args.energyUnit),
-        proteinG: targets.proteinG,
+        energy: rangeText(
+          averageRange(
+            targets.energyKj,
+            args.energyUnit,
+            details,
+            currentYear(),
+          ),
+          args.energyUnit,
+        ),
+        protein: proteinRange(targets.proteinG),
         evening: args.evening === true,
         event: aimOf(details).event,
       }),
