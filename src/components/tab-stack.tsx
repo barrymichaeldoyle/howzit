@@ -1,0 +1,36 @@
+import { Stack } from 'expo-router'
+import { useTheme } from '@/hooks/use-theme'
+
+/**
+ * The navigation stack inside one tab. It gives the tab the system's own
+ * header: a large title that shrinks into the bar as the page scrolls,
+ * with the page blurring away underneath it.
+ */
+export function TabStack({ title, large = true }: TabStackProps) {
+  const theme = useTheme()
+  return (
+    <Stack
+      screenOptions={{
+        title,
+        headerLargeTitle: large,
+        // A plain bar for a pinned screen. Its list is upside down, so
+        // the system cannot tell which edge to blur.
+        headerTransparent: large,
+        headerStyle: large ? {} : { backgroundColor: theme.background },
+        headerShadowVisible: false,
+        headerLargeTitleShadowVisible: false,
+        headerTintColor: theme.accent,
+        headerTitleStyle: { color: theme.text },
+        headerLargeTitleStyle: { color: theme.text },
+        contentStyle: { backgroundColor: theme.background },
+      }}
+    />
+  )
+}
+
+type TabStackProps = {
+  title: string
+  // A screen that pins its content to the bottom, like a chat, has no
+  // room for a title that grows.
+  large?: boolean
+}

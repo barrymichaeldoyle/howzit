@@ -1,0 +1,450 @@
+# Howzit: Health Coach
+
+A personal health coach for iOS and Android. You tell it what you ate and
+how you trained, in your own words or with a photo, and it keeps the
+numbers and shows you the day.
+
+What works today, on iOS:
+
+- Onboarding asks for a name, goal, sex, age, height, weight and activity
+  level, and sets starting targets for energy and protein.
+- The coach logs food, training and weigh-ins from a typed message, a
+  dictated one or a photo. It remembers allergies, goals and shorthand,
+  and can change the targets.
+- Today shows the coach's latest reply, the day against its targets,
+  today's food and training log, the plan, four daily wins and a level.
+  A message box at the bottom of Today sends to the coach, so logging a
+  meal never needs a second screen. Progress charts the last 7 or 28
+  days, the weight trend and the badges.
+- The coach plans training for the week and meals for a day when asked.
+  Ticking a planned item logs it.
+- Tell the coach about a race or other event and it trains you towards
+  the day: building up, easing off before it and resting after it.
+- Reminders on the phone: an evening nudge to log, a morning note on days
+  with a plan, and a weekly weigh-in.
+- Profile edits details and targets, lists what the coach remembers, and
+  deletes the account with all its data.
+
+What it does not do: read Garmin data, import workouts from Apple Health,
+or look food up in a database. Every number is the model's estimate unless
+you show it a label. The Android build has not
+been tested since reminders and photo resizing were added.
+
+## Stack
+
+- [Expo](https://expo.dev) SDK 58 with Expo Router, for iOS and Android
+- [Convex](https://convex.dev) for the database and server functions
+- [Clerk](https://clerk.com) for sign-in, using its native components
+- [Claude](https://docs.claude.com) for the coach, called from a Convex
+  action
+
+## Run it
+
+You need Node 24, pnpm, and Xcode or Android Studio.
+
+```sh
+pnpm install
+cp .env.example .env.local   # then fill in the three values
+pnpm ios                     # or: pnpm android
+pnpm dev                     # Convex and the Metro bundler together
+```
+
+`pnpm ios` and `pnpm android` compile the native app, which takes a few
+minutes the first time. Run them again only after adding a package with
+native code or changing `app.json`. Day to day, `pnpm dev` is enough.
+
+The app does not run in Expo Go, because Clerk's sign-in screens ship
+native code.
+
+## Environment
+
+| Variable                            | Where it comes from                |
+| ----------------------------------- | ---------------------------------- |
+| `CONVEX_DEPLOYMENT`                 | written by `npx convex dev`        |
+| `EXPO_PUBLIC_CONVEX_URL`            | written by `npx convex dev`        |
+| `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk Dashboard, API keys          |
+| `CLERK_JWT_ISSUER_DOMAIN`           | set on Convex, not in `.env.local` |
+| `EXPO_PUBLIC_SENTRY_DSN`            | Sentry, project `howzit`, optional |
+| `ANTHROPIC_API_KEY`                 | set on Convex, not in `.env.local` |
+
+`CLERK_JWT_ISSUER_DOMAIN` is the Clerk Frontend API URL. Set it with
+`npx convex env set CLERK_JWT_ISSUER_DOMAIN https://...`. Clerk also needs
+a JWT template named `convex` whose `aud` claim is `convex`.
+
+`ANTHROPIC_API_KEY` pays for every coach reply. Set it the same way. It
+never reaches the app.
+
+## The coach
+
+A message from the app is stored by `convex/messages.ts`, which schedules
+`convex/coach.ts`. That action sends Claude the recent conversation with a
+context block: who the person is, their targets, their memories, and the
+log for today and the seven days before it, with ids. Claude replies by
+calling tools:
+
+| Tool                                       | What it does                         |
+| ------------------------------------------ | ------------------------------------ |
+| `log_food`, `update_entry`, `delete_entry` | keep the food log, up to 7 days back |
+| `log_workout`, `delete_workout`            | keep the training log                |
+| `log_weight`                               | store a weigh-in, one per day        |
+| `set_targets`, `set_goal`                  | change the daily targets             |
+| `remember`, `forget`                       | keep durable facts about the person  |
+| `add_plan`, `remove_plan`, `complete_plan` | keep the plan, up to 14 days ahead   |
+| `add_routine`, `remove_routine`            | make a plan repeat every week        |
+| `add_event`, `remove_event`                | keep the events being trained for    |
+
+The prompt and tool definitions are in `convex/lib/coach.ts`.
+
+- Two models answer, `QUICK_MODEL` (Haiku) and `FULL_MODEL` (Sonnet) in
+  `convex/lib/coach.ts`. A message without a photo goes to the quick model
+  first. It logs and answers what is simple. For planning, reviews, advice,
+  target changes and anything about health it calls `hand_over`, and the
+  full model answers the whole message instead. A photo goes straight to
+  the full model.
+- Every entry carries an estimate of saturated fat and fibre next to
+  energy and protein. Today shows the day's totals in one line. The coach
+  keeps them out of replies unless asked or the person has a reason to
+  care, such as cholesterol. Entries logged before 13 December 2026, and
+  planned meals ticked off, have no figures and count as unknown.
+- The API limits how large the strict tool schemas may be together, and
+  the coach's tools are past it. Tools that take only an id, and
+  `log_lift`, are not strict. `parse*` in `convex/lib/coach.ts` checks
+  every call either way.
+- The quick model can hand over only on its first request, before it has
+  saved anything. After that the full model would log the same food twice.
+- A message sent while a reply is being written waits its turn. Up to 5
+  can wait (`convex/lib/chat.ts`). Each reply answers everything sent
+  before it started, and when it lands the next reply starts for whatever
+  arrived since.
+- Three plans: a 14-day trial from the end of onboarding, then free, and
+  Plus. Every number is in `convex/lib/access.ts`. Free logs up to 20
+  messages a day and gets 5 full-coach replies in any 7 days, photos
+  included. Training plans are Plus only. Trial and Plus get 100 messages
+  a day and no weekly limit.
+- The quick model says what a handed-over message is about. A message
+  about health always reaches the full model and is never counted,
+  whatever the plan. When the full coach is held back, the reply says so
+  without calling a model, and the chat offers Plus under it.
+- Purchases go through RevenueCat (`src/hooks/use-purchases.ts`). The
+  profile id is the RevenueCat customer id. RevenueCat calls
+  `/revenuecat` on the Convex site URL (`convex/http.ts`), and each event
+  sets `plusUntil` to the time the subscription runs out. Events older
+  than the last one applied are dropped.
+- `react-native-purchases` stays on version 11. Version 12 installs only
+  through Swift Package Manager, and the other native parts here still
+  need CocoaPods.
+- Buying is off until `EXPO_PUBLIC_REVENUECAT_IOS_KEY` is set. Without it
+  the Plus screen (`src/app/plus.tsx`) shows the prices from
+  `convex/lib/access.ts` with its button off. With it, prices come from
+  the store in the person's own currency.
+- `REVENUECAT_WEBHOOK_SECRET` on the Convex deployment must match the
+  Authorization header set in RevenueCat, as `Bearer <secret>`.
+- To set a plan by hand:
+  `npx convex run access:set '{"profileId":"...","trialEndsAt":0}'`.
+- The App Store products are `health.howzit.app.plus.monthly` and
+  `health.howzit.app.plus.yearly`, in the subscription group "Howzit
+  Plus". RevenueCat maps them to the `plus` entitlement and the default
+  offering. The in-app purchase key RevenueCat uses is kept outside the
+  repo, outside the repository.
+- The Terms and Privacy links (`src/lib/links.ts`) open pages on
+  barrymichaeldoyle.com, which live in the `barrymichaeldoyle-web` repo
+  under `src/screens/Howzit/`. App Store Connect lists the same privacy
+  address. The terms page links to Apple's standard licence.
+- Deleting an account and signing up again starts a new trial.
+- The system prompt is cached and shared by every person. A reply sends the
+  last 12 messages, and cuts replies older than the newest to 500
+  characters, since what they saved is already in the snapshot.
+- The daily message limit is counted over any 24 hours on the server's
+  clock.
+- The server rejects a day more than one day from its own UTC date, so a
+  phone with a badly wrong clock cannot log.
+- Replies stream. The action saves the words so far every 400 ms and the
+  chat shows them as they arrive.
+- A turn makes at most 6 requests to Claude. The last one cannot call
+  tools and is told so, so the coach reports what was saved and what was
+  not.
+- Photos must be JPEG, PNG or WebP under 4.5 MB. The app shrinks each
+  photo to 1568 px on its longest side before sending.
+- Each reply stores the model that answered, its token counts and its
+  cost in US dollars. The cost is stored because a handed-over reply uses
+  both models. Run `npx convex run account:usage` for tokens and cost per
+  person per day. The prices are in `convex/lib/cost.ts` and need checking
+  against Anthropic's list.
+- `npx convex run evals:run '{"trials":3}'` plays 80 fixed messages
+  (`convex/lib/evalCases.ts`), six of them photos, routed the way the app
+  routes them. It reports what passed, how many went to the right model,
+  the cost and the time taken. Add `"model"` to run every case on one
+  model, and `"only":["food-"]` to run some of them. It writes nothing to
+  the database and costs real money: about $0.40 routed, $0.10 on Haiku
+  and $1.20 on Sonnet for three trials.
+- The `real-` cases come from a week of one person's own messages to
+  another coach bot: gym set reports, dictation, maybes, corrections and
+  standing preferences. A case can change the fixed context through its
+  `context` field, for example to hold the entry a message corrects.
+- Measured on 13 December 2026, one trial of the 72 cases that existed
+  then: 69 passed and 57 of 58 graded messages went to the right model,
+  for $0.23. The eight cases added since (lifts, nutrients, Apple Health,
+  emoji reactions) pass when run on their own. All 80 have not been run
+  together.
+- Measured on 12 December 2026, three trials each: routed 143 of 150 with
+  every graded message sent to the right model. Haiku is as close as
+  Sonnet on plain food logging. It is worse on photos, where it splits a
+  plate into too many items and overstates protein, so photos stay on
+  Sonnet.
+- Dictation uses the phone's own speech recognition, which sends audio to
+  Apple or Google. Howzit receives only the text.
+
+## Targets
+
+`convex/lib/targets.ts` works out starting targets: resting energy from
+the Mifflin-St Jeor equation, times an activity factor, then 15% off to
+lose weight or 10% on to build muscle. Protein is 1.6 g per kg to lose or
+build, 1.4 g to train for an event and 1.2 g to hold steady, on weight
+capped at a BMI of 30. Training for an event holds energy at maintenance.
+
+- Pregnancy gets extra energy and never a deficit. Breastfeeding gets
+  extra energy and at most a 10% deficit.
+- Energy never goes below resting energy, or below 5000 kJ (6300 kJ for
+  men).
+- Energy burned in training is shown but not added to the target, because
+  the activity level already allows for it.
+- A new weigh-in recomputes the targets, unless the person or the coach
+  set them by hand.
+- Targets set by hand cannot go under the same floor. In pregnancy the
+  floor is the computed target. Hand-set targets that fall under the floor
+  after a profile edit are replaced by computed ones.
+
+These are population estimates, not medical advice, and the app says so.
+
+## Plans
+
+A plan is a workout or a meal on a day, stored in the `plans` table. Only
+the coach creates plans, so "plan my week", "move Thursday's run" and
+"plan tomorrow around chicken" are all chat messages. Today shows the
+day's plan and lets you look up to 7 days ahead.
+
+- Ticking a plan in the app marks it done and logs it as a workout or a
+  food entry with the planned numbers. A plan on a later day cannot be
+  ticked.
+- A day holds at most 12 plans. Plans go at most 14 days ahead.
+- A plan repeats when you ask the coach for it ("do this every week").
+  That stores a routine: one item on one weekday. A daily job
+  (`convex/crons.ts`) keeps each routine in the plan two weeks ahead.
+- Removing one repeating item in the app skips that week only. Stopping
+  or changing a routine goes through the coach.
+- The daily job counts from the UTC day, so the far end of the two weeks
+  can be a day short for a few hours.
+
+## Events
+
+An event is something the person has entered or is aiming at: a parkrun,
+a marathon, a triathlon, a long hike. It is a name, a day and a line of
+detail in the `events` table. Only the coach saves events, from a message
+like "I have entered the half marathon on 21 February".
+
+- The coach sees each event with the days left, and events from the past
+  14 days so it can plan recovery. The rules for building up, tapering,
+  rest days and eating around long sessions are in the prompt.
+- Plans still reach only 14 days. For an event further off the coach
+  plans the next two weeks as the next step and says where that sits.
+- A rest day is a day with no workout planned. There is no rest item.
+- Today lists the events ahead under "Coming up" with a countdown.
+  Tapping one offers to remove it.
+- A person can have 12 events ahead, each at most two years away.
+- The coach knows general training practice. It does not know a race's
+  route or cut-off times, and it never promises a finishing time.
+
+## Days logged, levels and badges
+
+The rules are pure functions in `convex/lib/game.ts`.
+
+- A day has four wins: logged anything, reached 90% of the protein
+  target, landed between 80% and 110% of the energy target, and trained.
+  Eating far under the target does not earn the energy win.
+- Points: 10 for logging, 15 each for protein, energy and training, 5 for
+  a weigh-in. Level `L` starts at `50 * L * (L - 1)` points.
+- The app counts days with something logged, in total and this week. It
+  keeps no streak, so a missed day takes nothing away. Four badges mark
+  3, 7, 14 and 30 days logged in total.
+- 16 badges come from counts of those wins. Points and badges are
+  computed from the log each time, so deleting an entry can take them
+  back.
+
+Each write to the log rebuilds one row in `dayStats`, and the summary
+reads those rows. The row keeps the targets of the day it was written, so
+changing a target does not rewrite old wins.
+
+## Reminders
+
+Reminders are local notifications that the phone schedules itself
+(`src/hooks/use-reminders.ts`, with the timing rules in
+`src/lib/reminders.ts`). The app plans seven days ahead each time it
+opens or the log changes.
+
+- The evening nudge is skipped for tonight once something is logged.
+- The plan note arrives at 07:00 on days with a plan. The weigh-in note
+  arrives at 07:30, a week after the last weigh-in.
+- If the app stays closed for more than seven days, the reminders on
+  the phone run out. From there the server takes over with a push.
+
+### Push
+
+Each time the app opens it registers the phone's Expo push token and
+timezone offset (`convex/push.ts`). An hourly job sends one push at 18:00
+local time on days 7, 10, 14, 21 and 30 after the app was last open, then
+stops. It follows the evening nudge setting. The timing rules are in
+`convex/lib/push.ts`.
+
+- Push text goes through Expo and Apple or Google, so it never holds
+  anything from the log.
+- iOS push requires an APNs key assigned to the project in EAS. A send has not been tried on a real phone yet. Android needs a
+  Firebase project and is not set up.
+- `eas.json` holds the build profiles. See Store builds below.
+- Sandbox purchases do not work in the simulator: Apple rejects the
+  sandbox sign-in there. Use a real phone, or swap in the Test Store key
+  to test the purchase path in the simulator.
+- The timezone offset is the one from the last open, so a push lands an
+  hour off after a daylight saving change. South Africa has none.
+- To send one by hand: `npx convex run push:send` with a `token`, `title`
+  and `body`.
+
+## Apple Health
+
+Reading only, and only after the person connects it on the Profile screen.
+`src/lib/health.ts` reads active energy, steps, sleep, resting heart rate
+and HRV for today and yesterday with
+`@kingstinct/react-native-healthkit`. `use-health.ts` sends them to
+`convex/health.ts` when the app opens and on each return to the
+foreground.
+
+- The coach sees them in `<context>`, and Today shows a line of them.
+- Howzit never writes to Apple Health, and the write permission string is
+  left out of the build.
+- Disconnecting deletes every stored figure. So does deleting the account.
+- Apple does not say whether the person allowed each type. A refusal and
+  a phone with no data look the same: no figures.
+- Active energy leaves out resting burn. The prompt tells the coach not to
+  treat it as the whole day's burn.
+- The connect card says the figures go to our server and to the AI model
+  before the person agrees. App Review asks for that.
+- Checked in the simulator on 13 December 2026 with a steps sample added
+  by hand: Today showed it and the coach quoted it. Sleep, heart rate and
+  HRV have not been checked against real data from a watch.
+- Workouts are not imported, so a run tracked on a watch still needs
+  telling to the coach. Importing them risks logging a session twice.
+
+## Emoji reactions
+
+When a message needs no answer ("thanks", "ok", "good night") the coach
+replies with one emoji. `reactionOf` in `convex/lib/chat.ts` spots such a
+reply, and the chat draws it as a small reaction under the person's
+message. Today keeps the last reply in words and shows the emoji beside
+the "Coach" label.
+
+- The coach never reacts after it logged, changed or saved something.
+  Those replies still confirm in words.
+- The quick model is told to keep these messages. Before, a "thanks" went
+  to the full model and used one of a free person's five weekly replies.
+  A reaction from the full model is not counted.
+- The saving is small: a reply is about 2 output tokens in place of 30
+  to 60, and input tokens are most of what a reply costs.
+
+## Strength exercises
+
+`log_lift` saves one exercise for a day: its weight and the reps of each
+set. Logging the same exercise again that day replaces it. The coach sees
+today's exercises and the last earlier session of each one from the past
+six weeks, so it can say how today compares and what weight to start at.
+Dumbbell weights are per dumbbell.
+
+## Crash reports
+
+Sentry receives crashes from store and preview builds. It is off in
+development and whenever `EXPO_PUBLIC_SENTRY_DSN` is unset.
+`src/lib/sentry.ts` is the whole setup.
+
+- A report holds the error and where it happened. It holds no screenshot,
+  no view hierarchy, no console lines, no request bodies and no user id,
+  because the screen and the chat are health data. Keep it that way when
+  changing the options.
+- No tracing, no session replay and no analytics.
+- The privacy policy and the App Privacy form both declare crash data, not
+  linked to the person.
+- The DSN is set on EAS for the `preview` and `production` environments.
+- Readable stack traces need source maps. An EAS build uploads them
+  with `SENTRY_AUTH_TOKEN`, which is set on EAS (see Store builds).
+- A local native build has no token, so run it with
+  `SENTRY_DISABLE_AUTO_UPLOAD=true npx expo run:ios`.
+- Not yet proven end to end: no release build exists, so no crash has
+  been sent from a device.
+
+## Store builds
+
+`eas.json` has a `testflight` profile: a store-signed build that talks to
+the dev backend (the `preview` environment on EAS), for trying the app on
+a real phone through TestFlight.
+
+```sh
+npx eas-cli build -p ios --profile testflight --non-interactive
+```
+
+- Signing is local. `credentials.json` and `credentials/` hold the
+  distribution certificate and the App Store provisioning profile
+  for your App ID. Both are gitignored. In a fresh clone, run
+  `eas credentials` or copy them over.
+- The App ID has HealthKit, push, in-app purchase and Sign in with Apple
+  switched on. A new capability needs switching on there and a new
+  profile, because the change makes the old profile invalid.
+- Sign-in offers Google and Apple. App Review guideline 4.8 wants an
+  option like Sign in with Apple beside any third-party sign-in. Register
+  your iOS app with Clerk. `appleSignIn` is enabled in `app.json`.
+- With the Apple entitlement, `expo run:ios` asks for a signing
+  certificate even for the simulator. Build for the simulator with
+  `xcodebuild ... CODE_SIGNING_ALLOWED=NO` and install with
+  `xcrun simctl install`.
+- Set `SENTRY_AUTH_TOKEN` in EAS for source map uploads.
+
+## Production
+
+Configure your own Convex deployment, Clerk instance, RevenueCat webhook
+and EAS production environment before building for the store.
+
+## Layout
+
+```
+src/app/         screens and navigators (Expo Router)
+src/components/  shared UI
+src/hooks/       data access, the only place that calls Convex
+src/lib/         pure logic that only the app needs, with tests
+convex/          schema and server functions
+convex/lib/      pure logic shared by the server and the app, with tests
+```
+
+## Checks
+
+```sh
+pnpm check       # lint, format, typecheck, knip and tests
+```
+
+The same checks run before every commit and in CI.
+
+## What the data model assumes
+
+- Energy is stored in kilojoules, the unit on South African labels. Each
+  person chooses kilojoules or Calories for display.
+- A day is the calendar day on the user's device. A meal logged at 23:30
+  belongs to that evening.
+- Every entry records whether its numbers are an estimate or were read
+  off a label. Estimates are shown with "About".
+- Height and weight are stored in centimetres and kilograms.
+- There is one weigh-in per day. A second one replaces the first.
+- Deleting an account removes the profile at once and the rest in
+  batches, then deletes the Clerk user from the app.
+
+Conventions for prose, commits and code are in [AGENTS.md](AGENTS.md).
+
+## Licence
+
+Howzit is source-available under the [PolyForm Shield License 1.0.0](LICENSE).
+The licence permits use, modification and redistribution for purposes that
+do not compete with the software provider, subject to its terms.

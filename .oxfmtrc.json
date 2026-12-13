@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 80,
+  "semi": false,
+  "singleQuote": true,
+  "jsxSingleQuote": false,
+  "trailingComma": "all",
+  "sortImports": false,
+  "ignorePatterns": [
+    "convex/_generated/**",
+    ".expo/**",
+    "ios/**",
+    "android/**",
+    ".claude/**",
+    ".impeccable/**",
+    "pnpm-lock.yaml",
+    "docs/**"
+  ]
+}

@@ -1,0 +1,218 @@
+import { useRouter } from 'expo-router'
+import { useEffect, useState } from 'react'
+import { Linking, StyleSheet, View } from 'react-native'
+import { Button } from '@/components/button'
+import { Icon } from '@/components/icon'
+import { Option } from '@/components/option'
+import { Screen } from '@/components/screen'
+import { ThemedText } from '@/components/themed-text'
+import { Spacing } from '@/constants/theme'
+import { MESSAGES_PER_DAY, PRICES } from '@/convex/lib/access'
+import { usePlan } from '@/hooks/use-plan'
+import { buy, restore, useOffers } from '@/hooks/use-purchases'
+import { PRIVACY_URL, TERMS_URL } from '@/lib/links'
+import { useTheme } from '@/hooks/use-theme'
+
+const INCLUDED = [
+  'Plans, reviews and advice, with no weekly limit',
+  'Training plans towards your events',
+  'Meals logged from a photo',
+  `${MESSAGES_PER_DAY.plus} messages a day`,
+]
+
+const dollars = (amount: number) => `$${amount.toFixed(2)}`
+
+const PERIODS = [
+  {
+    period: 'yearly',
+    label: 'Yearly',
+    detail: `${dollars(PRICES.yearlyUsd)} a year, about ${dollars(PRICES.yearlyUsd / 12)} a month`,
+  },
+  {
+    period: 'monthly',
+    label: 'Monthly',
+    detail: `${dollars(PRICES.monthlyUsd)} a month`,
+  },
+] as const
+
+type Period = (typeof PERIODS)[number]['period']
+
+function standing(status: ReturnType<typeof usePlan>): string | null {
+  if (status === undefined || status === null) {
+    return null
+  }
+  if (status.plan === 'plus') {
+    return 'You are on Plus.'
+  }
+  if (status.plan === 'trial') {
+    const days = status.trialDaysLeft
+    return `Your free trial has ${days === 1 ? '1 day' : `${days} days`} left.`
+  }
+  return `You have ${status.coachLeft ?? 0} of ${status.coachPerWeek} free coach replies left this week.`
+}
+
+const MANAGE_URL = 'https://apps.apple.com/account/subscriptions'
+
+export default function PlusScreen() {
+  const router = useRouter()
+  const theme = useTheme()
+  const status = usePlan()
+  const offers = useOffers()
+  const [period, setPeriod] = useState<Period>('yearly')
+  const [busy, setBusy] = useState(false)
+  const [bought, setBought] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const note = standing(status)
+  const onPlus = status?.plan === 'plus'
+  const live = offers !== undefined && offers.length > 0
+
+  // The store tells the server, and the server changes the plan. The
+  // screen closes when that lands, a moment after paying.
+  useEffect(() => {
+    if (bought && onPlus) {
+      router.back()
+    }
+  }, [bought, onPlus, router])
+
+  const options = live
+    ? offers.map((offer) => ({
+        period: offer.period,
+        label: offer.period === 'yearly' ? 'Yearly' : 'Monthly',
+        detail: `${offer.price} a ${offer.period === 'yearly' ? 'year' : 'month'}`,
+      }))
+    : PERIODS
+  const chosen = offers?.find((offer) => offer.period === period) ?? offers?.[0]
+
+  const run = async (task: () => Promise<boolean>, nothing: string | null) => {
+    setProblem(null)
+    setBusy(true)
+    try {
+      if (await task()) {
+        setBought(true)
+      } else {
+        setProblem(nothing)
+      }
+    } catch {
+      setProblem('That did not go through. You have not been charged.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const footer = onPlus ? (
+    <View style={styles.footer}>
+      <Button
+        label="Manage subscription"
+        onPress={() => void Linking.openURL(MANAGE_URL)}
+      />
+    </View>
+  ) : live && chosen !== undefined ? (
+    <View style={styles.footer}>
+      {problem !== null && (
+        <ThemedText type="label" themeColor="accent" accessibilityRole="alert">
+          {problem}
+        </ThemedText>
+      )}
+      <Button
+        label={bought ? 'Switching on Plus' : 'Start Plus'}
+        disabled={busy || bought}
+        onPress={() => void run(() => buy(chosen), null)}
+      />
+      <ThemedText type="small" themeColor="textSecondary">
+        Renews until you cancel. Cancel any time in your App Store settings.
+      </ThemedText>
+      <View style={styles.links}>
+        <Button
+          kind="quiet"
+          label="Restore purchases"
+          disabled={busy}
+          onPress={() =>
+            void run(
+              restore,
+              'No earlier purchase was found for this Apple ID.',
+            )
+          }
+        />
+        <Button
+          kind="quiet"
+          label="Terms"
+          onPress={() => void Linking.openURL(TERMS_URL)}
+        />
+        <Button
+          kind="quiet"
+          label="Privacy"
+          onPress={() => void Linking.openURL(PRIVACY_URL)}
+        />
+      </View>
+    </View>
+  ) : (
+    <View style={styles.footer}>
+      {/* Buying is switched on with the store listing. Until then the
+          button says so and does nothing. */}
+      <Button label="Start Plus" disabled />
+      <ThemedText type="small" themeColor="textSecondary">
+        Subscriptions open when Howzit reaches the App Store, in your own
+        currency.
+      </ThemedText>
+    </View>
+  )
+
+  return (
+    <Screen footer={footer}>
+      <View style={styles.close}>
+        <Button kind="quiet" label="Close" onPress={() => router.back()} />
+      </View>
+
+      <View style={styles.head}>
+        <ThemedText type="title">Howzit Plus</ThemedText>
+        <ThemedText themeColor="textSecondary">
+          The full coach, whenever you ask.
+        </ThemedText>
+      </View>
+
+      <View style={styles.list}>
+        {INCLUDED.map((line) => (
+          <View key={line} style={styles.line}>
+            <Icon name="check" color={theme.accent} size={20} />
+            <ThemedText style={styles.lineText}>{line}</ThemedText>
+          </View>
+        ))}
+      </View>
+
+      {!onPlus && (
+        <View accessibilityRole="radiogroup" style={styles.options}>
+          {options.map((item) => (
+            <Option
+              key={item.period}
+              label={item.label}
+              detail={item.detail}
+              selected={period === item.period}
+              onPress={() => setPeriod(item.period)}
+            />
+          ))}
+        </View>
+      )}
+
+      <ThemedText type="small" themeColor="textSecondary">
+        Logging by text and voice, your dashboard and your progress stay free.
+        Questions about your health are always answered in full.
+      </ThemedText>
+      {note !== null && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {note}
+        </ThemedText>
+      )}
+    </Screen>
+  )
+}
+
+const styles = StyleSheet.create({
+  close: { flexDirection: 'row' },
+  head: { gap: Spacing.one, marginBottom: Spacing.two },
+  list: { gap: Spacing.three, marginBottom: Spacing.three },
+  line: { flexDirection: 'row', gap: Spacing.three, alignItems: 'center' },
+  lineText: { flex: 1 },
+  options: { gap: Spacing.two },
+  footer: { gap: Spacing.two, padding: Spacing.three },
+  links: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+})

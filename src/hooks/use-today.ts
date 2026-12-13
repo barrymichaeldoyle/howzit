@@ -1,0 +1,23 @@
+import { useEffect, useState } from 'react'
+import { AppState } from 'react-native'
+import { localDay } from '@/convex/lib/day'
+
+/**
+ * Today as `YYYY-MM-DD` in the device's timezone. Re-reads the clock when the
+ * app returns to the foreground, so a session left open overnight moves on to
+ * the new day. It does not tick over at midnight while the app stays open.
+ */
+export function useToday(): string {
+  const [day, setDay] = useState(() => localDay(new Date()))
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        setDay(localDay(new Date()))
+      }
+    })
+    return () => subscription.remove()
+  }, [])
+
+  return day
+}

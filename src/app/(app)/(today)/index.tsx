@@ -1,0 +1,623 @@
+import { Stack, useRouter } from 'expo-router'
+import { useHeaderHeight } from 'expo-router/react-navigation'
+import { type ComponentRef, useRef, useState } from 'react'
+import {
+  Alert,
+  Keyboard,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native'
+import { Button } from '@/components/button'
+import { Card } from '@/components/card'
+import { Icon } from '@/components/icon'
+import { MAX_WAITING, waitingBehind } from '@/convex/lib/chat'
+import { CoachNote } from '@/components/coach-note'
+import { Composer, type Starter } from '@/components/composer'
+import { LevelBar } from '@/components/level'
+import { LogList } from '@/components/log-list'
+import { PlanList, type PlanItem } from '@/components/plan-list'
+import { WeekRecapCard } from '@/components/week-recap'
+import { explainBlocked } from '@/components/reminders-card'
+import { Ring } from '@/components/ring'
+import { Screen } from '@/components/screen'
+import { ThemedText } from '@/components/themed-text'
+import { WinsCard } from '@/components/wins'
+import { Spacing, type ThemeColor } from '@/constants/theme'
+import { shiftDay, weekdayOf } from '@/convex/lib/day'
+import { countdown } from '@/convex/lib/event'
+import { dayWins } from '@/convex/lib/game'
+import { liftText } from '@/convex/lib/coach'
+import { sleepText } from '@/convex/lib/health'
+import { formatEnergy, kjToKcal, type EnergyUnit } from '@/convex/lib/energy'
+import { useMessages, useSendMessage, type Photo } from '@/hooks/use-coach'
+import { useDay } from '@/hooks/use-day'
+import { useEvents, useRemoveEvent } from '@/hooks/use-events'
+import { useGame } from '@/hooks/use-game'
+import { useKeyboardVisible } from '@/hooks/use-keyboard-visible'
+import {
+  useRemoveEntry,
+  useRemoveLift,
+  useRemoveWorkout,
+} from '@/hooks/use-log'
+import { usePlans } from '@/hooks/use-plans'
+import { useProfile } from '@/hooks/use-profile'
+import {
+  allowNotifications,
+  DEFAULT_REMINDERS,
+  NO_REMINDERS,
+  useSetReminders,
+} from '@/hooks/use-reminders'
+import { useTheme } from '@/hooks/use-theme'
+import { useToday } from '@/hooks/use-today'
+import { dayLabel, longDay, oneDecimal } from '@/lib/format'
+import { problemText } from '@/lib/problem'
+
+type GaugeProps = {
+  label: string
+  eaten: number
+  target: number | undefined
+  unit: string
+  color: ThemeColor
+}
+
+/** A ring showing how much of a daily target is used, and what is left. */
+function Gauge({ label, eaten, target, unit, color }: GaugeProps) {
+  const theme = useTheme()
+  const left = target === undefined ? null : Math.round(target - eaten)
+  return (
+    <View
+      style={styles.gauge}
+      accessible
+      accessibilityLabel={
+        target === undefined || left === null
+          ? `${label}: ${Math.round(eaten)} ${unit}`
+          : `${label}: ${Math.round(eaten)} of ${Math.round(target)} ${unit}, ${Math.abs(left)} ${left < 0 ? 'over' : 'left'}`
+      }
+    >
+      <Ring
+        size={148}
+        stroke={16}
+        progress={target === undefined ? 0 : eaten / target}
+        color={theme[color]}
+      >
+        {/* The ring is a fixed size, so the text inside stops growing
+            before it spills over the stroke. */}
+        <ThemedText type="figure" maxFontSizeMultiplier={1.3}>
+          {left === null ? Math.round(eaten) : Math.abs(left)}
+        </ThemedText>
+        <ThemedText
+          type="small"
+          themeColor="textSecondary"
+          maxFontSizeMultiplier={1.3}
+        >
+          {unit} {left === null ? '' : left < 0 ? 'over' : 'left'}
+        </ThemedText>
+      </Ring>
+      <ThemedText type="label" style={styles.centred}>
+        {label}
+      </ThemedText>
+      {target !== undefined && (
+        <ThemedText
+          type="small"
+          themeColor="textSecondary"
+          style={styles.centred}
+        >
+          {Math.round(eaten)} of {Math.round(target)} {unit}
+        </ThemedText>
+      )}
+    </View>
+  )
+}
+
+// How far ahead the screen goes, to show what is planned.
+const DAYS_AHEAD = 7
+
+const PLAN_ASKS = [
+  'Plan my training for this week',
+  "Plan tomorrow's meals",
+  'I have entered an event',
+]
+
+const STARTERS: Starter[] = [
+  { label: 'I just ate…', text: 'I just ate ' },
+  { label: "I'm about to eat…", text: "I'm about to eat " },
+  { label: 'I trained…', text: 'I trained: ' },
+  { label: 'Plan a meal…', text: 'Help me plan ' },
+]
+
+/**
+ * The box for telling the coach something without leaving the dashboard.
+ * The reply shows in the coach's note at the top, and the numbers follow.
+ */
+function HomeComposer({ onSend }: { onSend: () => void }) {
+  const messages = useMessages()
+  const sendMessage = useSendMessage()
+  const keyboardVisible = useKeyboardVisible()
+  const [error, setError] = useState<string | null>(null)
+  const send = async (text: string, photo: Photo | null) => {
+    setError(null)
+    // Out of the way at once, so the reply and the rings are in view.
+    Keyboard.dismiss()
+    onSend()
+    try {
+      await sendMessage(text, photo)
+    } catch (caught) {
+      setError(
+        problemText(
+          caught,
+          'That did not send. Check your connection and try again.',
+        ),
+      )
+      return false
+    }
+    return true
+  }
+  return (
+    <>
+      {error !== null && (
+        <ThemedText
+          type="label"
+          themeColor="accent"
+          style={styles.sendError}
+          accessibilityRole="alert"
+        >
+          {error}
+        </ThemedText>
+      )}
+      <Composer
+        disabled={(waitingBehind(messages ?? []) ?? 0) >= MAX_WAITING}
+        suggest={!keyboardVisible}
+        starters={STARTERS}
+        placeholder="Tell the coach"
+        onSend={send}
+      />
+    </>
+  )
+}
+
+/** What a later day's planned meals add up to. */
+function PlannedTotals({
+  plans,
+  unit,
+}: {
+  plans: PlanItem[]
+  unit: EnergyUnit
+}) {
+  const meals = plans.filter((plan) => plan.kind === 'meal')
+  if (meals.length === 0) {
+    return null
+  }
+  let energyKj = 0
+  let proteinG = 0
+  for (const meal of meals) {
+    energyKj += meal.energyKj
+    proteinG += meal.proteinG
+  }
+  return (
+    <Card>
+      <ThemedText type="label">Planned meals</ThemedText>
+      <ThemedText type="figure">{formatEnergy(energyKj, unit)}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {Math.round(proteinG)} g protein across {meals.length} meal
+        {meals.length === 1 ? '' : 's'}
+      </ThemedText>
+    </Card>
+  )
+}
+
+/** Asked once, on the dashboard, until the person answers either way. */
+function ReminderPrompt() {
+  const setReminders = useSetReminders()
+  const accept = async () => {
+    const allowed = await allowNotifications()
+    await setReminders({
+      reminders: allowed ? DEFAULT_REMINDERS : NO_REMINDERS,
+    })
+    if (!allowed) {
+      explainBlocked()
+    }
+  }
+  return (
+    <Card style={styles.prompt}>
+      <ThemedText type="label">Want a nudge?</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        An evening reminder on days you have not logged, and a morning note when
+        something is planned. You can change this in Profile.
+      </ThemedText>
+      <View style={styles.promptRow}>
+        <Button label="Turn on reminders" onPress={() => void accept()} />
+        <Button
+          kind="quiet"
+          label="Not now"
+          onPress={() => void setReminders({ reminders: NO_REMINDERS })}
+        />
+      </View>
+    </Card>
+  )
+}
+
+function inUnit(kj: number, unit: EnergyUnit): number {
+  return unit === 'kJ' ? kj : kjToKcal(kj)
+}
+
+function confirmRemove(name: string, remove: () => Promise<null>) {
+  Alert.alert(`Remove ${name}?`, undefined, [
+    { text: 'Remove', style: 'destructive', onPress: () => void remove() },
+    { text: 'Cancel', style: 'cancel' },
+  ])
+}
+
+/** A day's Apple Health figures in a sentence, or '' when there are none. */
+function healthLine(
+  health: {
+    activeKj: number | null
+    steps: number | null
+    sleepMinutes: number | null
+  },
+  unit: EnergyUnit,
+): string {
+  return [
+    ...(health.activeKj === null
+      ? []
+      : [`${formatEnergy(health.activeKj, unit)} active`]),
+    ...(health.steps === null
+      ? []
+      : [`${health.steps.toLocaleString('en-GB')} steps`]),
+    ...(health.sleepMinutes === null
+      ? []
+      : [`slept ${sleepText(health.sleepMinutes)}`]),
+  ].join(' · ')
+}
+
+export default function TodayScreen() {
+  const theme = useTheme()
+  const router = useRouter()
+  const profile = useProfile()
+  const today = useToday()
+  // Days back from today, so the screen follows the date over midnight.
+  // Negative for the days ahead, which show what is planned.
+  const [back, setBack] = useState(0)
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
+  const headerHeight = useHeaderHeight()
+  const shown = shiftDay(today, -back)
+  const future = back < 0
+  const day = useDay(shown)
+  const game = useGame(today)
+  const planned = usePlans(shown, 1)?.[0]?.plans
+  const removeEntry = useRemoveEntry()
+  const removeWorkout = useRemoveWorkout()
+  const removeLift = useRemoveLift()
+  const events = useEvents(today)
+  const removeEvent = useRemoveEvent()
+
+  if (profile === undefined || profile === null) {
+    return <Screen titled>{null}</Screen>
+  }
+  const unit = profile.energyUnit
+
+  const wins =
+    day === undefined || day === null
+      ? null
+      : back === 0 && game !== undefined && game !== null
+        ? game.today
+        : dayWins({
+            day: shown,
+            energyKj: day.energyKj,
+            proteinG: day.proteinG,
+            entries: day.entries.length,
+            workouts: day.workouts.length,
+            minutes: day.minutes,
+            weighed: day.weightKg !== null,
+            ...(profile.targetEnergyKj === undefined
+              ? {}
+              : { targetEnergyKj: profile.targetEnergyKj }),
+            ...(profile.targetProteinG === undefined
+              ? {}
+              : { targetProteinG: profile.targetProteinG }),
+          })
+
+  return (
+    <Screen
+      titled
+      scrollRef={scroll}
+      // Back to today and to the top, where the coach answers and the
+      // rings move.
+      footer={
+        <HomeComposer
+          onSend={() => {
+            setBack(0)
+            // The page starts under the header, so its top is that far
+            // above zero.
+            scroll.current?.scrollTo({ y: -headerHeight, animated: true })
+          }}
+        />
+      }
+    >
+      <Stack.Screen
+        options={{
+          title:
+            back === 0
+              ? 'Today'
+              : back === 1
+                ? 'Yesterday'
+                : back === -1
+                  ? 'Tomorrow'
+                  : dayLabel(shown),
+          headerRight: () => (
+            <View style={styles.arrows}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Previous day"
+                onPress={() => setBack(back + 1)}
+                hitSlop={8}
+                style={styles.arrow}
+              >
+                <Icon name="back" color={theme.text} size={22} />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Next day"
+                accessibilityState={{ disabled: back === -DAYS_AHEAD }}
+                disabled={back === -DAYS_AHEAD}
+                onPress={() => setBack(back - 1)}
+                hitSlop={8}
+                style={[styles.arrow, back === -DAYS_AHEAD && styles.dimmed]}
+              >
+                <Icon name="forward" color={theme.text} size={22} />
+              </Pressable>
+            </View>
+          ),
+        }}
+      />
+      {Math.abs(back) <= 1 && (
+        <ThemedText themeColor="textSecondary" style={styles.date}>
+          {longDay(shown)}
+        </ThemedText>
+      )}
+
+      {back === 0 && (
+        <CoachNote
+          today={today}
+          name={profile.name}
+          logged={game?.days.today ?? false}
+        />
+      )}
+
+      {back === 0 && profile.reminders === undefined && <ReminderPrompt />}
+
+      {back === 0 &&
+        weekdayOf(today) === 'monday' &&
+        game !== undefined &&
+        game !== null &&
+        game.lastWeek !== null && <WeekRecapCard recap={game.lastWeek} />}
+
+      {future && planned !== undefined && (
+        <PlannedTotals plans={planned} unit={unit} />
+      )}
+
+      {day !== undefined && day !== null && !future && (
+        <>
+          <Card style={styles.gauges}>
+            <Gauge
+              label="Energy"
+              eaten={inUnit(day.energyKj, unit)}
+              target={
+                profile.targetEnergyKj === undefined
+                  ? undefined
+                  : inUnit(profile.targetEnergyKj, unit)
+              }
+              unit={unit}
+              color="energy"
+            />
+            <Gauge
+              label="Protein"
+              eaten={day.proteinG}
+              target={profile.targetProteinG}
+              unit="g"
+              color="protein"
+            />
+          </Card>
+
+          <View style={styles.section}>
+            <ThemedText type="heading" accessibilityRole="header">
+              Food
+            </ThemedText>
+            {day.entries.length === 0 ? (
+              <ThemedText themeColor="textSecondary">
+                {back === 0
+                  ? 'Nothing logged yet today. Tell the coach below what you ate.'
+                  : 'Nothing was logged for this day.'}
+              </ThemedText>
+            ) : (
+              <LogList
+                rows={day.entries.map((entry) => ({
+                  key: entry._id,
+                  icon: 'meal' as const,
+                  title: entry.description,
+                  detail: `${entry.source === 'estimate' ? 'About ' : ''}${formatEnergy(entry.energyKj, unit)}, ${Math.round(entry.proteinG)} g protein`,
+                  hint: 'Removes this food after asking',
+                  onPress: () =>
+                    confirmRemove(entry.description, () =>
+                      removeEntry({ entryId: entry._id }),
+                    ),
+                }))}
+              />
+            )}
+            {day.satFatG !== null && day.fibreG !== null && (
+              <ThemedText type="label" themeColor="textSecondary">
+                {`About ${Math.round(day.satFatG)} g saturated fat and ${Math.round(day.fibreG)} g fibre so far`}
+              </ThemedText>
+            )}
+          </View>
+
+          {day.health !== null && healthLine(day.health, unit) !== '' && (
+            <View style={styles.section}>
+              <ThemedText type="heading" accessibilityRole="header">
+                From Apple Health
+              </ThemedText>
+              <ThemedText themeColor="textSecondary">
+                {healthLine(day.health, unit)}
+              </ThemedText>
+            </View>
+          )}
+
+          {(day.workouts.length > 0 ||
+            day.lifts.length > 0 ||
+            day.weightKg !== null) && (
+            <View style={styles.section}>
+              <ThemedText type="heading" accessibilityRole="header">
+                Training and weight
+              </ThemedText>
+              <LogList
+                rows={[
+                  ...day.workouts.map((workout) => ({
+                    key: workout._id,
+                    icon: 'dumbbell' as const,
+                    title: workout.description,
+                    detail: `${workout.minutes > 0 ? `${Math.round(workout.minutes)} min, ` : ''}about ${formatEnergy(workout.energyKj, unit)} burned`,
+                    hint: 'Removes this workout after asking',
+                    onPress: () =>
+                      confirmRemove(workout.description, () =>
+                        removeWorkout({ workoutId: workout._id }),
+                      ),
+                  })),
+                  ...day.lifts.map((lift) => ({
+                    key: lift._id,
+                    icon: 'dumbbell' as const,
+                    title: lift.exercise,
+                    detail: liftText(lift),
+                    hint: 'Removes this exercise after asking',
+                    onPress: () =>
+                      confirmRemove(lift.exercise, () =>
+                        removeLift({ liftId: lift._id }),
+                      ),
+                  })),
+                  ...(day.weightKg === null
+                    ? []
+                    : [
+                        {
+                          key: 'weight',
+                          icon: 'scale' as const,
+                          title: 'Weighed in',
+                          detail: `${oneDecimal(day.weightKg)} kg`,
+                        },
+                      ]),
+                ]}
+              />
+            </View>
+          )}
+        </>
+      )}
+
+      {back === 0 && events !== undefined && events.length > 0 && (
+        <View style={styles.section}>
+          <ThemedText type="heading" accessibilityRole="header">
+            Coming up
+          </ThemedText>
+          <LogList
+            rows={events.map((event) => ({
+              key: event._id,
+              icon: 'flag' as const,
+              title: event.title,
+              detail: [
+                `${dayLabel(event.day)}, ${countdown(today, event.day)}`,
+                ...(event.details === '' ? [] : [event.details]),
+              ].join(' · '),
+              hint: 'Removes this event after asking',
+              onPress: () =>
+                confirmRemove(event.title, () =>
+                  removeEvent({ eventId: event._id }),
+                ),
+            }))}
+          />
+        </View>
+      )}
+
+      {planned !== undefined && (back <= 0 || planned.length > 0) && (
+        <View style={styles.section}>
+          <ThemedText type="heading" accessibilityRole="header">
+            Plan
+          </ThemedText>
+          {planned.length === 0 ? (
+            <>
+              <ThemedText themeColor="textSecondary">
+                Nothing planned for {back === 0 ? 'today' : 'this day'}. The
+                coach can plan your training or your meals with you.
+              </ThemedText>
+              <View style={styles.asks}>
+                {PLAN_ASKS.map((ask) => (
+                  <Pressable
+                    key={ask}
+                    accessibilityRole="button"
+                    onPress={() =>
+                      router.navigate({ pathname: '/coach', params: { ask } })
+                    }
+                    style={[
+                      styles.ask,
+                      { backgroundColor: theme.backgroundElement },
+                    ]}
+                  >
+                    <ThemedText type="label">{ask}</ThemedText>
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          ) : (
+            <PlanList
+              plans={planned}
+              unit={unit}
+              today={today}
+              future={future}
+            />
+          )}
+        </View>
+      )}
+
+      {wins !== null && !future && (
+        <WinsCard wins={wins} live={back === 0}>
+          {back === 0 && game !== undefined && game !== null && (
+            <LevelBar level={game.level} />
+          )}
+        </WinsCard>
+      )}
+    </Screen>
+  )
+}
+
+const styles = StyleSheet.create({
+  // Tucked up under the large title, as its second line.
+  date: { marginTop: -Spacing.one },
+  arrows: { flexDirection: 'row' },
+  arrow: {
+    width: 40,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dimmed: { opacity: 0.35 },
+  gauges: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingVertical: Spacing.four,
+  },
+  // Equal halves, so a long caption wraps inside its own column.
+  gauge: { alignItems: 'center', gap: Spacing.one, flex: 1 },
+  centred: { textAlign: 'center' },
+  section: { gap: Spacing.two },
+  prompt: { gap: Spacing.two },
+  promptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+  },
+  sendError: { paddingHorizontal: Spacing.three },
+  asks: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  ask: {
+    minHeight: 44,
+    borderRadius: 22,
+    paddingHorizontal: Spacing.three,
+    justifyContent: 'center',
+  },
+})

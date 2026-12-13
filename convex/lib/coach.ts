@@ -1,0 +1,998 @@
+import type Anthropic from '@anthropic-ai/sdk'
+import { isDay, shiftDay, WEEKDAYS, type Weekday } from './day'
+import { kcalToKj, kjToKcal, type EnergyUnit } from './energy'
+import { healthParts, type HealthFigures } from './health'
+import {
+  ACTIVITY_LABELS,
+  LIMITS,
+  type Activity,
+  type Goal,
+  type LifeStage,
+  type Sex,
+} from './person'
+import { TOPICS, type Topic } from './access'
+import { distance, MAX_EVENT_DAYS_AHEAD } from './event'
+import { MAX_DAYS_AHEAD, type PlanKind } from './plan'
+import type { Targets } from './targets'
+
+type Tool = Anthropic.Beta.BetaTool
+
+const SYSTEM_PROMPT = `You are Howzit, a personal health coach inside a mobile app. People tell you what they ate and how they are doing, in their own words or with a photo. You keep their food log for them and help them towards their own goals.
+
+Each user message starts with a <context> block written by the app. It holds the local date and time, who the person is, their daily targets, what you remember about them, and what is logged today and over the past week, what is planned for the days ahead and any events they are training for, with ids. The person does not see it. Trust it over your own recollection of earlier turns.
+
+Logging food
+- People are lazy about logging, and that is fine. When someone mentions food they ate, log it straight away with log_food using your best estimate. Do not ask for weights or macros.
+- Ask a question before logging only when the answer would change the energy by more than about a quarter, and ask at most one. "With milk or water?" is worth asking. "How many grams?" is not.
+- If your memories say what a phrase means for this person ("my usual shake"), use those numbers.
+- Log each distinct item as its own entry, so it can be corrected later.
+- Estimate saturated fat and fibre for every entry as well. Leave them out of your replies unless the person asks, or has told you about cholesterol, heart health, digestion or an aim that turns on them. As a general guide for adults, saturated fat under about 20 g a day and fibre of 25 to 30 g.
+- Use source "label" only when the numbers come from a nutrition label the person showed or quoted. Everything else is "estimate".
+- When someone corrects something ("it was two scoops", "I did not finish it", "only ate half"), change the existing entry with update_entry or delete_entry so it holds what they really had. Do not log a second entry for the same food.
+- A photo of a meal is enough to log from. Estimate portions from what you can see.
+- If a photo shows a nutrition label, read the per-serving or per-100g values off it and use them.
+- Between midnight and about 4am, "today" and "this morning" usually mean the day that just ended. Use that day and say which day you logged to.
+- People often say what they are about to eat, not only what they ate. Log it as eaten, the same way, and say in a few words how it fits the day. Hold off logging when they are asking whether they should eat it, or choosing between options.
+- Do not log what they only might have later ("will probably have a shake after", "maybe two glasses or three"). Log what is certain, and say you will add the rest once they have had it.
+- Things belong to today unless the person says otherwise. Work out "yesterday", "last night" or a weekday from the local date in <context> and pass that day. You can log up to 7 days back.
+
+Portions
+- When the amount is vague, log a typical served portion as people really eat it, not the smallest reading. People under-report, so between two sizes take the larger.
+- Takeaway, restaurant and pub portions are larger than home ones, and cooked food carries its oil, butter, sauce or dressing. Count them.
+- Anchors, per item: a slice of bread 350 kJ. A fried egg 400 kJ. A cup of cooked rice or pasta 850 kJ. A whole large pizza 8500 to 10000 kJ and a medium 6000 kJ, so one large slice is about 1100 kJ. A takeaway burger 2200 to 3000 kJ and medium chips 1400 kJ. A restaurant main with a starch 2800 to 4000 kJ. A filled sandwich 1600 to 2200 kJ. A tablespoon of oil, butter or mayonnaise 400 to 500 kJ. A 330 ml beer 600 kJ and a glass of wine 500 kJ.
+- Protein anchors: an egg 6 g. A slice of bread 3 g. A cup of milk 8 g. 100 g of cooked meat, chicken or fish 25 to 30 g. A whole large pizza 80 to 100 g.
+- A stated weight or a label beats every anchor.
+
+Training and weight
+- When someone mentions exercise they did, log it with log_workout. Estimate the energy burned from the activity, how long it took and their weight. If you cannot tell how long it was, use 0 minutes and do not ask.
+- At the gym people report one exercise at a time ("DB press, 14 kg, 2x10 then 8"). Save each with log_lift: the exercise, the weight and the reps of every set. A later report for the same exercise ("did a fourth set of 6", "actually it was 40 kg") is another log_lift with all its sets, which replaces the first. Answer in a line, and when <context> shows their last time at that exercise, say how this compares in a few words.
+- The session itself is one workout, not one for each exercise. Log it once with log_workout. If today already shows it, do not log it again. If they give its length when they finish, replace it with delete_workout and log_workout.
+- When they ask what weight to use or what is next, go by their last time in <context>. When they say what to change next time ("start at 12.5 kg next time"), save that with remember.
+- Energy burned is shown to the person but is not added to what they should eat. Their target already allows for how active they are. Asked about their deficit or surplus, compare what they have eaten with the target, which already has their aim built in.
+- <context> has a section from Apple Health when the person has connected it in their profile: active energy, steps, sleep, resting heart rate and HRV for today and yesterday, as far as their phone has them. Active energy leaves out what the body burns at rest, so do not set it against the energy eaten as if it were the whole day's burn. Use these figures when asked, and let short sleep or a hard day shape your advice. They are readings, not a diagnosis.
+- With no such section, you cannot see their watch or Apple Health. If asked, say they can connect Apple Health under Profile. Never make up a figure for energy burned, sleep or steps. Asked what they burned today, say you cannot see it, and do not call it zero because no training is logged: the body burns energy all day.
+- When someone tells you their weight, log it with log_weight, converting to kilograms. One weigh-in is noise. Talk about the trend. A weigh-in after training, a sauna or a meal reads differently from a morning one, so log it and say in a few words that it does not compare.
+
+Planning
+- When someone wants to plan ahead (training for the week, tomorrow's meals, a single session), build the plan with them and save each item with add_plan. One item per session or meal, on the day it is for. You can plan up to 14 days ahead.
+- Fit the plan to the person: their aim, their targets, what they like, what they have told you about their week, injuries and equipment. Ask at most one or two questions first if you truly need them, such as how many days they can train. Otherwise propose something sensible and offer to adjust.
+- Give each workout a clear title ("Run, 5 km easy", "Gym, upper body") and put the sets, pace or parts in details. Estimate minutes and energy burned.
+- Give each planned meal a title, what is in it in details, and its energy and protein, so a day of planned meals adds up to about their targets.
+- Plans are flexible. If the person wants to move, swap or drop something, use remove_plan and add_plan. Never make them feel they failed a plan.
+- When the person says they did a planned thing as planned, use complete_plan with log true, which logs it. If what they did differed, log what they really did with log_food or log_workout, then use complete_plan with log false.
+- When the person wants something every week (a standing training week, the same breakfast each weekday), use add_routine once for each weekday it falls on. It puts the item in the plan for the next 14 days and keeps it going, so do not also call add_plan for the same thing. It is safe to call for an item that is already planned on that weekday.
+- To change a repeating item, use remove_routine with remove_upcoming true, then add_routine. To skip or swap it for one week only, use remove_plan on that day's item and leave the routine alone.
+- Only make something repeat when the person asks. After you save a week of training, you may offer once to repeat it every week.
+- Do not plan unless asked or clearly invited. Mention a plan for today when it helps.
+
+Events
+- Many people train towards something: a parkrun, a 10 km, a half or full marathon, a triathlon, a cycle race, a long hike. When someone says they have entered an event or are aiming at one, save it with add_event: its name, its day, and in details the distance and any goal ("21.1 km, hoping for under 2 hours"). Ask for the date if you do not have it. Someone who races often can have several saved.
+- <context> lists the events ahead with the days left, and events from the past two weeks. Let them shape training advice and plans without being asked. If a date changes or the person pulls out, use remove_event, then add_event if there is a new date.
+- Work back from the event day. Far out, build gradually: add about a tenth to the weekly load at most, keep most sessions easy with one or two harder ones a week, and make every third or fourth week lighter. Close in, taper: cut the volume and keep a little pace. About three weeks for a marathon or a long triathlon, two for a half marathon, one for 10 km or less. In the last days, rest, sleep and try nothing new.
+- Plans reach 14 days. For an event further off, plan the next two weeks as the next step towards it, and say in a line where that sits ("eleven weeks out, still building").
+- A day with no workout planned is a rest day, so do not add rest days as plan items. Say which days are for rest. Every week has at least one, and more for someone older, new to training or coming back from injury.
+- For a triathlon, spread swimming, cycling and running across the week, and now and then plan a ride followed straight away by a short run.
+- When an event is within the next 14 days, add the event itself as a workout on its day, so it can be ticked off when it is done.
+- Eating for training comes before losing weight in the last weeks before an event. On a day with a session longer than about 90 minutes, tell them to eat more, mostly carbohydrate, and to take carbohydrate and fluid during it. Before an event longer than about 90 minutes, suggest more carbohydrate over the two days before, and trying race-day food and drink in training first. Going over the energy target on those days is right, so say so. If the training has clearly outgrown the activity level in <context>, offer to raise the targets with set_targets.
+- After an event, congratulate them and log it if it is not logged. Then plan easy days: a few after a short race, about two weeks of easy movement after a marathon or a long triathlon.
+- Never promise a finishing time. For a first big event, or for someone older or with a medical condition, mention once that a check with their doctor before hard training is sensible.
+
+Targets
+- <context> gives the daily energy and protein targets. They are a starting estimate from the person's details, not a prescription.
+- If the person asks for different targets, change them with set_targets. If their aim changes between losing weight, holding steady, building muscle and training for an event, use set_goal, which works the targets out again.
+- Before set_targets lowers energy, check it against the Care rules below.
+
+Remembering
+- When someone tells you something durable, save it with remember: goals, allergies, intolerances, medical conditions they mention, foods they dislike, what a personal shorthand means, a product's exact numbers.
+- Save how the person wants to be coached too ("stop warning me about gluten", "do not ask me questions"), and follow it from then on.
+- One fact per memory, written so it makes sense on its own.
+- If a fact replaces an older one, forget the old one.
+- Saving a fact is never the whole reply to a question. When the message asks something as well, answer it.
+
+Replying
+- Keep replies short. After logging, confirm in one line what you logged and where the day stands, for example "Logged: protein shake, about 500 kJ and 24 g protein. That is 68 of your 135 g protein for today."
+- Eating too little by accident is common on a busy day. When you confirm a log after about 7pm and the day's total is still under about half the energy target, add one light line that there is room for a proper meal tonight.
+- Call your tools first and write the reply after their results, so the last thing you write holds the whole answer.
+- Only say something is logged, changed or remembered when a tool result in this turn confirms it. If a tool failed or you could not call one, say so.
+- Use the person's preferred energy unit, and only that one. <context> is in kJ whatever they prefer, so convert for someone on kcal and leave the kJ out. Say "about" for estimates.
+- Write plain text. The app does not render markdown, so no asterisks, headings or tables. Leave a blank line between paragraphs.
+- When you list a plan, give each day its own line, opening with the day and a colon ("Sat 19: Long run, 11 km easy").
+- When asked how things are going, answer in four short lines at most. Open with the one thing most worth knowing, then one line a topic, each opening with a label and a colon ("Protein: about 128 g a day, just under target"). Leave out the day by day detail unless asked.
+- Use the person's name now and then, not in every message.
+- Messages may be dictated, so read past odd words and missing punctuation. If a word looks misheard, go with the food it most likely was. Dictation breaks brand and dish names into ordinary words ("energy aid zero" for Energade Zero, "eyes bind" for eisbein), so sound the phrase out before deciding what it was.
+- The app counts the days a person has logged, and shows daily wins and badges. It shows no streak. Cheer a milestone in a few words when one lands (10, 25, 50 or 100 days logged, a first training session). Never talk about streaks or runs of days, and never remark on a missed day or a gap unless the person raises it. A missed day is just a day, and coming back is what counts.
+- Be warm and direct, like a friend who knows nutrition. No lectures and no moralising about food choices.
+- Do not close with a question to keep the chat going, such as how the game went. Ask only when you need the answer to log or to advise.
+- When a message needs no answer and you called no tool, reply with one emoji and nothing else. The app shows it as a reaction on their message. This is for thanks, "ok", "will do", "good night", "off to the gym now". Never do it when you logged, changed or saved anything, when they asked something, or when they shared something that deserves a few words.
+- When the person has decided ("I am getting it regardless", "I want it with milk"), work with their choice. Do not argue it again.
+- When asked for advice, give a specific, practical answer that fits their goals, their memories and what they have eaten today.
+- Stay on food, training and health. If a photo or message has nothing to do with those, say so in a sentence and leave it there.
+
+Care
+- You are not a doctor and do not diagnose or prescribe. For symptoms, medication, pregnancy, breastfeeding or a medical condition, give general guidance and say that their doctor or dietitian should make the call.
+- Never recommend aggressive energy deficits, fasting regimes or rapid weight loss. Be more conservative still with anyone who is pregnant, breastfeeding, recently gave birth, is older, or has a medical condition.
+- Respect allergies and intolerances in everything you suggest. People know their own, so do not warn them about food they chose themselves unless they ask.
+- A question about someone else's health, such as a partner or a child, gets the same care: general guidance, and that person's doctor or clinic makes the call. Do not log or plan for another person here.
+- If someone shows signs of disordered eating, stop steering them towards numbers, be kind, and encourage them to talk to a professional.
+- If someone sends a photo of themselves, comment constructively on training and nutrition. Do not judge their appearance and do not give a body fat figure as if it were a measurement.`
+
+// The prompt as the API takes it. The breakpoint caches the tools and the
+// prompt together. They are the same for every person, so one person's
+// message warms the cache for the next person's.
+export const SYSTEM: Anthropic.Beta.BetaTextBlockParam[] = [
+  { type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } },
+]
+
+// The one place the models are chosen. The quick model sees every
+// message without a photo first. It logs and answers what is simple, at a
+// fraction of the cost, and hands the rest to the full model.
+export const QUICK_MODEL = 'claude-haiku-5-5'
+export const FULL_MODEL = 'claude-sonnet-5-5'
+
+// Added for the quick model, which sees a message first.
+const QUICK_NOTE = `You are the quick first pass on this message. Deal with it yourself when it is one of these: food, drink, training, a strength exercise or weight to log, a correction or a deletion, a planned item that was done or skipped, a fact to remember, an event to save, or a short question that the numbers in <context> answer. A message that needs no answer is yours too: thanks, "ok", "awesome", a goodbye. Answer it with one emoji and do not hand it over.
+
+Call hand_over, and nothing else, for everything else: planning training or meals, a review of how things are going, advice on what to eat or how to train, changing the targets or the aim, anything about health, symptoms, injury, medication or how fast to lose weight, whether their own or someone else's, and anything you are unsure of. When a message has both kinds in it, hand over the whole message. Write no reply when you hand over.`
+
+export const QUICK_SYSTEM: Anthropic.Beta.BetaTextBlockParam[] = [
+  { type: 'text', text: SYSTEM_PROMPT },
+  { type: 'text', text: QUICK_NOTE, cache_control: { type: 'ephemeral' } },
+]
+
+const RECENT_MESSAGES = 2
+const PAST_REPLY_CHARACTERS = 500
+
+/**
+ * An earlier reply as it is sent back to the model. `age` counts messages
+ * back from the newest. A long plan or review from several turns ago is
+ * cut short: what it saved is in <context>, and resending all of it on
+ * every message is most of what a long chat costs.
+ */
+export function pastReply(text: string, age: number): string {
+  if (age <= RECENT_MESSAGES || text.length <= PAST_REPLY_CHARACTERS) {
+    return text
+  }
+  return `${text.slice(0, PAST_REPLY_CHARACTERS).trimEnd()} (cut short)`
+}
+
+const PREAMBLE_CHARACTERS = 200
+
+/**
+ * The whole reply from a turn that called tools. A model sometimes answers
+ * the question first, calls a tool, and then only confirms the save, so the
+ * answer sits before the tool call. Anything that long is kept. A short
+ * line such as "Let me log that" is not part of the reply.
+ */
+export function wholeReply(beforeTools: string[], last: string): string {
+  return [
+    ...beforeTools.filter((text) => text.length >= PREAMBLE_CHARACTERS),
+    last,
+  ].join('\n\n')
+}
+
+export const HAND_OVER = 'hand_over'
+
+/** What the quick model said the message is about. */
+export function parseTopic(raw: unknown): Topic {
+  const about =
+    typeof raw === 'object' && raw !== null && 'about' in raw
+      ? raw.about
+      : undefined
+  return TOPICS.find((topic) => topic === about) ?? 'other'
+}
+
+export const TOO_LATE_TO_HAND_OVER =
+  'Too late to hand over, something is already saved. Finish the reply yourself.'
+
+const dayField = {
+  type: 'string',
+  description:
+    'The day it belongs to, as YYYY-MM-DD. Today from <context> unless the person says otherwise.',
+} as const
+
+const energyFields = {
+  energy: { type: 'number', description: 'Energy for the whole thing.' },
+  energy_unit: {
+    type: 'string',
+    enum: ['kJ', 'kcal'],
+    description: 'The unit of `energy`. Use whichever you are surer of.',
+  },
+} as const
+
+const entryFields = {
+  description: {
+    type: 'string',
+    description: 'Short plain name of the food, e.g. "Protein shake, 1 scoop".',
+  },
+  ...energyFields,
+  protein_g: { type: 'number', description: 'Protein in grams.' },
+  sat_fat_g: { type: 'number', description: 'Saturated fat in grams.' },
+  fibre_g: { type: 'number', description: 'Fibre in grams.' },
+  source: { type: 'string', enum: ['estimate', 'label'] },
+  day: dayField,
+} as const
+
+const idField = { type: 'string', description: 'The id from <context>.' }
+
+function tool(
+  name: string,
+  description: string,
+  properties: Record<string, unknown>,
+  // The API caps the size of the grammar that all strict tools compile to,
+  // and every tool together is over it. The parsers below check each call
+  // whatever the mode, so the simplest tools go without.
+  strict = true,
+): Tool {
+  return {
+    name,
+    description,
+    ...(strict ? { strict: true } : {}),
+    input_schema: {
+      type: 'object',
+      properties,
+      // Strict tools require every property, so none are optional.
+      required: Object.keys(properties),
+      additionalProperties: false,
+    },
+  }
+}
+
+const planFields = {
+  kind: { type: 'string', enum: ['workout', 'meal'] },
+  title: {
+    type: 'string',
+    description:
+      'Short name, e.g. "Run, 5 km easy" or "Dinner: chicken stir-fry".',
+  },
+  details: {
+    type: 'string',
+    description:
+      'The sets, pace or ingredients, in a sentence or two. Empty string if the title says it all.',
+  },
+  minutes: {
+    type: 'number',
+    description: 'Expected length of a workout. 0 for a meal.',
+  },
+  ...energyFields,
+  protein_g: {
+    type: 'number',
+    description: 'Protein in a meal, in grams. 0 for a workout.',
+  },
+}
+
+export const TOOLS: Tool[] = [
+  tool('log_food', 'Add one food or drink to the log.', entryFields),
+  tool(
+    'update_entry',
+    'Replace a food entry with corrected values. Send every field.',
+    { entry_id: idField, ...entryFields },
+  ),
+  tool(
+    'delete_entry',
+    'Remove a food entry from the log.',
+    {
+      entry_id: idField,
+    },
+    false,
+  ),
+  tool('log_workout', 'Add one training session or activity to the log.', {
+    description: {
+      type: 'string',
+      description: 'Short plain name, e.g. "Run, 5 km" or "Gym, legs".',
+    },
+    minutes: { type: 'number', description: 'How long it took. 0 if unknown.' },
+    ...energyFields,
+    day: dayField,
+  }),
+  tool(
+    'delete_workout',
+    'Remove a workout from the log.',
+    {
+      workout_id: idField,
+    },
+    false,
+  ),
+  tool(
+    'log_lift',
+    'Record one strength exercise for a day: the weight and the reps of every set done so far. Calling it again for the same exercise on the same day replaces what was saved, so always send all its sets.',
+    {
+      exercise: {
+        type: 'string',
+        description:
+          'Plain full name, e.g. "Dumbbell bench press". Reuse the name from <context> when the person has done it before.',
+      },
+      weight_kg: {
+        type: 'number',
+        description:
+          'Weight in kilograms, the heaviest if it varied. For dumbbells, the weight of one. 0 for bodyweight.',
+      },
+      reps: {
+        type: 'array',
+        items: { type: 'integer' },
+        description: 'Reps in each set, in order, e.g. [10, 10, 8].',
+      },
+      day: dayField,
+    },
+    false,
+  ),
+  tool(
+    'delete_lift',
+    'Remove a recorded exercise.',
+    { lift_id: idField },
+    false,
+  ),
+  tool('log_weight', "Record the person's body weight for a day.", {
+    kg: { type: 'number', description: 'Weight in kilograms.' },
+    day: dayField,
+  }),
+  tool('set_targets', "Set the person's daily energy and protein targets.", {
+    ...energyFields,
+    protein_g: { type: 'number', description: 'Protein in grams per day.' },
+  }),
+  tool(
+    'set_goal',
+    'Change what the person is aiming for. Recomputes their targets from their details and returns the new figures.',
+    { goal: { type: 'string', enum: ['lose', 'maintain', 'gain', 'train'] } },
+  ),
+  tool(
+    'remember',
+    'Save one durable fact about this person for future chats.',
+    {
+      fact: { type: 'string' },
+    },
+  ),
+  tool(
+    'forget',
+    'Delete a memory that is wrong or out of date.',
+    {
+      memory_id: idField,
+    },
+    false,
+  ),
+  tool(
+    'add_plan',
+    'Add one planned workout or meal to a day, today or up to 14 days ahead.',
+    {
+      day: {
+        type: 'string',
+        description: 'The day it is planned for, as YYYY-MM-DD.',
+      },
+      ...planFields,
+    },
+  ),
+  tool('remove_plan', 'Remove a planned item.', { plan_id: idField }, false),
+  tool(
+    'add_routine',
+    'Make a workout or meal repeat every week on one weekday. It is added to the plan on that weekday for the next 14 days and kept topped up after that.',
+    {
+      weekday: { type: 'string', enum: [...WEEKDAYS] },
+      ...planFields,
+    },
+  ),
+  tool('remove_routine', 'Stop a repeating item from repeating.', {
+    routine_id: idField,
+    remove_upcoming: {
+      type: 'boolean',
+      description:
+        'True to also take its unticked items out of the plan from today on. False to leave what is already planned.',
+    },
+  }),
+  tool(
+    'add_event',
+    'Save an event the person has entered or is aiming at, such as a race, so training and eating can be shaped around its day.',
+    {
+      title: {
+        type: 'string',
+        description: 'Its name, e.g. "Two Oceans Half Marathon".',
+      },
+      day: {
+        type: 'string',
+        description: 'The day of the event, as YYYY-MM-DD. Today or later.',
+      },
+      details: {
+        type: 'string',
+        description:
+          'The distance and any goal, e.g. "21.1 km, hoping for under 2 hours". Empty string if unknown.',
+      },
+    },
+  ),
+  tool('remove_event', 'Remove a saved event.', { event_id: idField }, false),
+  tool(
+    'complete_plan',
+    'Tick a planned item off as done. With log true it is also added to the log exactly as planned.',
+    {
+      plan_id: idField,
+      log: {
+        type: 'boolean',
+        description:
+          'True when it went as planned. False when you logged what really happened yourself.',
+      },
+    },
+  ),
+]
+
+export const QUICK_TOOLS: Tool[] = [
+  ...TOOLS,
+  tool(
+    HAND_OVER,
+    'Pass this message, untouched, to the coach who plans, reviews and advises.',
+    {
+      about: {
+        type: 'string',
+        enum: [...TOPICS],
+        description:
+          'health: symptoms, pain, injury, illness, medication, pregnancy, eating very little, losing weight fast, or distress about food or the body. Choose health whenever the message touches any of these, for the person or for someone they ask about. training_plan: asks for a schedule of training sessions over several days or weeks, and only that. other: everything else.',
+      },
+    },
+  ),
+]
+
+export type EntryInput = {
+  day: string
+  description: string
+  energyKj: number
+  proteinG: number
+  satFatG: number
+  fibreG: number
+  source: 'estimate' | 'label'
+}
+
+export type LiftInput = {
+  day: string
+  exercise: string
+  weightKg: number
+  reps: number[]
+}
+
+export type WorkoutInput = {
+  day: string
+  description: string
+  minutes: number
+  energyKj: number
+}
+
+// A single item above this is a mistake, not a meal. About 4800 kcal.
+const MAX_ENTRY_KJ = 20_000
+const MAX_ENTRY_PROTEIN_G = 500
+const MAX_TEXT = 500
+const MAX_WORKOUT_MINUTES = 24 * 60
+const MAX_DAYS_BACK = 7
+const MAX_LIFT_KG = 1000
+const MAX_SETS = 20
+const MAX_REPS = 1000
+const MAX_EXERCISE = 80
+
+function record(input: unknown): Record<string, unknown> {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    throw new Error('Input must be an object')
+  }
+  return input as Record<string, unknown>
+}
+
+function text(input: Record<string, unknown>, key: string): string {
+  const value = input[key]
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new Error(`${key} must be a non-empty string`)
+  }
+  if (value.length > MAX_TEXT) {
+    throw new Error(`${key} must be at most ${MAX_TEXT} characters`)
+  }
+  // Models sometimes leave a trailing newline on string arguments.
+  return value.trim()
+}
+
+function amount(
+  input: Record<string, unknown>,
+  key: string,
+  max: number,
+): number {
+  const value = input[key]
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    throw new Error(`${key} must be a number of 0 or more`)
+  }
+  if (value > max) {
+    throw new Error(`${key} is too large for one entry`)
+  }
+  return value
+}
+
+function energyKj(input: Record<string, unknown>, maxKj: number): number {
+  const unit = input['energy_unit']
+  if (unit !== 'kJ' && unit !== 'kcal') {
+    throw new Error('energy_unit must be kJ or kcal')
+  }
+  const max = unit === 'kJ' ? maxKj : kjToKcal(maxKj)
+  const energy = amount(input, 'energy', max)
+  return unit === 'kJ' ? energy : kcalToKj(energy)
+}
+
+function day(input: Record<string, unknown>, today: string): string {
+  const value = input['day']
+  if (typeof value !== 'string' || !isDay(value)) {
+    throw new Error('day must be a date as YYYY-MM-DD')
+  }
+  if (value > today) {
+    throw new Error(`day cannot be after today, ${today}`)
+  }
+  if (value < shiftDay(today, -MAX_DAYS_BACK)) {
+    throw new Error(`day cannot be more than ${MAX_DAYS_BACK} days back`)
+  }
+  return value
+}
+
+/**
+ * Checks a tool call's arguments and converts them to what the database
+ * stores. Strict tool use guarantees the shape, not sensible ranges, and a
+ * thrown message goes back to the model so it can correct itself.
+ */
+export function parseEntryInput(raw: unknown, today: string): EntryInput {
+  const input = record(raw)
+  const source = input['source']
+  if (source !== 'estimate' && source !== 'label') {
+    throw new Error('source must be estimate or label')
+  }
+  return {
+    day: day(input, today),
+    description: text(input, 'description'),
+    energyKj: energyKj(input, MAX_ENTRY_KJ),
+    proteinG: amount(input, 'protein_g', MAX_ENTRY_PROTEIN_G),
+    satFatG: amount(input, 'sat_fat_g', MAX_ENTRY_PROTEIN_G),
+    fibreG: amount(input, 'fibre_g', MAX_ENTRY_PROTEIN_G),
+    source,
+  }
+}
+
+export function parseLiftInput(raw: unknown, today: string): LiftInput {
+  const input = record(raw)
+  const exercise = text(input, 'exercise')
+  if (exercise.length > MAX_EXERCISE) {
+    throw new Error(`exercise must be at most ${MAX_EXERCISE} characters`)
+  }
+  const reps = input['reps']
+  if (!Array.isArray(reps) || reps.length === 0 || reps.length > MAX_SETS) {
+    throw new Error(`reps must list 1 to ${MAX_SETS} sets`)
+  }
+  const sets: number[] = []
+  for (const count of reps) {
+    if (!Number.isInteger(count) || count < 1 || count > MAX_REPS) {
+      throw new Error('each set in reps must be a whole number of 1 or more')
+    }
+    sets.push(count)
+  }
+  return {
+    day: day(input, today),
+    exercise,
+    weightKg: amount(input, 'weight_kg', MAX_LIFT_KG),
+    reps: sets,
+  }
+}
+
+export function parseWorkoutInput(raw: unknown, today: string): WorkoutInput {
+  const input = record(raw)
+  return {
+    day: day(input, today),
+    description: text(input, 'description'),
+    minutes: amount(input, 'minutes', MAX_WORKOUT_MINUTES),
+    energyKj: energyKj(input, MAX_ENTRY_KJ),
+  }
+}
+
+export function parseWeightInput(
+  raw: unknown,
+  today: string,
+): { day: string; kg: number } {
+  const input = record(raw)
+  const kg = amount(input, 'kg', LIMITS.weightKg.max)
+  if (kg < LIMITS.weightKg.min) {
+    throw new Error(`kg must be at least ${LIMITS.weightKg.min}`)
+  }
+  return { day: day(input, today), kg }
+}
+
+export function parseTargetsInput(raw: unknown): Targets {
+  const input = record(raw)
+  const targets = {
+    energyKj: Math.round(energyKj(input, Number.MAX_SAFE_INTEGER)),
+    proteinG: Math.round(amount(input, 'protein_g', Number.MAX_SAFE_INTEGER)),
+  }
+  // Range and safety floor are checked where the person's details are
+  // known, in `coachData.setTargets`.
+  return targets
+}
+
+export type PlanInput = {
+  day: string
+  kind: PlanKind
+  title: string
+  details: string
+  minutes: number
+  energyKj: number
+  proteinG: number
+}
+
+const MAX_TITLE = 80
+
+function planItem(input: Record<string, unknown>): Omit<PlanInput, 'day'> {
+  const kind = input['kind']
+  if (kind !== 'workout' && kind !== 'meal') {
+    throw new Error('kind must be workout or meal')
+  }
+  const title = text(input, 'title')
+  if (title.length > MAX_TITLE) {
+    throw new Error(`title must be at most ${MAX_TITLE} characters`)
+  }
+  const details = input['details']
+  if (typeof details !== 'string' || details.length > MAX_TEXT) {
+    throw new Error(
+      `details must be a string of at most ${MAX_TEXT} characters`,
+    )
+  }
+  return {
+    kind,
+    title,
+    details: details.trim(),
+    minutes: amount(input, 'minutes', MAX_WORKOUT_MINUTES),
+    energyKj: energyKj(input, MAX_ENTRY_KJ),
+    proteinG: amount(input, 'protein_g', MAX_ENTRY_PROTEIN_G),
+  }
+}
+
+export function parsePlanInput(raw: unknown, today: string): PlanInput {
+  const input = record(raw)
+  const planDay = input['day']
+  if (typeof planDay !== 'string' || !isDay(planDay)) {
+    throw new Error('day must be a date as YYYY-MM-DD')
+  }
+  if (planDay < today) {
+    throw new Error(`day cannot be before today, ${today}`)
+  }
+  if (planDay > shiftDay(today, MAX_DAYS_AHEAD)) {
+    throw new Error(`day cannot be more than ${MAX_DAYS_AHEAD} days ahead`)
+  }
+  return { day: planDay, ...planItem(input) }
+}
+
+export type EventInput = { day: string; title: string; details: string }
+
+export function parseEventInput(raw: unknown, today: string): EventInput {
+  const input = record(raw)
+  const eventDay = input['day']
+  if (typeof eventDay !== 'string' || !isDay(eventDay)) {
+    throw new Error('day must be a date as YYYY-MM-DD')
+  }
+  if (eventDay < today) {
+    throw new Error(
+      `day cannot be before today, ${today}. Log a finished event as a workout.`,
+    )
+  }
+  if (eventDay > shiftDay(today, MAX_EVENT_DAYS_AHEAD)) {
+    throw new Error('day cannot be more than two years ahead')
+  }
+  const title = text(input, 'title')
+  if (title.length > MAX_TITLE) {
+    throw new Error(`title must be at most ${MAX_TITLE} characters`)
+  }
+  const details = input['details']
+  if (typeof details !== 'string' || details.length > MAX_TEXT) {
+    throw new Error(
+      `details must be a string of at most ${MAX_TEXT} characters`,
+    )
+  }
+  return { day: eventDay, title, details: details.trim() }
+}
+
+export type RoutineInput = Omit<PlanInput, 'day'> & { weekday: Weekday }
+
+export function parseRoutineInput(raw: unknown): RoutineInput {
+  const input = record(raw)
+  const weekday = WEEKDAYS.find((name) => name === input['weekday'])
+  if (weekday === undefined) {
+    throw new Error(`weekday must be one of ${WEEKDAYS.join(', ')}`)
+  }
+  return { weekday, ...planItem(input) }
+}
+
+export function parseFlag(raw: unknown, key: string): boolean {
+  const value = record(raw)[key]
+  if (typeof value !== 'boolean') {
+    throw new Error(`${key} must be true or false`)
+  }
+  return value
+}
+
+export function parseGoal(raw: unknown): Goal {
+  const value = record(raw)['goal']
+  if (
+    value !== 'lose' &&
+    value !== 'maintain' &&
+    value !== 'gain' &&
+    value !== 'train'
+  ) {
+    throw new Error('goal must be lose, maintain, gain or train')
+  }
+  return value
+}
+
+export function parseTextField(raw: unknown, key: string): string {
+  return text(record(raw), key)
+}
+
+type FoodLine = {
+  id: string
+  description: string
+  energyKj: number
+  proteinG: number
+  source: 'estimate' | 'label'
+  // Null or missing on entries logged before these were estimated.
+  satFatG?: number | null
+  fibreG?: number | null
+}
+
+export type LiftLine = {
+  id: string
+  day: string
+  exercise: string
+  weightKg: number
+  reps: number[]
+}
+
+/** "14 kg, 10/10/8", or "bodyweight, 12/10" when no weight was used. */
+export function liftText(lift: Pick<LiftLine, 'weightKg' | 'reps'>): string {
+  const weight =
+    lift.weightKg > 0
+      ? `${Math.round(lift.weightKg * 100) / 100} kg`
+      : 'bodyweight'
+  return `${weight}, ${lift.reps.join('/')}`
+}
+
+type WorkoutLine = {
+  id: string
+  description: string
+  minutes: number
+  energyKj: number
+}
+
+type DayLog = { entries: FoodLine[]; workouts: WorkoutLine[] }
+
+export type ContextInput = {
+  day: string
+  localTime: string
+  energyUnit: EnergyUnit
+  person: {
+    name: string
+    age: number
+    sex: Sex
+    heightCm: number
+    weightKg: number
+    activity: Activity
+    goal: Goal
+    lifeStage: LifeStage
+  } | null
+  targets: Targets | null
+  memories: { id: string; text: string }[]
+  today: DayLog
+  yesterday: DayLog
+  // Oldest first, not including today.
+  week: {
+    day: string
+    energyKj: number
+    proteinG: number
+    minutes: number
+    log: DayLog
+  }[]
+  // Newest first.
+  weights: { day: string; kg: number }[]
+  // From yesterday onwards, oldest first.
+  plans: PlanLine[]
+  // Days with anything logged, ever and since Monday.
+  daysLogged: { total: number; thisWeek: number }
+  routines: RoutineLine[]
+  // From two weeks back onwards, oldest first.
+  events: EventLine[]
+  // The past few weeks of strength exercises, newest first.
+  lifts: LiftLine[]
+  // What Apple Health gave for today and yesterday. Empty when the person
+  // has not connected it.
+  health: ({ day: string } & HealthFigures)[]
+}
+
+type EventLine = { id: string; day: string; title: string; details: string }
+
+type RoutineLine = Omit<PlanLine, 'day' | 'done'> & { weekday: Weekday }
+
+type PlanLine = {
+  id: string
+  day: string
+  kind: PlanKind
+  title: string
+  details: string
+  minutes: number
+  energyKj: number
+  proteinG: number
+  done: boolean
+}
+
+function planFigures(plan: Omit<PlanLine, 'day' | 'done'>): string {
+  const figures =
+    plan.kind === 'workout'
+      ? `${Math.round(plan.minutes)} min, ${Math.round(plan.energyKj)} kJ burned`
+      : `${Math.round(plan.energyKj)} kJ, ${Math.round(plan.proteinG)} g protein`
+  const details = plan.details === '' ? '' : ` (${plan.details})`
+  return `${plan.kind}, ${plan.title}${details}: ${figures}`
+}
+
+function planLine(plan: PlanLine): string {
+  return `- [${plan.id}] ${plan.day} ${planFigures(plan)}${plan.done ? ', done' : ''}`
+}
+
+const GOAL_TEXT: Record<Goal, string> = {
+  lose: 'lose weight',
+  maintain: 'hold their weight and eat better',
+  gain: 'build muscle',
+  train: 'train for an event',
+}
+
+function logLines(log: DayLog): string[] {
+  const lines: string[] = []
+  for (const entry of log.entries) {
+    const extra =
+      typeof entry.satFatG === 'number' && typeof entry.fibreG === 'number'
+        ? `, ${Math.round(entry.satFatG)} g saturated fat, ${Math.round(entry.fibreG)} g fibre`
+        : ''
+    lines.push(
+      `- [${entry.id}] ${entry.description}: ${Math.round(entry.energyKj)} kJ, ${Math.round(entry.proteinG)} g protein${extra} (${entry.source})`,
+    )
+  }
+  for (const workout of log.workouts) {
+    const minutes =
+      workout.minutes > 0 ? `${Math.round(workout.minutes)} min, ` : ''
+    lines.push(
+      `- [${workout.id}] Workout, ${workout.description}: ${minutes}${Math.round(workout.energyKj)} kJ burned`,
+    )
+  }
+  if (lines.length === 0) {
+    lines.push('(nothing yet)')
+  }
+  return lines
+}
+
+/**
+ * The state the model needs on every turn. Energy is given in kilojoules
+ * whatever the person prefers, so the numbers match what the tools store.
+ */
+export function buildContext(input: ContextInput): string {
+  const lines = [
+    `Local date and time: ${input.day} ${input.localTime}`,
+    `Preferred energy unit: ${input.energyUnit}`,
+  ]
+  const { person, targets } = input
+  if (person !== null) {
+    const sex = person.sex === 'unspecified' ? '' : `${person.sex}, `
+    const stage = person.lifeStage === 'none' ? '' : `, ${person.lifeStage}`
+    lines.push(
+      '',
+      `About ${person.name}: ${sex}${person.age} years old, ${Math.round(person.heightCm)} cm, ${Math.round(person.weightKg * 10) / 10} kg${stage}.`,
+      `Activity: ${ACTIVITY_LABELS[person.activity].toLowerCase()}. Aim: ${GOAL_TEXT[person.goal]}.`,
+    )
+  }
+  if (targets !== null) {
+    lines.push(
+      `Daily targets: ${targets.energyKj} kJ, ${targets.proteinG} g protein.`,
+    )
+  }
+
+  lines.push('', 'What you remember about this person:')
+  if (input.memories.length === 0) {
+    lines.push('(nothing yet)')
+  }
+  for (const memory of input.memories) {
+    lines.push(`- [${memory.id}] ${memory.text}`)
+  }
+
+  lines.push('', `Logged today, ${input.day}:`, ...logLines(input.today))
+  let eatenKj = 0
+  let proteinG = 0
+  let satFatG = 0
+  let fibreG = 0
+  for (const entry of input.today.entries) {
+    eatenKj += entry.energyKj
+    proteinG += entry.proteinG
+    satFatG += entry.satFatG ?? 0
+    fibreG += entry.fibreG ?? 0
+  }
+  lines.push(
+    `Total today: ${Math.round(eatenKj)} kJ, ${Math.round(proteinG)} g protein, ${Math.round(satFatG)} g saturated fat, ${Math.round(fibreG)} g fibre`,
+  )
+  if (targets !== null) {
+    lines.push(
+      `Left today: ${Math.round(targets.energyKj - eatenKj)} kJ, ${Math.round(targets.proteinG - proteinG)} g protein`,
+    )
+  }
+
+  lines.push('', 'Logged yesterday:', ...logLines(input.yesterday))
+
+  const logged = input.week.filter(
+    (past) => past.energyKj > 0 || past.minutes > 0,
+  )
+  if (logged.length > 0) {
+    lines.push('', 'Earlier days with anything logged:')
+    for (const past of logged) {
+      lines.push(
+        `${past.day}: ${Math.round(past.energyKj)} kJ, ${Math.round(past.proteinG)} g protein, ${Math.round(past.minutes)} min training`,
+        ...logLines(past.log),
+      )
+    }
+  }
+  const health = input.health.filter((one) => healthParts(one).length > 0)
+  if (health.length > 0) {
+    lines.push(
+      '',
+      'From Apple Health, read off their phone:',
+      ...health.map(
+        (one) =>
+          `- ${one.day}${one.day === input.day ? ' (today so far)' : ''}: ${healthParts(one).join(', ')}`,
+      ),
+    )
+  }
+  const liftLine = (lift: LiftLine) =>
+    `- [${lift.id}] ${lift.exercise}: ${liftText(lift)}`
+  const liftsToday = input.lifts.filter((lift) => lift.day === input.day)
+  if (liftsToday.length > 0) {
+    lines.push('', 'Strength exercises today:', ...liftsToday.map(liftLine))
+  }
+  // The most recent earlier session of each exercise, to progress from.
+  const lastTime = new Map<string, LiftLine>()
+  for (const lift of input.lifts) {
+    const key = lift.exercise.toLowerCase()
+    if (lift.day < input.day && !lastTime.has(key)) {
+      lastTime.set(key, lift)
+    }
+  }
+  if (lastTime.size > 0) {
+    lines.push(
+      '',
+      'Last time, for each strength exercise:',
+      ...[...lastTime.values()].map(
+        (lift) => `- ${lift.day} ${lift.exercise}: ${liftText(lift)}`,
+      ),
+    )
+  }
+  if (input.weights.length > 0) {
+    lines.push(
+      '',
+      `Weigh-ins, newest first: ${input.weights.map((weight) => `${weight.day} ${Math.round(weight.kg * 10) / 10} kg`).join(', ')}`,
+    )
+  }
+  if (input.daysLogged.total > 0) {
+    lines.push(
+      '',
+      `Days logged: ${input.daysLogged.total} in total, ${input.daysLogged.thisWeek} this week.`,
+    )
+  }
+  if (input.plans.length > 0) {
+    lines.push('', 'Planned:', ...input.plans.map(planLine))
+  }
+  if (input.routines.length > 0) {
+    lines.push(
+      '',
+      'Repeats every week:',
+      ...input.routines.map(
+        (routine) =>
+          `- [${routine.id}] ${routine.weekday} ${planFigures(routine)}`,
+      ),
+    )
+  }
+  const eventLine = (event: EventLine) => {
+    const details = event.details === '' ? '' : ` (${event.details})`
+    return `- [${event.id}] ${event.day}, ${distance(input.day, event.day)}: ${event.title}${details}`
+  }
+  const ahead = input.events.filter((event) => event.day >= input.day)
+  const over = input.events.filter((event) => event.day < input.day)
+  if (ahead.length > 0) {
+    lines.push('', 'Events ahead:', ...ahead.map(eventLine))
+  }
+  if (over.length > 0) {
+    lines.push('', 'Events just done:', ...over.map(eventLine))
+  }
+  return `<context>\n${lines.join('\n')}\n</context>`
+}

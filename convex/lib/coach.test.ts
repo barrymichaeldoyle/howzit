@@ -1,0 +1,623 @@
+import { describe, expect, it } from 'vitest'
+import {
+  buildContext,
+  parseEntryInput as parseEntry,
+  parseEventInput,
+  parseGoal,
+  parseTargetsInput,
+  parseTextField,
+  parseWeightInput,
+  parseWorkoutInput,
+  parseLiftInput,
+  pastReply,
+  wholeReply,
+  QUICK_TOOLS,
+  TOOLS,
+  type ContextInput,
+} from './coach'
+import { EVAL_CONTEXT, EVAL_DAY } from './evalCases'
+
+const TODAY = '2026-12-11'
+const parseEntryInput = (raw: unknown) => parseEntry(raw, TODAY)
+
+const shake = {
+  description: 'Protein shake, 1 scoop',
+  energy: 120,
+  energy_unit: 'kcal',
+  protein_g: 24,
+  sat_fat_g: 1,
+  fibre_g: 0,
+  source: 'estimate',
+  day: TODAY,
+}
+
+describe('parseEntryInput', () => {
+  it('converts kilocalories to kilojoules', () => {
+    const parsed = parseEntryInput(shake)
+    expect(parsed.energyKj).toBeCloseTo(502.08)
+    expect(parsed).toMatchObject({
+      description: 'Protein shake, 1 scoop',
+      proteinG: 24,
+      source: 'estimate',
+    })
+  })
+
+  it('keeps kilojoules as given', () => {
+    const parsed = parseEntryInput({ ...shake, energy: 500, energy_unit: 'kJ' })
+    expect(parsed.energyKj).toBe(500)
+  })
+
+  it('trims the description', () => {
+    const parsed = parseEntryInput({ ...shake, description: ' Eggs\n' })
+    expect(parsed.description).toBe('Eggs')
+  })
+
+  it('accepts zero, for water or black coffee', () => {
+    const parsed = parseEntryInput({ ...shake, energy: 0, protein_g: 0 })
+    expect(parsed.energyKj).toBe(0)
+  })
+
+  it('rejects negative and non-finite amounts', () => {
+    expect(() => parseEntryInput({ ...shake, energy: -1 })).toThrow('energy')
+    expect(() => parseEntryInput({ ...shake, protein_g: Number.NaN })).toThrow(
+      'protein_g',
+    )
+  })
+
+  it('rejects an entry too large to be one item, in either unit', () => {
+    expect(() =>
+      parseEntryInput({ ...shake, energy: 20_001, energy_unit: 'kJ' }),
+    ).toThrow('too large')
+    expect(() => parseEntryInput({ ...shake, energy: 5000 })).toThrow(
+      'too large',
+    )
+    expect(parseEntryInput({ ...shake, energy: 4000 }).energyKj).toBe(16_736)
+  })
+
+  it('rejects an unknown unit or source', () => {
+    expect(() => parseEntryInput({ ...shake, energy_unit: 'cal' })).toThrow(
+      'energy_unit',
+    )
+    expect(() => parseEntryInput({ ...shake, source: 'guess' })).toThrow(
+      'source',
+    )
+  })
+
+  it('rejects an empty description and non-objects', () => {
+    expect(() => parseEntryInput({ ...shake, description: '  ' })).toThrow(
+      'description',
+    )
+    expect(() => parseEntryInput(null)).toThrow('object')
+    expect(() => parseEntryInput([shake])).toThrow('object')
+  })
+})
+
+describe('the day of an entry', () => {
+  it('accepts today and up to a week back', () => {
+    expect(parseEntryInput(shake).day).toBe(TODAY)
+    expect(parseEntryInput({ ...shake, day: '2026-12-04' }).day).toBe(
+      '2026-12-04',
+    )
+  })
+
+  it('rejects the future, older days and things that are not dates', () => {
+    expect(() => parseEntryInput({ ...shake, day: '2026-12-12' })).toThrow(
+      'after today',
+    )
+    expect(() => parseEntryInput({ ...shake, day: '2026-12-03' })).toThrow(
+      '7 days back',
+    )
+    expect(() => parseEntryInput({ ...shake, day: 'yesterday' })).toThrow(
+      'YYYY-MM-DD',
+    )
+    expect(() => parseEntryInput({ ...shake, day: '2026-02-30' })).toThrow(
+      'YYYY-MM-DD',
+    )
+  })
+})
+
+describe('parseWorkoutInput', () => {
+  const run = {
+    description: 'Run, 5 km',
+    minutes: 30,
+    energy: 400,
+    energy_unit: 'kcal',
+    day: TODAY,
+  }
+
+  it('converts energy and keeps the rest', () => {
+    const parsed = parseWorkoutInput(run, TODAY)
+    expect(parsed.energyKj).toBeCloseTo(1673.6)
+    expect(parsed).toMatchObject({
+      description: 'Run, 5 km',
+      minutes: 30,
+      day: TODAY,
+    })
+  })
+
+  it('accepts zero minutes for an unknown length', () => {
+    expect(parseWorkoutInput({ ...run, minutes: 0 }, TODAY).minutes).toBe(0)
+  })
+
+  it('rejects a session longer than a day', () => {
+    expect(() => parseWorkoutInput({ ...run, minutes: 1441 }, TODAY)).toThrow(
+      'minutes',
+    )
+  })
+})
+
+describe('parseWeightInput', () => {
+  it('accepts a plausible weight', () => {
+    expect(parseWeightInput({ kg: 84.6, day: TODAY }, TODAY)).toEqual({
+      kg: 84.6,
+      day: TODAY,
+    })
+  })
+
+  it('rejects a weight that is probably pounds or a typo', () => {
+    expect(() => parseWeightInput({ kg: 8.4, day: TODAY }, TODAY)).toThrow(
+      'at least',
+    )
+    expect(() => parseWeightInput({ kg: 846, day: TODAY }, TODAY)).toThrow(
+      'too large',
+    )
+  })
+})
+
+describe('parseTargetsInput', () => {
+  it('converts and rounds', () => {
+    expect(
+      parseTargetsInput({
+        energy: 2000,
+        energy_unit: 'kcal',
+        protein_g: 140.4,
+      }),
+    ).toEqual({ energyKj: 8368, proteinG: 140 })
+  })
+})
+
+describe('parseGoal', () => {
+  it('accepts the four goals only', () => {
+    expect(parseGoal({ goal: 'gain' })).toBe('gain')
+    expect(parseGoal({ goal: 'train' })).toBe('train')
+    expect(() => parseGoal({ goal: 'shred' })).toThrow('goal')
+  })
+})
+
+describe('parseTextField', () => {
+  it('returns the trimmed field', () => {
+    expect(parseTextField({ fact: ' Allergic to peanuts ' }, 'fact')).toBe(
+      'Allergic to peanuts',
+    )
+  })
+
+  it('rejects a missing or overlong field', () => {
+    expect(() => parseTextField({}, 'fact')).toThrow('fact')
+    expect(() => parseTextField({ fact: 'x'.repeat(501) }, 'fact')).toThrow(
+      'at most',
+    )
+  })
+})
+
+describe('buildContext', () => {
+  const empty: ContextInput = {
+    day: TODAY,
+    localTime: '08:15',
+    energyUnit: 'kcal',
+    person: null,
+    targets: null,
+    memories: [],
+    routines: [],
+    today: { entries: [], workouts: [] },
+    yesterday: { entries: [], workouts: [] },
+    week: [],
+    weights: [],
+    plans: [],
+    events: [],
+    lifts: [],
+    health: [],
+    daysLogged: { total: 0, thisWeek: 0 },
+  }
+
+  it('says so when nothing is known or logged', () => {
+    const context = buildContext(empty)
+    expect(context).toContain('Local date and time: 2026-12-11 08:15')
+    expect(context).toContain('Preferred energy unit: kcal')
+    expect(context.match(/\(nothing yet\)/g)).toHaveLength(3)
+    expect(context).toContain('Total today: 0 kJ, 0 g protein')
+    expect(context).not.toContain('Daily targets')
+    expect(context).not.toContain('Weigh-ins')
+  })
+
+  it('lists memories and entries with ids and totals', () => {
+    const context = buildContext({
+      ...empty,
+      memories: [{ id: 'm1', text: 'Allergic to peanuts' }],
+      today: {
+        entries: [
+          {
+            id: 'e1',
+            description: 'Shake',
+            energyKj: 502.08,
+            proteinG: 24,
+            source: 'estimate',
+          },
+          {
+            id: 'e2',
+            description: 'Wrap',
+            energyKj: 1800,
+            proteinG: 30.4,
+            source: 'label',
+          },
+        ],
+        workouts: [
+          { id: 'w1', description: 'Run, 5 km', minutes: 30, energyKj: 1650 },
+          { id: 'w2', description: 'Gym', minutes: 0, energyKj: 900 },
+        ],
+      },
+    })
+    expect(context).toContain('- [m1] Allergic to peanuts')
+    expect(context).toContain('- [e1] Shake: 502 kJ, 24 g protein (estimate)')
+    expect(context).toContain('- [e2] Wrap: 1800 kJ, 30 g protein (label)')
+    expect(context).toContain(
+      '- [w1] Workout, Run, 5 km: 30 min, 1650 kJ burned',
+    )
+    expect(context).toContain('- [w2] Workout, Gym: 900 kJ burned')
+    expect(context).toContain('Total today: 2302 kJ, 54 g protein')
+  })
+
+  it('describes the person, their targets and what is left', () => {
+    const context = buildContext({
+      ...empty,
+      person: {
+        name: 'Barry',
+        age: 35,
+        sex: 'male',
+        heightCm: 180,
+        weightKg: 84.64,
+        activity: 'light',
+        goal: 'lose',
+        lifeStage: 'none',
+      },
+      targets: { energyKj: 8800, proteinG: 135 },
+      today: {
+        entries: [
+          {
+            id: 'e1',
+            description: 'Shake',
+            energyKj: 500,
+            proteinG: 24,
+            source: 'estimate',
+          },
+        ],
+        workouts: [],
+      },
+    })
+    expect(context).toContain(
+      'About Barry: male, 35 years old, 180 cm, 84.6 kg.',
+    )
+    expect(context).toContain('Activity: on my feet a bit. Aim: lose weight.')
+    expect(context).toContain('Daily targets: 8800 kJ, 135 g protein.')
+    expect(context).toContain('Left today: 8300 kJ, 111 g protein')
+  })
+
+  it('names the life stage and leaves out an unspecified sex', () => {
+    const context = buildContext({
+      ...empty,
+      person: {
+        name: 'Sam',
+        age: 33,
+        sex: 'female',
+        heightCm: 165,
+        weightKg: 68,
+        activity: 'light',
+        goal: 'maintain',
+        lifeStage: 'breastfeeding',
+      },
+    })
+    expect(context).toContain('165 cm, 68 kg, breastfeeding.')
+    expect(
+      buildContext({
+        ...empty,
+        person: {
+          name: 'Sam',
+          age: 33,
+          sex: 'unspecified',
+          heightCm: 165,
+          weightKg: 68,
+          activity: 'light',
+          goal: 'maintain',
+          lifeStage: 'none',
+        },
+      }),
+    ).toContain('About Sam: 33 years old')
+  })
+
+  it('lists yesterday, earlier logged days and weigh-ins', () => {
+    const context = buildContext({
+      ...empty,
+      yesterday: {
+        entries: [
+          {
+            id: 'e9',
+            description: 'Braai',
+            energyKj: 4000,
+            proteinG: 60,
+            source: 'estimate',
+          },
+        ],
+        workouts: [],
+      },
+      week: [
+        {
+          day: '2026-12-08',
+          energyKj: 0,
+          proteinG: 0,
+          minutes: 0,
+          log: { entries: [], workouts: [] },
+        },
+        {
+          day: '2026-12-09',
+          energyKj: 9100.4,
+          proteinG: 120,
+          minutes: 45,
+          log: {
+            entries: [
+              {
+                id: 'e4',
+                description: 'Pizza',
+                energyKj: 9100.4,
+                proteinG: 120,
+                source: 'estimate',
+              },
+            ],
+            workouts: [],
+          },
+        },
+      ],
+      weights: [
+        { day: '2026-12-11', kg: 84.6 },
+        { day: '2026-12-04', kg: 85.2 },
+      ],
+      plans: [],
+      daysLogged: { total: 40, thisWeek: 3 },
+    })
+    expect(context).toContain('- [e9] Braai: 4000 kJ, 60 g protein (estimate)')
+    expect(context).toContain(
+      '2026-12-09: 9100 kJ, 120 g protein, 45 min training',
+    )
+    expect(context).toContain('- [e4] Pizza: 9100 kJ, 120 g protein (estimate)')
+    expect(context).not.toContain('2026-12-08')
+    expect(context).toContain(
+      'Weigh-ins, newest first: 2026-12-11 84.6 kg, 2026-12-04 85.2 kg',
+    )
+  })
+})
+
+describe('parseEventInput', () => {
+  const race = {
+    title: ' Two Oceans Half Marathon ',
+    day: '2027-04-03',
+    details: '21.1 km, hoping for under 2 hours',
+  }
+
+  it('trims the title and keeps the day and details', () => {
+    expect(parseEventInput(race, TODAY)).toEqual({
+      title: 'Two Oceans Half Marathon',
+      day: '2027-04-03',
+      details: '21.1 km, hoping for under 2 hours',
+    })
+  })
+
+  it('accepts today and empty details', () => {
+    const parsed = parseEventInput({ ...race, day: TODAY, details: '' }, TODAY)
+    expect(parsed).toMatchObject({ day: TODAY, details: '' })
+  })
+
+  it('rejects the past, the far future and things that are not dates', () => {
+    expect(() =>
+      parseEventInput({ ...race, day: '2026-12-10' }, TODAY),
+    ).toThrow('before today')
+    expect(() =>
+      parseEventInput({ ...race, day: '2029-01-01' }, TODAY),
+    ).toThrow('two years')
+    expect(() => parseEventInput({ ...race, day: 'April' }, TODAY)).toThrow(
+      'YYYY-MM-DD',
+    )
+  })
+
+  it('rejects an empty or overlong title', () => {
+    expect(() => parseEventInput({ ...race, title: ' ' }, TODAY)).toThrow(
+      'title',
+    )
+    expect(() =>
+      parseEventInput({ ...race, title: 'x'.repeat(81) }, TODAY),
+    ).toThrow('title')
+  })
+})
+
+describe('events in the context', () => {
+  const base: ContextInput = {
+    day: TODAY,
+    localTime: '08:15',
+    energyUnit: 'kJ',
+    person: null,
+    targets: null,
+    memories: [],
+    routines: [],
+    today: { entries: [], workouts: [] },
+    yesterday: { entries: [], workouts: [] },
+    week: [],
+    weights: [],
+    plans: [],
+    events: [],
+    lifts: [],
+    health: [],
+    daysLogged: { total: 0, thisWeek: 0 },
+  }
+
+  it('leaves the sections out when there are none', () => {
+    expect(buildContext(base)).not.toContain('Events')
+  })
+
+  it('lists what is ahead with the days left, and what is just done', () => {
+    const context = buildContext({
+      ...base,
+      events: [
+        { id: 'e0', day: '2026-12-06', title: 'Parkrun', details: '5 km' },
+        {
+          id: 'e1',
+          day: '2027-01-22',
+          title: 'City Marathon',
+          details: '',
+        },
+      ],
+    })
+    expect(context).toContain(
+      'Events ahead:\n- [e1] 2027-01-22, in 42 days, 6 full weeks: City Marathon',
+    )
+    expect(context).toContain(
+      'Events just done:\n- [e0] 2026-12-06, 5 days ago: Parkrun (5 km)',
+    )
+  })
+})
+
+describe('TOOLS', () => {
+  it('have closed schemas that require every property', () => {
+    for (const tool of TOOLS) {
+      expect(tool.input_schema.additionalProperties).toBe(false)
+      expect((tool.input_schema.required ?? []).toSorted()).toEqual(
+        Object.keys(tool.input_schema.properties ?? {}).toSorted(),
+      )
+    }
+  })
+
+  it('keeps every tool that writes figures strict', () => {
+    // Strict mode has a size limit across all tools, so the ones that take
+    // only an id go without. See `tool` in `coach.ts`.
+    const loose = TOOLS.filter((tool) => tool.strict !== true).map(
+      (tool) => tool.name,
+    )
+    expect(loose.toSorted()).toEqual([
+      'delete_entry',
+      'delete_lift',
+      'delete_workout',
+      'forget',
+      'log_lift',
+      'remove_event',
+      'remove_plan',
+    ])
+  })
+})
+
+describe('pastReply', () => {
+  const long = 'Mon 14: easy run, 30 minutes. '.repeat(40)
+
+  it('keeps the newest reply whole', () => {
+    expect(pastReply(long, 1)).toBe(long)
+  })
+
+  it('cuts an older long reply short', () => {
+    const cut = pastReply(long, 3)
+    expect(cut.length).toBeLessThan(520)
+    expect(cut.endsWith('(cut short)')).toBe(true)
+  })
+
+  it('leaves an older short reply alone', () => {
+    expect(pastReply('Logged: banana, about 450 kJ.', 9)).toBe(
+      'Logged: banana, about 450 kJ.',
+    )
+  })
+})
+
+describe('the quick tools', () => {
+  it('are the full tools plus the hand-over', () => {
+    expect(QUICK_TOOLS.map((tool) => tool.name)).toEqual([
+      ...TOOLS.map((tool) => tool.name),
+      'hand_over',
+    ])
+  })
+})
+
+describe('wholeReply', () => {
+  it('keeps an answer written before a tool call', () => {
+    const answer = 'Metformin can change how you handle carbohydrate. '.repeat(
+      5,
+    )
+    expect(wholeReply([answer], 'Saved.')).toBe(`${answer}\n\nSaved.`)
+  })
+
+  it('drops a short line written before a tool call', () => {
+    expect(wholeReply(['Let me log that.', ''], 'Logged: two eggs.')).toBe(
+      'Logged: two eggs.',
+    )
+  })
+})
+
+describe('parseLiftInput', () => {
+  const press = {
+    exercise: ' Dumbbell bench press ',
+    weight_kg: 14,
+    reps: [10, 10, 8],
+    day: TODAY,
+  }
+
+  it('keeps the weight and every set', () => {
+    expect(parseLiftInput(press, TODAY)).toEqual({
+      day: TODAY,
+      exercise: 'Dumbbell bench press',
+      weightKg: 14,
+      reps: [10, 10, 8],
+    })
+  })
+
+  it('accepts bodyweight and rejects empty or broken sets', () => {
+    expect(parseLiftInput({ ...press, weight_kg: 0 }, TODAY).weightKg).toBe(0)
+    expect(() => parseLiftInput({ ...press, reps: [] }, TODAY)).toThrow('reps')
+    expect(() => parseLiftInput({ ...press, reps: [10, 0] }, TODAY)).toThrow(
+      'whole number',
+    )
+  })
+})
+
+describe('strength exercises in the context', () => {
+  it('shows today and the last time for each exercise', () => {
+    const text = buildContext({
+      ...EVAL_CONTEXT,
+      lifts: [
+        {
+          id: 'l3',
+          day: EVAL_DAY,
+          exercise: 'Squat',
+          weightKg: 60,
+          reps: [5, 5],
+        },
+        {
+          id: 'l2',
+          day: '2026-12-09',
+          exercise: 'Squat',
+          weightKg: 57.5,
+          reps: [5, 5, 5],
+        },
+        {
+          id: 'l1',
+          day: '2026-12-02',
+          exercise: 'squat',
+          weightKg: 55,
+          reps: [5],
+        },
+        {
+          id: 'l0',
+          day: '2026-12-09',
+          exercise: 'Pull-up',
+          weightKg: 0,
+          reps: [8, 6],
+        },
+      ],
+    })
+    expect(text).toContain('- [l3] Squat: 60 kg, 5/5')
+    expect(text).toContain('- 2026-12-09 Squat: 57.5 kg, 5/5/5')
+    expect(text).toContain('- 2026-12-09 Pull-up: bodyweight, 8/6')
+    expect(text).not.toContain('55 kg')
+  })
+})

@@ -1,0 +1,75 @@
+import type { Doc } from '../_generated/dataModel'
+import type { MutationCtx } from '../_generated/server'
+import type { Details } from './person'
+import { refreshDay } from './stats'
+import { computeTargets, type Targets } from './targets'
+
+/** The details targets are computed from, or null before onboarding. */
+export function detailsOf(profile: Doc<'profiles'>): Details | null {
+  const { sex, birthYear, heightCm, weightKg, activity, goal, lifeStage } =
+    profile
+  if (
+    sex === undefined ||
+    birthYear === undefined ||
+    heightCm === undefined ||
+    weightKg === undefined ||
+    activity === undefined ||
+    goal === undefined ||
+    lifeStage === undefined
+  ) {
+    return null
+  }
+  return { sex, birthYear, heightCm, weightKg, activity, goal, lifeStage }
+}
+
+export function currentYear(): number {
+  return new Date().getUTCFullYear()
+}
+
+export function targetsFor(details: Details): Targets {
+  return computeTargets(details, currentYear())
+}
+
+/**
+ * Stores a weigh-in, one per day. When it is the newest one, the profile's
+ * weight follows it, and so do the targets unless they were set by hand.
+ */
+export async function recordWeight(
+  ctx: MutationCtx,
+  profile: Doc<'profiles'>,
+  day: string,
+  kg: number,
+): Promise<void> {
+  const sameDay = await ctx.db
+    .query('weights')
+    .withIndex('by_profile_and_day', (q) =>
+      q.eq('profileId', profile._id).eq('day', day),
+    )
+    .unique()
+  if (sameDay === null) {
+    await ctx.db.insert('weights', { profileId: profile._id, day, kg })
+  } else {
+    await ctx.db.patch(sameDay._id, { kg })
+  }
+  await refreshDay(ctx, profile._id, day)
+
+  const newest = await ctx.db
+    .query('weights')
+    .withIndex('by_profile_and_day', (q) => q.eq('profileId', profile._id))
+    .order('desc')
+    .first()
+  if (newest === null || newest.day !== day) {
+    return
+  }
+  const details = detailsOf({ ...profile, weightKg: kg })
+  if (details === null || profile.targetsCustom === true) {
+    await ctx.db.patch(profile._id, { weightKg: kg })
+    return
+  }
+  const targets = targetsFor(details)
+  await ctx.db.patch(profile._id, {
+    weightKg: kg,
+    targetEnergyKj: targets.energyKj,
+    targetProteinG: targets.proteinG,
+  })
+}

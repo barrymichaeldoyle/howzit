@@ -1,0 +1,119 @@
+/* eslint-disable */
+/**
+ * Generated `api` utility.
+ *
+ * THIS CODE IS AUTOMATICALLY GENERATED.
+ *
+ * To regenerate, run `npx convex dev`.
+ * @module
+ */
+
+import type * as access from "../access.js";
+import type * as account from "../account.js";
+import type * as coach from "../coach.js";
+import type * as coachData from "../coachData.js";
+import type * as crons from "../crons.js";
+import type * as days from "../days.js";
+import type * as evals from "../evals.js";
+import type * as events from "../events.js";
+import type * as game from "../game.js";
+import type * as health from "../health.js";
+import type * as http from "../http.js";
+import type * as lib_access from "../lib/access.js";
+import type * as lib_auth from "../lib/auth.js";
+import type * as lib_chat from "../lib/chat.js";
+import type * as lib_coach from "../lib/coach.js";
+import type * as lib_cost from "../lib/cost.js";
+import type * as lib_day from "../lib/day.js";
+import type * as lib_energy from "../lib/energy.js";
+import type * as lib_evalCases from "../lib/evalCases.js";
+import type * as lib_event from "../lib/event.js";
+import type * as lib_game from "../lib/game.js";
+import type * as lib_health from "../lib/health.js";
+import type * as lib_person from "../lib/person.js";
+import type * as lib_plan from "../lib/plan.js";
+import type * as lib_purchase from "../lib/purchase.js";
+import type * as lib_push from "../lib/push.js";
+import type * as lib_records from "../lib/records.js";
+import type * as lib_stats from "../lib/stats.js";
+import type * as lib_targets from "../lib/targets.js";
+import type * as log from "../log.js";
+import type * as memories from "../memories.js";
+import type * as messages from "../messages.js";
+import type * as plans from "../plans.js";
+import type * as profiles from "../profiles.js";
+import type * as push from "../push.js";
+import type * as routines from "../routines.js";
+
+import type {
+  ApiFromModules,
+  FilterApi,
+  FunctionReference,
+} from "convex/server";
+
+declare const fullApi: ApiFromModules<{
+  access: typeof access;
+  account: typeof account;
+  coach: typeof coach;
+  coachData: typeof coachData;
+  crons: typeof crons;
+  days: typeof days;
+  evals: typeof evals;
+  events: typeof events;
+  game: typeof game;
+  health: typeof health;
+  http: typeof http;
+  "lib/access": typeof lib_access;
+  "lib/auth": typeof lib_auth;
+  "lib/chat": typeof lib_chat;
+  "lib/coach": typeof lib_coach;
+  "lib/cost": typeof lib_cost;
+  "lib/day": typeof lib_day;
+  "lib/energy": typeof lib_energy;
+  "lib/evalCases": typeof lib_evalCases;
+  "lib/event": typeof lib_event;
+  "lib/game": typeof lib_game;
+  "lib/health": typeof lib_health;
+  "lib/person": typeof lib_person;
+  "lib/plan": typeof lib_plan;
+  "lib/purchase": typeof lib_purchase;
+  "lib/push": typeof lib_push;
+  "lib/records": typeof lib_records;
+  "lib/stats": typeof lib_stats;
+  "lib/targets": typeof lib_targets;
+  log: typeof log;
+  memories: typeof memories;
+  messages: typeof messages;
+  plans: typeof plans;
+  profiles: typeof profiles;
+  push: typeof push;
+  routines: typeof routines;
+}>;
+
+/**
+ * A utility for referencing Convex functions in your app's public API.
+ *
+ * Usage:
+ * ```js
+ * const myFunctionReference = api.myModule.myFunction;
+ * ```
+ */
+export declare const api: FilterApi<
+  typeof fullApi,
+  FunctionReference<any, "public">
+>;
+
+/**
+ * A utility for referencing Convex functions in your app's internal API.
+ *
+ * Usage:
+ * ```js
+ * const myFunctionReference = internal.myModule.myFunction;
+ * ```
+ */
+export declare const internal: FilterApi<
+  typeof fullApi,
+  FunctionReference<any, "internal">
+>;
+
+export declare const components: {};

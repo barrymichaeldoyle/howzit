@@ -1,0 +1,71 @@
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
+const MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const
+
+function parts(day: string) {
+  // Noon UTC keeps the weekday right whatever the device's timezone.
+  const date = new Date(`${day}T12:00:00Z`)
+  return {
+    weekday: WEEKDAYS[date.getUTCDay()] ?? '',
+    month: MONTHS[date.getUTCMonth()] ?? '',
+    date: date.getUTCDate(),
+  }
+}
+
+/** "Sat 12 Dec" for a `YYYY-MM-DD` day. */
+export function dayLabel(day: string): string {
+  const { weekday, month, date } = parts(day)
+  return `${weekday} ${date} ${month}`
+}
+
+const LONG_WEEKDAYS = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+] as const
+const LONG_MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const
+
+/** "Saturday 12 December" for a `YYYY-MM-DD` day. */
+export function longDay(day: string): string {
+  const date = new Date(`${day}T12:00:00Z`)
+  return `${LONG_WEEKDAYS[date.getUTCDay()] ?? ''} ${date.getUTCDate()} ${LONG_MONTHS[date.getUTCMonth()] ?? ''}`
+}
+
+/** "S" for Saturday, for chart axes. */
+export function weekdayInitial(day: string): string {
+  return parts(day).weekday.slice(0, 1)
+}
+
+/** One decimal, without a trailing ".0". */
+export function oneDecimal(value: number): string {
+  return String(Math.round(value * 10) / 10)
+}

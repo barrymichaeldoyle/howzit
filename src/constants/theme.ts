@@ -1,0 +1,53 @@
+// The familiar fitness look, chosen on purpose: black ground and bright
+// rings in dark mode, the system's grouped greys in light. Text colours
+// clear 4.5:1 on the surfaces they sit on. Ring colours are graphics and
+// clear 3:1.
+export const Colors = {
+  light: {
+    text: '#000000',
+    textSecondary: '#5E5E63',
+    background: '#F2F2F7',
+    backgroundElement: '#FFFFFF',
+    // Inputs and chips, a step away from whatever they sit on.
+    raised: '#E9E9EE',
+    separator: '#D1D1D6',
+    // Tint for buttons, links and the coach's name.
+    accent: '#C73E06',
+    onAccent: '#FFFFFF',
+    energy: '#FF5A0A',
+    protein: '#1E9E3A',
+    track: '#E5E5EA',
+    gold: '#946000',
+    goldSoft: '#FFF1CC',
+    // Filled medals. `gold` is the text-safe version of the same hue.
+    medal: '#FFCC00',
+    onMedal: '#3D2A00',
+  },
+  dark: {
+    text: '#FFFFFF',
+    textSecondary: '#A1A1A8',
+    background: '#000000',
+    backgroundElement: '#1C1C1E',
+    raised: '#2C2C2E',
+    separator: '#38383A',
+    accent: '#FF7A2E',
+    onAccent: '#1A0A00',
+    energy: '#FF6A1A',
+    protein: '#A8F000',
+    track: '#2C2C2E',
+    gold: '#FFD60A',
+    goldSoft: '#332B00',
+    medal: '#FFD60A',
+    onMedal: '#1F1700',
+  },
+} as const
+
+export type ThemeColor = keyof typeof Colors.light
+
+export const Spacing = {
+  one: 4,
+  two: 8,
+  three: 16,
+  four: 24,
+  five: 32,
+} as const

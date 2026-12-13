@@ -1,0 +1,57 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "unicorn", "import", "promise", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn",
+    "perf": "warn"
+  },
+  "env": {
+    "es2024": true
+  },
+  "ignorePatterns": ["convex/_generated", ".expo", "ios", "android", "dist"],
+  "rules": {
+    "react-hooks/rules-of-hooks": "error",
+    "no-console": "off",
+    "react/react-in-jsx-scope": "off",
+    "no-underscore-dangle": "off",
+    "curly": ["error", "all"],
+    "import/no-default-export": "error",
+    "typescript/no-explicit-any": "warn",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "react",
+            "importNames": ["useMemo", "useCallback", "memo"],
+            "message": "The React Compiler memoises for us (see app.json). Write the plain computation."
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["convex/**/*.ts"],
+      "rules": {
+        "no-await-in-loop": "off"
+      }
+    },
+    {
+      "files": [
+        "src/app/**/*.tsx",
+        "*.config.ts",
+        "*.config.mts",
+        "convex/auth.config.ts",
+        "convex/convex.config.ts",
+        "convex/schema.ts",
+        "convex/crons.ts",
+        "convex/http.ts"
+      ],
+      "rules": {
+        "import/no-default-export": "off"
+      }
+    }
+  ]
+}

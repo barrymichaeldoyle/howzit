@@ -1,0 +1,127 @@
+import { useRouter } from 'expo-router'
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ThemedText } from '@/components/themed-text'
+import { TypingDots } from '@/components/typing-dots'
+import { Spacing } from '@/constants/theme'
+import { reactionOf } from '@/convex/lib/chat'
+import { useTheme } from '@/hooks/use-theme'
+import { replyParagraphs } from '@/lib/reply'
+
+type MessageBubbleProps = {
+  role: 'user' | 'assistant'
+  text: string
+  status: 'pending' | 'done' | 'error'
+  imageUrl: string | null
+  // The reply says the full coach was held back, so Plus is offered.
+  heldBack?: boolean
+}
+
+export function MessageBubble({
+  role,
+  text,
+  status,
+  imageUrl,
+  heldBack = false,
+}: MessageBubbleProps) {
+  const theme = useTheme()
+  const router = useRouter()
+  const mine = role === 'user'
+  // A reply that is one emoji is the coach reacting to the message above
+  // it, so it sits against that bubble and not in one of its own.
+  const reaction = !mine && status !== 'error' ? reactionOf(text) : null
+  if (reaction !== null) {
+    return (
+      <View
+        accessible
+        accessibilityLabel={`Coach reacted ${reaction}`}
+        style={[styles.reaction, { backgroundColor: theme.backgroundElement }]}
+      >
+        <Text style={styles.emoji}>{reaction}</Text>
+      </View>
+    )
+  }
+  return (
+    <View
+      style={[
+        styles.bubble,
+        mine ? styles.mine : styles.theirs,
+        { backgroundColor: mine ? theme.accent : theme.backgroundElement },
+      ]}
+    >
+      {imageUrl !== null && (
+        <Image
+          source={{ uri: imageUrl }}
+          style={styles.image}
+          accessibilityLabel="Photo you sent"
+        />
+      )}
+      {status === 'pending' && text === '' ? (
+        <TypingDots />
+      ) : (
+        text !== '' &&
+        (mine ? (
+          <ThemedText themeColor="onAccent">{text}</ThemedText>
+        ) : (
+          // One Text per paragraph, so the space between paragraphs is
+          // a small gap and not a whole empty line.
+          replyParagraphs(text).map((lines, index) => (
+            <ThemedText
+              // Paragraphs only ever grow at the end while a reply is
+              // being written, so the position is a stable key.
+              // oxlint-disable-next-line react/no-array-index-key
+              key={index}
+              themeColor={status === 'error' ? 'textSecondary' : 'text'}
+            >
+              {lines.map((line, at) => (
+                // oxlint-disable-next-line react/no-array-index-key
+                <Text key={at}>
+                  {at > 0 && '\n'}
+                  {line.lead !== null && (
+                    <Text style={styles.lead}>{line.lead}</Text>
+                  )}
+                  {line.rest}
+                </Text>
+              ))}
+            </ThemedText>
+          ))
+        ))
+      )}
+      {heldBack && (
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={() => router.push('/plus')}
+        >
+          <ThemedText type="label" themeColor="accent">
+            See Plus
+          </ThemedText>
+        </Pressable>
+      )}
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  bubble: {
+    maxWidth: '85%',
+    borderRadius: 18,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two + 2,
+    gap: Spacing.two,
+  },
+  mine: { alignSelf: 'flex-end', borderBottomRightRadius: 6 },
+  theirs: { alignSelf: 'flex-start', borderBottomLeftRadius: 6 },
+  image: { width: 220, height: 220, borderRadius: 12 },
+  lead: { fontWeight: 600 },
+  // Under the right-hand end of the person's bubble, closer than the gap
+  // between messages.
+  reaction: {
+    alignSelf: 'flex-end',
+    marginTop: -Spacing.one,
+    marginRight: Spacing.two,
+    borderRadius: 14,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: 2,
+  },
+  emoji: { fontSize: 18 },
+})

@@ -1,0 +1,109 @@
+import { useEffect, useState } from 'react'
+import { Platform } from 'react-native'
+import Purchases, { type PurchasesPackage } from 'react-native-purchases'
+
+// Metro inlines EXPO_PUBLIC_ values only when read by their full name.
+const KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY ?? ''
+
+/** Off until the key is set, and on Android until it has a store listing. */
+const purchasesOn = Platform.OS === 'ios' && KEY !== ''
+
+let signedInAs: string | null = null
+
+/**
+ * Tells the store who is signed in. The profile id is the customer id, so
+ * the purchase webhook knows whose plan to change.
+ */
+export function usePurchaseIdentity(profileId: string | undefined) {
+  useEffect(() => {
+    if (!purchasesOn || profileId === undefined || signedInAs === profileId) {
+      return
+    }
+    if (signedInAs === null) {
+      Purchases.configure({ apiKey: KEY, appUserID: profileId })
+    } else {
+      void Purchases.logIn(profileId).catch(() => {})
+    }
+    signedInAs = profileId
+  }, [profileId])
+}
+
+export type Offer = {
+  period: 'yearly' | 'monthly'
+  // The price in the person's own currency, as the store formats it.
+  price: string
+  package: PurchasesPackage
+}
+
+/**
+ * What can be bought. `undefined` while loading, and empty when buying is
+ * off or the store has nothing to sell.
+ */
+export function useOffers(): Offer[] | undefined {
+  const [offers, setOffers] = useState<Offer[] | undefined>(
+    purchasesOn ? undefined : [],
+  )
+  useEffect(() => {
+    if (!purchasesOn) {
+      return
+    }
+    let live = true
+    Purchases.getOfferings()
+      .then(({ current }) => {
+        const found: Offer[] = []
+        for (const period of ['yearly', 'monthly'] as const) {
+          const item = period === 'yearly' ? current?.annual : current?.monthly
+          if (item !== null && item !== undefined) {
+            found.push({
+              period,
+              price: item.product.priceString,
+              package: item,
+            })
+          }
+        }
+        if (live) {
+          setOffers(found)
+        }
+      })
+      .catch(() => {
+        if (live) {
+          setOffers([])
+        }
+      })
+    return () => {
+      live = false
+    }
+  }, [])
+  return offers
+}
+
+function cancelled(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'userCancelled' in error &&
+    error.userCancelled === true
+  )
+}
+
+/**
+ * Buys an offer. Resolves to false when the person backed out. The plan
+ * itself changes when the store tells the server, a moment later.
+ */
+export async function buy(offer: Offer): Promise<boolean> {
+  try {
+    await Purchases.purchasePackage(offer.package)
+    return true
+  } catch (error) {
+    if (cancelled(error)) {
+      return false
+    }
+    throw error
+  }
+}
+
+/** Brings back a subscription bought before, say on another phone. */
+export async function restore(): Promise<boolean> {
+  const info = await Purchases.restorePurchases()
+  return Object.keys(info.entitlements.active).length > 0
+}

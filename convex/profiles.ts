@@ -1,0 +1,248 @@
+import { ConvexError, v } from 'convex/values'
+import { mutation, query } from './_generated/server'
+import { findProfile, requireProfile } from './lib/auth'
+import { isCurrentDay, isDay } from './lib/day'
+import { energyUnit, formatEnergy } from './lib/energy'
+import {
+  activity,
+  detailsProblem,
+  goal,
+  lifeStage,
+  isClockTime,
+  LIMITS,
+  reminders,
+  sex,
+} from './lib/person'
+import { currentYear, detailsOf, recordWeight, targetsFor } from './lib/records'
+import { refreshDay } from './lib/stats'
+import { targetsProblem } from './lib/targets'
+
+const detailsArgs = {
+  name: v.string(),
+  sex,
+  birthYear: v.number(),
+  heightCm: v.number(),
+  weightKg: v.number(),
+  activity,
+  goal,
+  lifeStage,
+}
+
+function cleanName(raw: string): string {
+  const name = raw.trim()
+  if (name === '' || name.length > LIMITS.name.max) {
+    throw new ConvexError(
+      `Your name must be 1 to ${LIMITS.name.max} characters`,
+    )
+  }
+  return name
+}
+
+function checkDetails(args: {
+  sex: 'female' | 'male' | 'unspecified'
+  birthYear: number
+  heightCm: number
+  weightKg: number
+  activity: 'sedentary' | 'light' | 'moderate' | 'active'
+  goal: 'lose' | 'maintain' | 'gain' | 'train'
+  lifeStage: 'none' | 'pregnant' | 'breastfeeding'
+}) {
+  const details = {
+    sex: args.sex,
+    birthYear: args.birthYear,
+    heightCm: args.heightCm,
+    weightKg: args.weightKg,
+    activity: args.activity,
+    goal: args.goal,
+    // Only asked of women, so anything else is stored as none.
+    lifeStage: args.sex === 'female' ? args.lifeStage : ('none' as const),
+  }
+  const problem = detailsProblem(details, new Date().getUTCFullYear())
+  if (problem !== null) {
+    throw new ConvexError(problem)
+  }
+  return details
+}
+
+export const me = query({
+  args: {},
+  handler: async (ctx) => {
+    return await findProfile(ctx)
+  },
+})
+
+/** Creates the caller's profile on first sign-in. Safe to call repeatedly. */
+export const ensure = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const profile = await requireProfile(ctx)
+    return profile._id
+  },
+})
+
+export const setEnergyUnit = mutation({
+  args: { energyUnit },
+  handler: async (ctx, args) => {
+    const profile = await requireProfile(ctx)
+    await ctx.db.patch(profile._id, { energyUnit: args.energyUnit })
+  },
+})
+
+/**
+ * Saves the answers from onboarding, sets starting targets and opens the
+ * conversation with a greeting from the coach.
+ */
+export const completeOnboarding = mutation({
+  args: {
+    ...detailsArgs,
+    energyUnit,
+    // Free text: allergies, conditions, foods to avoid. Kept as a memory.
+    notes: v.string(),
+    day: v.string(),
+  },
+  handler: async (ctx, args) => {
+    if (!isDay(args.day) || !isCurrentDay(args.day, Date.now())) {
+      throw new ConvexError('Check the date and time on your phone')
+    }
+    const name = cleanName(args.name)
+    const details = checkDetails(args)
+    const notes = args.notes.trim()
+    if (notes.length > LIMITS.notes.max) {
+      throw new ConvexError(
+        `Keep your notes under ${LIMITS.notes.max} characters`,
+      )
+    }
+    const profile = await requireProfile(ctx)
+    if (profile.onboardedAt !== undefined) {
+      throw new ConvexError('You have already set up your profile')
+    }
+
+    const targets = targetsFor(details)
+    await ctx.db.patch(profile._id, {
+      ...details,
+      name,
+      energyUnit: args.energyUnit,
+      targetEnergyKj: targets.energyKj,
+      targetProteinG: targets.proteinG,
+      onboardedAt: Date.now(),
+    })
+    await ctx.db.insert('weights', {
+      profileId: profile._id,
+      day: args.day,
+      kg: details.weightKg,
+    })
+    await refreshDay(ctx, profile._id, args.day)
+    if (notes !== '') {
+      await ctx.db.insert('memories', {
+        profileId: profile._id,
+        text: `Told me when signing up: ${notes}`,
+      })
+    }
+    await ctx.db.insert('messages', {
+      profileId: profile._id,
+      day: args.day,
+      role: 'assistant',
+      status: 'done',
+      text: `Howzit, ${name}. Your starting target is about ${formatEnergy(targets.energyKj, args.energyUnit)} and ${targets.proteinG} g of protein a day. Tell me what you eat as you go, by typing, talking or sending a photo, and I will keep count. You can ask me to change the targets at any time.${args.goal === 'train' ? ' Which event are you training for, and when is it?' : ''}`,
+    })
+  },
+})
+
+/**
+ * Edits the answers given at onboarding. A changed weight is also stored as
+ * a weigh-in for `day`.
+ */
+export const updateDetails = mutation({
+  args: { ...detailsArgs, day: v.string() },
+  handler: async (ctx, args) => {
+    if (!isDay(args.day) || !isCurrentDay(args.day, Date.now())) {
+      throw new ConvexError('Check the date and time on your phone')
+    }
+    const name = cleanName(args.name)
+    const details = checkDetails(args)
+    const profile = await requireProfile(ctx)
+    if (profile.onboardedAt === undefined) {
+      throw new ConvexError('Finish setting up your profile first')
+    }
+    await ctx.db.patch(profile._id, { ...details, name })
+    // Hand-set targets survive an edit only while they still clear the
+    // safety floor for the new details. Becoming pregnant, say, must not
+    // leave an old deficit in force.
+    const keepCustom =
+      profile.targetsCustom === true &&
+      profile.targetEnergyKj !== undefined &&
+      profile.targetProteinG !== undefined &&
+      targetsProblem(
+        {
+          energyKj: profile.targetEnergyKj,
+          proteinG: profile.targetProteinG,
+        },
+        details,
+        currentYear(),
+      ) === null
+    if (!keepCustom) {
+      const targets = targetsFor(details)
+      await ctx.db.patch(profile._id, {
+        targetEnergyKj: targets.energyKj,
+        targetProteinG: targets.proteinG,
+        targetsCustom: false,
+      })
+    }
+    if (details.weightKg !== profile.weightKg) {
+      await recordWeight(
+        ctx,
+        { ...profile, ...details },
+        args.day,
+        details.weightKg,
+      )
+    }
+  },
+})
+
+/** Sets daily targets by hand. They then stop following weigh-ins. */
+export const setTargets = mutation({
+  args: { energyKj: v.number(), proteinG: v.number() },
+  handler: async (ctx, args) => {
+    const profile = await requireProfile(ctx)
+    const problem = targetsProblem(args, detailsOf(profile), currentYear())
+    if (problem !== null) {
+      throw new ConvexError(problem)
+    }
+    await ctx.db.patch(profile._id, {
+      targetEnergyKj: Math.round(args.energyKj),
+      targetProteinG: Math.round(args.proteinG),
+      targetsCustom: true,
+    })
+  },
+})
+
+/** Goes back to targets computed from the person's details. */
+export const resetTargets = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const profile = await requireProfile(ctx)
+    const details = detailsOf(profile)
+    if (details === null) {
+      throw new ConvexError('Finish setting up your profile first')
+    }
+    const targets = targetsFor(details)
+    await ctx.db.patch(profile._id, {
+      targetEnergyKj: targets.energyKj,
+      targetProteinG: targets.proteinG,
+      targetsCustom: false,
+    })
+  },
+})
+
+/** Saves which nudges the phone should schedule. */
+export const setReminders = mutation({
+  args: { reminders },
+  handler: async (ctx, args) => {
+    if (!isClockTime(args.reminders.logTime)) {
+      throw new ConvexError('Time must be HH:MM')
+    }
+    const profile = await requireProfile(ctx)
+    await ctx.db.patch(profile._id, { reminders: args.reminders })
+    return null
+  },
+})

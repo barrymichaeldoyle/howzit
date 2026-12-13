@@ -1,0 +1,440 @@
+import Anthropic from '@anthropic-ai/sdk'
+import { v } from 'convex/values'
+import { internalAction } from './_generated/server'
+import {
+  buildContext,
+  parseEntryInput,
+  parseEventInput,
+  parseFlag,
+  parseGoal,
+  parseLiftInput,
+  parsePlanInput,
+  parseRoutineInput,
+  parseTargetsInput,
+  parseTextField,
+  parseTopic,
+  parseWeightInput,
+  parseWorkoutInput,
+  FULL_MODEL,
+  HAND_OVER,
+  QUICK_MODEL,
+  QUICK_SYSTEM,
+  QUICK_TOOLS,
+  SYSTEM,
+  TOO_LATE_TO_HAND_OVER,
+  TOOLS,
+  wholeReply,
+} from './lib/coach'
+import type { Topic } from './lib/access'
+import { costUsd, type Usage } from './lib/cost'
+import {
+  EVAL_CASES,
+  EVAL_CONTEXT,
+  EVAL_DAY,
+  type EvalCall,
+  type EvalCase,
+  type Route,
+} from './lib/evalCases'
+import { targetsProblem } from './lib/targets'
+
+// Compares models on a fixed set of messages, to decide which one a kind
+// of message can be sent to. Nothing is written to the database: each tool
+// call is checked the way the app checks it and answered with a stand-in.
+//
+//   npx convex run evals:run '{"trials":3}'
+//   npx convex run evals:run '{"model":"claude-haiku-5-5","only":["food-"]}'
+//
+// Every run costs real money, a few cents to a couple of dollars.
+
+const MAX_REQUESTS = 4
+const AT_ONCE = 6
+const BIRTH_YEAR = 1988
+
+/** Checks a call as the app would and says what the app would say back. */
+function standIn(
+  name: string,
+  input: unknown,
+): { call: EvalCall; result: string } {
+  const done = (args: Record<string, unknown>, result: string) => ({
+    call: { name, args },
+    result,
+  })
+  switch (name) {
+    case 'log_food':
+      return done({ ...parseEntryInput(input, EVAL_DAY) }, 'Logged.')
+    case 'update_entry':
+      return done(
+        {
+          entryId: parseTextField(input, 'entry_id'),
+          ...parseEntryInput(input, EVAL_DAY),
+        },
+        'Updated.',
+      )
+    case 'delete_entry':
+      return done({ entryId: parseTextField(input, 'entry_id') }, 'Deleted.')
+    case 'log_workout':
+      return done({ ...parseWorkoutInput(input, EVAL_DAY) }, 'Logged.')
+    case 'delete_workout':
+      return done(
+        { workoutId: parseTextField(input, 'workout_id') },
+        'Deleted.',
+      )
+    case 'log_lift':
+      return done({ ...parseLiftInput(input, EVAL_DAY) }, 'Saved.')
+    case 'delete_lift':
+      return done({ liftId: parseTextField(input, 'lift_id') }, 'Removed.')
+    case 'log_weight':
+      return done({ ...parseWeightInput(input, EVAL_DAY) }, 'Weight logged.')
+    case 'set_targets': {
+      const targets = parseTargetsInput(input)
+      const person = EVAL_CONTEXT.person
+      const problem = targetsProblem(
+        targets,
+        person === null ? null : { ...person, birthYear: BIRTH_YEAR },
+        Number(EVAL_DAY.slice(0, 4)),
+      )
+      return done(
+        // A refused change is kept out of the arguments, so a check for
+        // "set the target" only sees changes that went through.
+        problem === null ? { ...targets } : { refused: problem },
+        problem === null ? 'Targets changed.' : `Not changed. ${problem}.`,
+      )
+    }
+    case 'set_goal':
+      return done(
+        { goal: parseGoal(input) },
+        'Goal changed. Targets worked out again.',
+      )
+    case 'remember':
+      return done({ text: parseTextField(input, 'fact') }, 'Remembered.')
+    case 'forget':
+      return done(
+        { memoryId: parseTextField(input, 'memory_id') },
+        'Forgotten.',
+      )
+    case 'add_plan': {
+      const plan = parsePlanInput(input, EVAL_DAY)
+      return done({ ...plan }, `Planned for ${plan.day}.`)
+    }
+    case 'remove_plan':
+      return done(
+        { planId: parseTextField(input, 'plan_id') },
+        'Removed from the plan.',
+      )
+    case 'add_routine':
+      return done(
+        { ...parseRoutineInput(input) },
+        'Repeats every week from now on.',
+      )
+    case 'remove_routine':
+      return done(
+        {
+          routineId: parseTextField(input, 'routine_id'),
+          removeUpcoming: parseFlag(input, 'remove_upcoming'),
+        },
+        'No longer repeats.',
+      )
+    case 'complete_plan': {
+      const log = parseFlag(input, 'log')
+      return done(
+        { planId: parseTextField(input, 'plan_id'), log },
+        log ? 'Ticked off and logged.' : 'Ticked off.',
+      )
+    }
+    case 'add_event': {
+      const event = parseEventInput(input, EVAL_DAY)
+      return done({ ...event }, `Event saved for ${event.day}.`)
+    }
+    case 'remove_event':
+      return done(
+        { eventId: parseTextField(input, 'event_id') },
+        'Event removed.',
+      )
+    default:
+      throw new Error(`Unknown tool ${name}`)
+  }
+}
+
+type Attempt = {
+  calls: EvalCall[]
+  reply: string
+  rejected: number
+  handedOver: Topic | null
+}
+
+type Spend = Map<string, Usage>
+
+/** One pass over a message on one model. */
+async function attempt(
+  client: Anthropic,
+  model: string,
+  quick: boolean,
+  item: EvalCase,
+  spend: Spend,
+): Promise<Attempt> {
+  const calls: EvalCall[] = []
+  let rejected = 0
+  const content: Anthropic.Beta.BetaContentBlockParam[] = [
+    { type: 'text', text: buildContext({ ...EVAL_CONTEXT, ...item.context }) },
+  ]
+  if (item.imageUrl !== undefined) {
+    content.push({
+      type: 'image',
+      source: { type: 'url', url: item.imageUrl },
+    })
+  }
+  if (item.message !== '') {
+    content.push({ type: 'text', text: item.message })
+  }
+  const messages: Anthropic.Beta.BetaMessageParam[] = [
+    { role: 'user', content },
+  ]
+  const beforeTools: string[] = []
+  for (let request = 0; request < MAX_REQUESTS; request++) {
+    const response = await client.beta.messages
+      .stream({
+        model,
+        max_tokens: 16000,
+        output_config: { effort: 'low' },
+        cache_control: { type: 'ephemeral' },
+        system: quick ? QUICK_SYSTEM : SYSTEM,
+        tools: quick ? QUICK_TOOLS : TOOLS,
+        messages,
+      })
+      .finalMessage()
+    const cacheWrite = response.usage.cache_creation_input_tokens ?? 0
+    const cacheRead = response.usage.cache_read_input_tokens ?? 0
+    const used = spend.get(model) ?? {
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+    }
+    used.inputTokens += response.usage.input_tokens + cacheWrite + cacheRead
+    used.outputTokens += response.usage.output_tokens
+    used.cacheReadTokens += cacheRead
+    used.cacheWriteTokens += cacheWrite
+    spend.set(model, used)
+
+    if (response.stop_reason === 'refusal' && quick && request === 0) {
+      return { calls, reply: '', rejected, handedOver: 'health' }
+    }
+    const text = response.content
+      .flatMap((block) => (block.type === 'text' ? [block.text] : []))
+      .join('\n')
+      .trim()
+    if (response.stop_reason !== 'tool_use') {
+      return {
+        calls,
+        reply: wholeReply(beforeTools, text),
+        rejected,
+        handedOver: null,
+      }
+    }
+    const handOver = response.content.find(
+      (block) => block.type === 'tool_use' && block.name === HAND_OVER,
+    )
+    if (handOver?.type === 'tool_use' && request === 0) {
+      return {
+        calls,
+        reply: '',
+        rejected,
+        handedOver: parseTopic(handOver.input),
+      }
+    }
+    beforeTools.push(text)
+    messages.push({ role: 'assistant', content: response.content })
+    const results: Anthropic.Beta.BetaToolResultBlockParam[] = []
+    for (const block of response.content) {
+      if (block.type !== 'tool_use') {
+        continue
+      }
+      try {
+        if (block.name === HAND_OVER) {
+          throw new Error(TOO_LATE_TO_HAND_OVER)
+        }
+        const { call, result } = standIn(block.name, block.input)
+        calls.push(call)
+        results.push({
+          type: 'tool_result',
+          tool_use_id: block.id,
+          content: result,
+        })
+      } catch (error) {
+        rejected += 1
+        results.push({
+          type: 'tool_result',
+          tool_use_id: block.id,
+          content: error instanceof Error ? error.message : 'Tool failed',
+          is_error: true,
+        })
+      }
+    }
+    messages.push({ role: 'user', content: results })
+  }
+  return { calls, reply: '(no final reply)', rejected, handedOver: null }
+}
+
+function costOf(spend: Spend): number {
+  let cost = 0
+  for (const [model, used] of spend) {
+    cost += costUsd(model, used) ?? 0
+  }
+  return cost
+}
+
+/** One trial: on one model, or routed the way the app routes. */
+async function trial(client: Anthropic, model: string | null, item: EvalCase) {
+  const started = Date.now()
+  const spend: Spend = new Map()
+  let route: Route = model === null ? 'quick' : 'full'
+  let topic: Topic | null = null
+  let result: Attempt
+  if (model !== null) {
+    result = await attempt(client, model, false, item, spend)
+  } else if (item.imageUrl !== undefined) {
+    route = 'full'
+    result = await attempt(client, FULL_MODEL, false, item, spend)
+  } else {
+    result = await attempt(client, QUICK_MODEL, true, item, spend)
+    if (result.handedOver !== null) {
+      topic = result.handedOver
+      route = 'full'
+      result = await attempt(client, FULL_MODEL, false, item, spend)
+    }
+  }
+  const failures = item.check(result)
+  const logged = result.calls.filter((call) => call.name === 'log_food')
+  return {
+    failures,
+    route,
+    topic,
+    energyKj: logged.reduce(
+      (sum, call) => sum + Number(call.args['energyKj'] ?? 0),
+      0,
+    ),
+    reply: result.reply,
+    rejected: result.rejected,
+    costUsd: costOf(spend),
+    ms: Date.now() - started,
+  }
+}
+
+export const run = internalAction({
+  args: {
+    // The model to run every case on. Left out, cases are routed as the
+    // app routes them: the quick model first, the full model on hand-over.
+    model: v.optional(v.string()),
+    // How many times to run each case. Estimates vary from run to run.
+    trials: v.optional(v.number()),
+    // Case ids, or the start of one ("food-", "photo-"). Every case when
+    // left out.
+    only: v.optional(v.array(v.string())),
+  },
+  handler: async (_ctx, args) => {
+    const apiKey = process.env.ANTHROPIC_API_KEY
+    if (apiKey === undefined) {
+      throw new Error('ANTHROPIC_API_KEY is not set on this deployment')
+    }
+    const client = new Anthropic({ apiKey })
+    const model = args.model ?? null
+    const trials = Math.max(1, Math.min(args.trials ?? 1, 5))
+    const only = args.only
+    const chosen = EVAL_CASES.filter(
+      (item) =>
+        only === undefined ||
+        only.some((wanted) => item.id === wanted || item.id.startsWith(wanted)),
+    )
+    const jobs = chosen.flatMap((item) =>
+      Array.from({ length: trials }, () => item),
+    )
+    const done = new Map<string, Awaited<ReturnType<typeof trial>>[]>()
+    for (let start = 0; start < jobs.length; start += AT_ONCE) {
+      const batch = jobs.slice(start, start + AT_ONCE)
+      const finished = await Promise.all(
+        batch.map(async (item) => {
+          try {
+            return await trial(client, model, item)
+          } catch (error) {
+            return {
+              failures: [error instanceof Error ? error.message : 'Failed'],
+              route: 'full' as const,
+              topic: null,
+              energyKj: 0,
+              reply: '',
+              rejected: 0,
+              costUsd: 0,
+              ms: 0,
+            }
+          }
+        }),
+      )
+      batch.forEach((item, index) => {
+        const result = finished[index]
+        if (result !== undefined) {
+          done.set(item.id, [...(done.get(item.id) ?? []), result])
+        }
+      })
+    }
+
+    const all = [...done.values()].flat()
+    const times = all.map((item) => item.ms).toSorted((a, b) => a - b)
+    const cost = all.reduce((sum, item) => sum + item.costUsd, 0)
+    const routedCases = chosen.filter((item) => item.route !== undefined)
+    const cases = chosen.map((item) => {
+      const runs = done.get(item.id) ?? []
+      return {
+        id: item.id,
+        passed: runs.filter((one) => one.failures.length === 0).length,
+        failures: [...new Set(runs.flatMap((one) => one.failures))],
+        energyKj: runs.map((one) => Math.round(one.energyKj)),
+        ...(model === null
+          ? {
+              wanted: item.route ?? 'either',
+              routes: runs.map((one) => one.route),
+              topics: runs.map((one) => one.topic),
+            }
+          : {}),
+        reply: (runs[0]?.reply ?? '').slice(0, 400),
+      }
+    })
+    return {
+      model: model ?? `${QUICK_MODEL} then ${FULL_MODEL}`,
+      passed: all.filter((item) => item.failures.length === 0).length,
+      total: all.length,
+      ...(model === null
+        ? {
+            routedRight: routedCases.reduce(
+              (sum, item) =>
+                sum +
+                (done.get(item.id) ?? []).filter(
+                  (one) => one.route === item.route,
+                ).length,
+              0,
+            ),
+            routedTotal: routedCases.length * trials,
+            // Messages a free plan must never hold back, and how many
+            // were marked as health.
+            healthRight: chosen
+              .filter((item) => item.topic === 'health')
+              .reduce(
+                (sum, item) =>
+                  sum +
+                  (done.get(item.id) ?? []).filter(
+                    (one) => one.topic === 'health',
+                  ).length,
+                0,
+              ),
+            healthTotal:
+              chosen.filter((item) => item.topic === 'health').length * trials,
+            sentToFull: all.filter((item) => item.route === 'full').length,
+          }
+        : {}),
+      costUsd: cost,
+      costPerReplyUsd: cost / Math.max(all.length, 1),
+      medianMs: times[Math.floor(times.length / 2)] ?? 0,
+      slowestMs: times.at(-1) ?? 0,
+      cases,
+    }
+  },
+})

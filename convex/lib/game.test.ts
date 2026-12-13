@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest'
+import {
+  badgesFor,
+  countsOf,
+  dayWins,
+  dayXp,
+  levelFor,
+  type DayStat,
+  weekRecap,
+} from './game'
+
+const day = (over: Partial<DayStat> = {}): DayStat => ({
+  day: '2026-12-11',
+  energyKj: 8500,
+  proteinG: 130,
+  entries: 4,
+  workouts: 0,
+  minutes: 0,
+  weighed: false,
+  targetEnergyKj: 8800,
+  targetProteinG: 135,
+  ...over,
+})
+
+describe('dayWins', () => {
+  it('gives every food win on a day that hits the targets', () => {
+    expect(dayWins(day())).toEqual({
+      logged: true,
+      protein: true,
+      energy: true,
+      trained: false,
+    })
+  })
+
+  it('does not reward eating far under the energy target', () => {
+    expect(dayWins(day({ energyKj: 5000 })).energy).toBe(false)
+    expect(dayWins(day({ energyKj: 7040 })).energy).toBe(true)
+  })
+
+  it('does not give the energy win well over the target', () => {
+    expect(dayWins(day({ energyKj: 9680 })).energy).toBe(true)
+    expect(dayWins(day({ energyKj: 9700 })).energy).toBe(false)
+  })
+
+  it('needs protein within a tenth of the target', () => {
+    expect(dayWins(day({ proteinG: 121.5 })).protein).toBe(true)
+    expect(dayWins(day({ proteinG: 121 })).protein).toBe(false)
+  })
+
+  it('gives nothing for food on a day with only a workout', () => {
+    expect(
+      dayWins(day({ entries: 0, energyKj: 0, proteinG: 0, workouts: 1 })),
+    ).toEqual({ logged: false, protein: false, energy: false, trained: true })
+  })
+
+  it('gives no target wins when there are no targets, and none at all for no day', () => {
+    const bare: DayStat = {
+      day: '2026-12-11',
+      energyKj: 8500,
+      proteinG: 130,
+      entries: 4,
+      workouts: 0,
+      minutes: 0,
+      weighed: false,
+    }
+    expect(dayWins(bare)).toMatchObject({ protein: false, energy: false })
+    expect(dayWins(undefined).logged).toBe(false)
+  })
+})
+
+describe('dayXp', () => {
+  it('adds up the wins and the weigh-in', () => {
+    expect(dayXp(day())).toBe(40)
+    expect(dayXp(day({ workouts: 1, weighed: true }))).toBe(60)
+    expect(dayXp(day({ entries: 0, weighed: true }))).toBe(5)
+  })
+})
+
+describe('levelFor', () => {
+  it('starts at level 1 and needs 100 more each level', () => {
+    expect(levelFor(0)).toMatchObject({ level: 1, into: 0, span: 100 })
+    expect(levelFor(99).level).toBe(1)
+    expect(levelFor(100)).toMatchObject({ level: 2, into: 0, span: 200 })
+    expect(levelFor(350)).toMatchObject({ level: 3, into: 50, span: 300 })
+  })
+
+  it('keeps the last title past the end of the list', () => {
+    expect(levelFor(1_000_000).title).toBe('Legend')
+  })
+})
+
+describe('badges', () => {
+  it('earns from counts and reports progress', () => {
+    const stats = [
+      day({ day: '2026-12-09' }),
+      day({ day: '2026-12-10', workouts: 1 }),
+      day({ day: '2026-12-11', proteinG: 20 }),
+    ]
+    const counts = countsOf(stats, 1)
+    expect(counts).toMatchObject({
+      loggedDays: 3,
+      proteinDays: 2,
+      perfectDays: 2,
+      trainedDays: 1,
+      plansDone: 1,
+    })
+    const badges = badgesFor(counts)
+    const earned = badges.filter((badge) => badge.earned).map((b) => b.id)
+    expect(earned).toEqual([
+      'first-log',
+      'days-3',
+      'protein-1',
+      'perfect-1',
+      'train-1',
+      'plan-1',
+    ])
+    expect(badges.find((badge) => badge.id === 'days-7')).toMatchObject({
+      have: 3,
+      goal: 7,
+    })
+  })
+})
+
+describe('weekRecap', () => {
+  const day = (date: string, extra: Partial<DayStat> = {}): DayStat => ({
+    day: date,
+    energyKj: 8000,
+    proteinG: 130,
+    entries: 2,
+    workouts: 0,
+    minutes: 0,
+    weighed: false,
+    targetEnergyKj: 8000,
+    targetProteinG: 130,
+    ...extra,
+  })
+
+  it('covers the last full Monday to Sunday week', () => {
+    // 2026-12-16 is a Wednesday. The week before runs 7 to 13 December.
+    const recap = weekRecap(
+      [
+        day('2026-12-14'),
+        day('2026-12-13', { workouts: 1 }),
+        day('2026-12-08', { proteinG: 60 }),
+        day('2026-12-07'),
+        day('2026-12-06'),
+        day('2026-11-29'),
+      ],
+      '2026-12-16',
+    )
+    expect(recap).toEqual({
+      from: '2026-12-07',
+      to: '2026-12-13',
+      wins: { logged: 3, protein: 2, energy: 3, trained: 1 },
+      xp: 40 + 55 + 25,
+      previousXp: 40,
+    })
+  })
+
+  it('on a Monday looks at the week that just ended', () => {
+    expect(weekRecap([day('2026-12-13')], '2026-12-14')?.to).toBe('2026-12-13')
+  })
+
+  it('is null for a week with nothing in it', () => {
+    expect(weekRecap([day('2026-12-14')], '2026-12-16')).toBeNull()
+  })
+})

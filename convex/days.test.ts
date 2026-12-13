@@ -1,0 +1,172 @@
+import { convexTest } from 'convex-test'
+import { describe, expect, it } from 'vitest'
+import { api, internal } from './_generated/api'
+import schema from './schema'
+import { modules } from './test.setup'
+
+const barry = { tokenIdentifier: 'https://clerk.test|barry' }
+const dad = { tokenIdentifier: 'https://clerk.test|dad' }
+const day = '2026-12-11'
+const shake = {
+  description: 'Shake',
+  energyKj: 500,
+  proteinG: 24,
+  source: 'estimate' as const,
+}
+const run = { description: 'Run, 5 km', minutes: 30, energyKj: 1650 }
+
+async function setUp() {
+  const t = convexTest(schema, modules)
+  const asBarry = t.withIdentity(barry)
+  const profileId = await asBarry.mutation(api.profiles.ensure)
+  return { t, asBarry, profileId }
+}
+
+describe('days.get', () => {
+  it('is null before the profile exists', async () => {
+    const t = convexTest(schema, modules)
+    expect(await t.withIdentity(barry).query(api.days.get, { day })).toBeNull()
+  })
+
+  it('totals food, training and the weigh-in for the day asked', async () => {
+    const { t, asBarry, profileId } = await setUp()
+    await t.mutation(internal.coachData.logFood, { profileId, day, ...shake })
+    await t.mutation(internal.coachData.logFood, { profileId, day, ...shake })
+    await t.mutation(internal.coachData.logFood, {
+      profileId,
+      day: '2026-12-10',
+      ...shake,
+    })
+    await t.mutation(internal.coachData.logWorkout, { profileId, day, ...run })
+    await asBarry.mutation(api.log.logWeight, { kg: 84.5, day })
+
+    expect(await asBarry.query(api.days.get, { day })).toMatchObject({
+      energyKj: 1000,
+      proteinG: 48,
+      burnedKj: 1650,
+      minutes: 30,
+      weightKg: 84.5,
+    })
+    const yesterday = await asBarry.query(api.days.get, { day: '2026-12-10' })
+    expect(yesterday).toMatchObject({ energyKj: 500, weightKg: null })
+    expect(yesterday?.workouts).toEqual([])
+  })
+
+  it("does not show another person's day", async () => {
+    const { t, profileId } = await setUp()
+    await t.mutation(internal.coachData.logFood, { profileId, day, ...shake })
+    const asDad = t.withIdentity(dad)
+    await asDad.mutation(api.profiles.ensure)
+    expect((await asDad.query(api.days.get, { day }))?.entries).toEqual([])
+  })
+
+  it('rejects a malformed day and shows a signed-out caller nothing', async () => {
+    const { t, asBarry } = await setUp()
+    await expect(asBarry.query(api.days.get, { day: 'today' })).rejects.toThrow(
+      'Day must be YYYY-MM-DD',
+    )
+    expect(await t.query(api.days.get, { day })).toBeNull()
+    expect(await t.query(api.profiles.me)).toBeNull()
+    expect(await t.query(api.messages.list)).toEqual([])
+  })
+})
+
+describe('days.totals', () => {
+  it('returns every day in the range, oldest first, zeros included', async () => {
+    const { t, asBarry, profileId } = await setUp()
+    await t.mutation(internal.coachData.logFood, { profileId, day, ...shake })
+    await t.mutation(internal.coachData.logWorkout, {
+      profileId,
+      day: '2026-12-09',
+      ...run,
+    })
+    // Outside the range.
+    await t.mutation(internal.coachData.logFood, {
+      profileId,
+      day: '2026-12-08',
+      ...shake,
+    })
+
+    expect(
+      await asBarry.query(api.days.totals, { last: day, count: 3 }),
+    ).toEqual([
+      {
+        day: '2026-12-09',
+        energyKj: 0,
+        proteinG: 0,
+        minutes: 30,
+        logged: false,
+      },
+      {
+        day: '2026-12-10',
+        energyKj: 0,
+        proteinG: 0,
+        minutes: 0,
+        logged: false,
+      },
+      {
+        day: '2026-12-11',
+        energyKj: 500,
+        proteinG: 24,
+        minutes: 0,
+        logged: true,
+      },
+    ])
+  })
+
+  it('rejects a range that is too long or not a whole number', async () => {
+    const { asBarry } = await setUp()
+    await expect(
+      asBarry.query(api.days.totals, { last: day, count: 36 }),
+    ).rejects.toThrow('Count')
+    await expect(
+      asBarry.query(api.days.totals, { last: day, count: 1.5 }),
+    ).rejects.toThrow('Count')
+  })
+})
+
+describe('editing the log by hand', () => {
+  it('removes your own entry and workout', async () => {
+    const { t, asBarry, profileId } = await setUp()
+    await t.mutation(internal.coachData.logFood, { profileId, day, ...shake })
+    await t.mutation(internal.coachData.logWorkout, { profileId, day, ...run })
+    const before = await asBarry.query(api.days.get, { day })
+    const entryId = before?.entries[0]?._id
+    const workoutId = before?.workouts[0]?._id
+    if (entryId === undefined || workoutId === undefined) {
+      throw new Error('Nothing was logged')
+    }
+
+    const asDad = t.withIdentity(dad)
+    await expect(
+      asDad.mutation(api.log.removeEntry, { entryId }),
+    ).rejects.toThrow('not in your log')
+    await expect(
+      asDad.mutation(api.log.removeWorkout, { workoutId }),
+    ).rejects.toThrow('not in your log')
+
+    await asBarry.mutation(api.log.removeEntry, { entryId })
+    await asBarry.mutation(api.log.removeWorkout, { workoutId })
+    expect(await asBarry.query(api.days.get, { day })).toMatchObject({
+      entries: [],
+      workouts: [],
+    })
+  })
+
+  it('removes your own memory only', async () => {
+    const { t, asBarry, profileId } = await setUp()
+    await t.mutation(internal.coachData.remember, {
+      profileId,
+      text: 'Allergic to peanuts',
+    })
+    const memoryId = (await asBarry.query(api.memories.list))[0]?._id
+    if (memoryId === undefined) {
+      throw new Error('Nothing was remembered')
+    }
+    await expect(
+      t.withIdentity(dad).mutation(api.memories.remove, { memoryId }),
+    ).rejects.toThrow('not one of your memories')
+    await asBarry.mutation(api.memories.remove, { memoryId })
+    expect(await asBarry.query(api.memories.list)).toEqual([])
+  })
+})

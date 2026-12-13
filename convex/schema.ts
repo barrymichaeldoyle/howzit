@@ -1,0 +1,213 @@
+import { defineSchema, defineTable } from 'convex/server'
+import { v } from 'convex/values'
+import { energyUnit } from './lib/energy'
+import { healthFigures } from './lib/health'
+import { activity, goal, lifeStage, reminders, sex } from './lib/person'
+import { planKind, weekday } from './lib/plan'
+
+export default defineSchema({
+  profiles: defineTable({
+    // Clerk's `tokenIdentifier`, stable per user and issuer.
+    tokenIdentifier: v.string(),
+    energyUnit,
+    // Everything below is filled in by onboarding. `onboardedAt` marks it
+    // done, and the app shows onboarding until it is set.
+    onboardedAt: v.optional(v.number()),
+    name: v.optional(v.string()),
+    sex: v.optional(sex),
+    birthYear: v.optional(v.number()),
+    heightCm: v.optional(v.number()),
+    // The most recent weigh-in, mirrored from `weights`.
+    weightKg: v.optional(v.number()),
+    activity: v.optional(activity),
+    goal: v.optional(goal),
+    lifeStage: v.optional(lifeStage),
+    // Daily targets, see `lib/targets.ts`. `targetsCustom` is set once the
+    // person or the coach overrides the computed figures, and stops later
+    // weigh-ins from recomputing them.
+    targetEnergyKj: v.optional(v.number()),
+    targetProteinG: v.optional(v.number()),
+    targetsCustom: v.optional(v.boolean()),
+    // Which nudges the phone should schedule. Unset until the person has
+    // been asked.
+    reminders: v.optional(reminders),
+    // See `lib/access.ts`. The trial ends 14 days after onboarding unless
+    // this says otherwise. `plusUntil` is when the paid time runs out.
+    trialEndsAt: v.optional(v.number()),
+    plusUntil: v.optional(v.number()),
+    // When the store sent the last purchase event that was applied.
+    purchaseEventAt: v.optional(v.number()),
+    // True once the person has chosen to share Apple Health with the coach.
+    appleHealth: v.optional(v.boolean()),
+  }).index('by_token', ['tokenIdentifier']),
+
+  entries: defineTable({
+    profileId: v.id('profiles'),
+    // `YYYY-MM-DD` in the user's timezone, see `lib/day.ts`.
+    day: v.string(),
+    description: v.string(),
+    energyKj: v.number(),
+    proteinG: v.number(),
+    // An estimate comes from the coach's judgement. A label is read off the
+    // packaging, so the dashboard can show it as exact.
+    source: v.union(v.literal('estimate'), v.literal('label')),
+    // Estimated with every entry the coach logs. Missing on older entries,
+    // which count as unknown and not as zero.
+    satFatG: v.optional(v.number()),
+    fibreG: v.optional(v.number()),
+  }).index('by_profile_and_day', ['profileId', 'day']),
+
+  // One exercise in a gym session: the weight and the reps of each set.
+  // At most one row per exercise per day. Logging it again replaces it.
+  lifts: defineTable({
+    profileId: v.id('profiles'),
+    day: v.string(),
+    exercise: v.string(),
+    // Zero for a bodyweight exercise.
+    weightKg: v.number(),
+    reps: v.array(v.number()),
+  }).index('by_profile_and_day', ['profileId', 'day']),
+
+  workouts: defineTable({
+    profileId: v.id('profiles'),
+    day: v.string(),
+    description: v.string(),
+    // Zero when the person did not say and the coach could not tell.
+    minutes: v.number(),
+    // The coach's estimate of energy burned. Shown, never added to the
+    // energy target, since the activity level already allows for exercise.
+    energyKj: v.number(),
+  }).index('by_profile_and_day', ['profileId', 'day']),
+
+  // What the phone read from Apple Health for a day, see `health.ts`. Only
+  // kept while the person has it connected.
+  healthDays: defineTable({
+    profileId: v.id('profiles'),
+    day: v.string(),
+    ...healthFigures,
+  }).index('by_profile_and_day', ['profileId', 'day']),
+
+  // Something the person has entered or is aiming at: a race, a triathlon,
+  // a long hike. The coach shapes training, rest and eating around its day.
+  events: defineTable({
+    profileId: v.id('profiles'),
+    day: v.string(),
+    title: v.string(),
+    // Free text: the distance and any goal. May be ''.
+    details: v.string(),
+  }).index('by_profile_and_day', ['profileId', 'day']),
+
+  // At most one weigh-in per day. A second one that day replaces the first.
+  weights: defineTable({
+    profileId: v.id('profiles'),
+    day: v.string(),
+    kg: v.number(),
+  }).index('by_profile_and_day', ['profileId', 'day']),
+
+  // Something the person means to do: a training session or a meal, on a
+  // day up to two weeks ahead. Ticking it off logs it.
+  plans: defineTable({
+    profileId: v.id('profiles'),
+    day: v.string(),
+    kind: planKind,
+    title: v.string(),
+    // Free text: the sets of a gym session, the parts of a meal. May be ''.
+    details: v.string(),
+    // Estimates, used when the plan is logged as done. Zero when unknown or
+    // not applicable (protein on a workout, minutes on a meal).
+    minutes: v.number(),
+    energyKj: v.number(),
+    proteinG: v.number(),
+    doneAt: v.optional(v.number()),
+    // Set when a routine put it there.
+    routineId: v.optional(v.id('routines')),
+  }).index('by_profile_and_day', ['profileId', 'day']),
+
+  // Something that repeats every week on one weekday. Each routine keeps
+  // the next two weeks of `plans` filled in, see `fillRoutine`.
+  routines: defineTable({
+    profileId: v.id('profiles'),
+    weekday,
+    kind: planKind,
+    title: v.string(),
+    details: v.string(),
+    minutes: v.number(),
+    energyKj: v.number(),
+    proteinG: v.number(),
+    // The last day already considered. Filling starts the day after, so a
+    // plan the person removed for one week is not put back.
+    plannedThrough: v.string(),
+  }).index('by_profile', ['profileId']),
+
+  // One row per day with anything logged, kept by `lib/stats.ts`. Days logged,
+  // wins, levels and badges are worked out from these.
+  dayStats: defineTable({
+    profileId: v.id('profiles'),
+    day: v.string(),
+    energyKj: v.number(),
+    proteinG: v.number(),
+    entries: v.number(),
+    workouts: v.number(),
+    minutes: v.number(),
+    weighed: v.boolean(),
+    targetEnergyKj: v.optional(v.number()),
+    targetProteinG: v.optional(v.number()),
+  }).index('by_profile_and_day', ['profileId', 'day']),
+
+  // One row per phone that can receive pushes. Kept by `push.ts`.
+  pushTokens: defineTable({
+    profileId: v.id('profiles'),
+    // An Expo push token. It names a phone, not a person.
+    token: v.string(),
+    // The phone's timezone as minutes east of UTC, so a push can arrive at
+    // a sensible hour.
+    utcOffsetMinutes: v.number(),
+    // When the app was last open on this phone.
+    seenAt: v.number(),
+    nudgedAt: v.optional(v.number()),
+  })
+    .index('by_profile', ['profileId'])
+    .index('by_token', ['token']),
+
+  // Durable facts the coach has learned about a person: goals, allergies,
+  // what "my usual shake" means. Sent to the model on every turn.
+  memories: defineTable({
+    profileId: v.id('profiles'),
+    text: v.string(),
+  }).index('by_profile', ['profileId']),
+
+  messages: defineTable({
+    profileId: v.id('profiles'),
+    day: v.string(),
+    role: v.union(v.literal('user'), v.literal('assistant')),
+    text: v.string(),
+    imageId: v.optional(v.id('_storage')),
+    // An assistant message is inserted as `pending` when the user sends, and
+    // filled in when the coach action finishes.
+    status: v.union(
+      v.literal('pending'),
+      v.literal('done'),
+      v.literal('error'),
+    ),
+    // Token counts for the whole reply, for working out cost per person.
+    // `inputTokens` is every input token. The two cache counts are the
+    // parts of it billed at the cache prices.
+    inputTokens: v.optional(v.number()),
+    outputTokens: v.optional(v.number()),
+    cacheReadTokens: v.optional(v.number()),
+    cacheWriteTokens: v.optional(v.number()),
+    // The model that wrote the reply, as the API named it.
+    model: v.optional(v.string()),
+    // What the reply cost in US dollars. A turn can use two models, so
+    // this cannot be worked out from the counts above alone.
+    costUsd: v.optional(v.number()),
+    // Set on a full-coach reply that used one of a free person's weekly
+    // allowance.
+    counted: v.optional(v.boolean()),
+    // Set on a reply that says the full coach was held back, so the chat
+    // can offer Plus under it.
+    heldBack: v.optional(v.boolean()),
+  })
+    .index('by_profile', ['profileId'])
+    .index('by_profile_and_day', ['profileId', 'day']),
+})

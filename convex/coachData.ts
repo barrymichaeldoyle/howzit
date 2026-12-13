@@ -1,0 +1,839 @@
+import { internal } from './_generated/api'
+import { v } from 'convex/values'
+import type { Id } from './_generated/dataModel'
+import {
+  internalMutation,
+  internalQuery,
+  type MutationCtx,
+  type QueryCtx,
+} from './_generated/server'
+import { daysEnding, shiftDay } from './lib/day'
+import { liftText } from './lib/coach'
+import { formatEnergy } from './lib/energy'
+import { EVENT_RECOVERY_DAYS, MAX_EVENTS } from './lib/event'
+import { daysActive } from './lib/game'
+import { ageIn, goal } from './lib/person'
+import { currentYear, detailsOf, recordWeight, targetsFor } from './lib/records'
+import {
+  completePlan as finishPlan,
+  fillRoutine,
+  MAX_DAYS_AHEAD,
+  MAX_PLANS_PER_DAY,
+  MAX_ROUTINES,
+  planKind,
+  weekday,
+} from './lib/plan'
+import { refreshDay } from './lib/stats'
+import { targetsProblem } from './lib/targets'
+import { countedReplies } from './access'
+import { allowance, planOf } from './lib/access'
+
+// Everything here is called by the coach action on behalf of one profile.
+// The action receives the profile id from `messages.send`, which has already
+// authenticated the caller, so these functions take it as an argument.
+// `day` on a write is the day the thing belongs to, already validated by
+// the parsers in `lib/coach.ts`.
+
+// The snapshot in <context> carries the facts. The history is only there
+// so the coach can follow the thread, which a few turns is enough for.
+const HISTORY_LIMIT = 12
+const MEMORY_LIMIT = 200
+
+// A reply can still be running when its account is deleted. Its writes must
+// not put rows back after the purge has cleared them.
+const GONE = 'This account no longer exists. Nothing was saved.'
+
+async function gone(ctx: QueryCtx, profileId: Id<'profiles'>) {
+  return (await ctx.db.get(profileId)) === null
+}
+
+const entryFields = {
+  description: v.string(),
+  energyKj: v.number(),
+  proteinG: v.number(),
+  satFatG: v.optional(v.number()),
+  fibreG: v.optional(v.number()),
+  source: v.union(v.literal('estimate'), v.literal('label')),
+}
+
+// How far back the coach sees strength exercises, to say what last time was.
+const LIFT_DAYS = 42
+const MAX_LIFTS_PER_DAY = 40
+
+async function dayEntries(
+  ctx: QueryCtx,
+  profileId: Id<'profiles'>,
+  day: string,
+) {
+  return await ctx.db
+    .query('entries')
+    .withIndex('by_profile_and_day', (q) =>
+      q.eq('profileId', profileId).eq('day', day),
+    )
+    .take(200)
+}
+
+/** A one-line day total for tool results, so the model can quote it. */
+async function dayTotal(
+  ctx: QueryCtx,
+  profileId: Id<'profiles'>,
+  day: string,
+): Promise<string> {
+  let energyKj = 0
+  let proteinG = 0
+  for (const entry of await dayEntries(ctx, profileId, day)) {
+    energyKj += entry.energyKj
+    proteinG += entry.proteinG
+  }
+  return `Total for ${day}: ${formatEnergy(energyKj, 'kJ')}, ${Math.round(proteinG)} g protein.`
+}
+
+async function dayWorkouts(
+  ctx: QueryCtx,
+  profileId: Id<'profiles'>,
+  day: string,
+) {
+  return await ctx.db
+    .query('workouts')
+    .withIndex('by_profile_and_day', (q) =>
+      q.eq('profileId', profileId).eq('day', day),
+    )
+    .take(50)
+}
+
+/** What Apple Health gave for each of `days` that has anything. */
+async function healthFor(
+  ctx: QueryCtx,
+  profileId: Id<'profiles'>,
+  days: string[],
+) {
+  const found = []
+  for (const day of days) {
+    const row = await ctx.db
+      .query('healthDays')
+      .withIndex('by_profile_and_day', (q) =>
+        q.eq('profileId', profileId).eq('day', day),
+      )
+      .unique()
+    if (row !== null) {
+      const { _id, _creationTime, profileId: _owner, ...figures } = row
+      found.push(figures)
+    }
+  }
+  return found
+}
+
+async function dayLog(ctx: QueryCtx, profileId: Id<'profiles'>, day: string) {
+  return {
+    entries: (await dayEntries(ctx, profileId, day)).map((entry) => ({
+      id: entry._id,
+      description: entry.description,
+      energyKj: entry.energyKj,
+      proteinG: entry.proteinG,
+      source: entry.source,
+      satFatG: entry.satFatG ?? null,
+      fibreG: entry.fibreG ?? null,
+    })),
+    workouts: (await dayWorkouts(ctx, profileId, day)).map((workout) => ({
+      id: workout._id,
+      description: workout.description,
+      minutes: workout.minutes,
+      energyKj: workout.energyKj,
+    })),
+  }
+}
+
+/**
+ * The model passes ids back as plain strings. Resolve one to an entry that
+ * belongs to this profile, or null.
+ */
+async function ownEntry(
+  ctx: MutationCtx,
+  profileId: Id<'profiles'>,
+  rawId: string,
+) {
+  const id = ctx.db.normalizeId('entries', rawId)
+  const entry = id === null ? null : await ctx.db.get(id)
+  return entry === null || entry.profileId !== profileId ? null : entry
+}
+
+export const context = internalQuery({
+  // `now` comes from the action, so the query stays a pure read.
+  args: {
+    profileId: v.id('profiles'),
+    day: v.string(),
+    now: v.number(),
+    // The reply being written. Messages sent after it was started wait for
+    // the next reply, so they are left out of this one.
+    replyId: v.optional(v.id('messages')),
+  },
+  handler: async (ctx, args) => {
+    const profile = await ctx.db.get(args.profileId)
+    const reply =
+      args.replyId === undefined ? null : await ctx.db.get(args.replyId)
+    if (profile === null || (args.replyId !== undefined && reply === null)) {
+      return null
+    }
+    const before = reply?._creationTime ?? Number.MAX_SAFE_INTEGER
+    const { profileId, day, now } = args
+    const memories = await ctx.db
+      .query('memories')
+      .withIndex('by_profile', (q) => q.eq('profileId', profileId))
+      .order('desc')
+      .take(MEMORY_LIMIT)
+    const recent = await ctx.db
+      .query('messages')
+      .withIndex('by_profile', (q) =>
+        q.eq('profileId', profileId).lt('_creationTime', before),
+      )
+      .order('desc')
+      .take(HISTORY_LIMIT)
+    const lastReply = recent.find(
+      (message) => message.role === 'assistant' && message.status !== 'pending',
+    )
+    const weights = await ctx.db
+      .query('weights')
+      .withIndex('by_profile_and_day', (q) => q.eq('profileId', profileId))
+      .order('desc')
+      .take(5)
+
+    // The six days before yesterday. Their entries carry ids too, since
+    // the coach may log and correct up to a week back.
+    const week = []
+    for (const past of daysEnding(shiftDay(day, -2), 6)) {
+      const log = await dayLog(ctx, profileId, past)
+      let energyKj = 0
+      let proteinG = 0
+      let minutes = 0
+      for (const entry of log.entries) {
+        energyKj += entry.energyKj
+        proteinG += entry.proteinG
+      }
+      for (const workout of log.workouts) {
+        minutes += workout.minutes
+      }
+      week.push({ day: past, energyKj, proteinG, minutes, log })
+    }
+
+    const plans = await ctx.db
+      .query('plans')
+      .withIndex('by_profile_and_day', (q) =>
+        q
+          .eq('profileId', profileId)
+          .gte('day', shiftDay(day, -1))
+          .lte('day', shiftDay(day, MAX_DAYS_AHEAD)),
+      )
+      .take(100)
+
+    const routines = await ctx.db
+      .query('routines')
+      .withIndex('by_profile', (q) => q.eq('profileId', profileId))
+      .take(MAX_ROUTINES)
+
+    const stats = await ctx.db
+      .query('dayStats')
+      .withIndex('by_profile_and_day', (q) =>
+        q.eq('profileId', profileId).lte('day', day),
+      )
+      .order('desc')
+      .take(400)
+    const days = daysActive(stats, day)
+
+    const events = await ctx.db
+      .query('events')
+      .withIndex('by_profile_and_day', (q) =>
+        q
+          .eq('profileId', profileId)
+          .gte('day', shiftDay(day, -EVENT_RECOVERY_DAYS)),
+      )
+      .take(MAX_EVENTS * 2)
+
+    const details = detailsOf(profile)
+    return {
+      access: {
+        plan: planOf(profile, now),
+        ...allowance(await countedReplies(ctx, profileId, now), now),
+      },
+      events: events.map((event) => ({
+        id: event._id,
+        day: event.day,
+        title: event.title,
+        details: event.details,
+      })),
+      daysLogged: { total: days.total, thisWeek: days.thisWeek },
+      routines: routines.map((routine) => ({
+        id: routine._id,
+        weekday: routine.weekday,
+        kind: routine.kind,
+        title: routine.title,
+        details: routine.details,
+        minutes: routine.minutes,
+        energyKj: routine.energyKj,
+        proteinG: routine.proteinG,
+      })),
+      plans: plans.map((plan) => ({
+        id: plan._id,
+        day: plan.day,
+        kind: plan.kind,
+        title: plan.title,
+        details: plan.details,
+        minutes: plan.minutes,
+        energyKj: plan.energyKj,
+        proteinG: plan.proteinG,
+        done: plan.doneAt !== undefined,
+      })),
+      energyUnit: profile.energyUnit,
+      person:
+        details === null
+          ? null
+          : {
+              ...details,
+              name: profile.name ?? 'this person',
+              age: ageIn(Number(day.slice(0, 4)), details.birthYear),
+            },
+      targets:
+        profile.targetEnergyKj === undefined ||
+        profile.targetProteinG === undefined
+          ? null
+          : {
+              energyKj: profile.targetEnergyKj,
+              proteinG: profile.targetProteinG,
+            },
+      // Newest kept when over the limit, shown oldest first.
+      memories: memories.toReversed().map((memory) => ({
+        id: memory._id,
+        text: memory.text,
+      })),
+      today: await dayLog(ctx, profileId, day),
+      yesterday: await dayLog(ctx, profileId, shiftDay(day, -1)),
+      week,
+      weights: weights.map((weight) => ({ day: weight.day, kg: weight.kg })),
+      health: await healthFor(ctx, profileId, [day, shiftDay(day, -1)]),
+      lifts: (
+        await ctx.db
+          .query('lifts')
+          .withIndex('by_profile_and_day', (q) =>
+            q
+              .eq('profileId', profileId)
+              .gte('day', shiftDay(day, -LIFT_DAYS))
+              .lte('day', day),
+          )
+          .order('desc')
+          .take(150)
+      ).map((lift) => ({
+        id: lift._id,
+        day: lift.day,
+        exercise: lift.exercise,
+        weightKg: lift.weightKg,
+        reps: lift.reps,
+      })),
+      // Oldest first. Replies that never arrived are left out.
+      history: recent
+        .toReversed()
+        .filter((message) => message.status === 'done')
+        .map((message) => ({
+          role: message.role,
+          text: message.text,
+          imageId: message.imageId ?? null,
+          // Sent since the coach last replied, so still to be answered.
+          unanswered:
+            message.role === 'user' &&
+            (lastReply === undefined ||
+              message._creationTime > lastReply._creationTime),
+        })),
+    }
+  },
+})
+
+export const logFood = internalMutation({
+  args: { profileId: v.id('profiles'), day: v.string(), ...entryFields },
+  handler: async (ctx, args) => {
+    if (await gone(ctx, args.profileId)) {
+      return GONE
+    }
+    await ctx.db.insert('entries', args)
+    await refreshDay(ctx, args.profileId, args.day)
+    return `Logged. ${await dayTotal(ctx, args.profileId, args.day)}`
+  },
+})
+
+export const updateEntry = internalMutation({
+  args: {
+    profileId: v.id('profiles'),
+    day: v.string(),
+    entryId: v.string(),
+    ...entryFields,
+  },
+  handler: async (ctx, { profileId, entryId, ...fields }) => {
+    const entry = await ownEntry(ctx, profileId, entryId)
+    if (entry === null) {
+      return `No food entry with id ${entryId}.`
+    }
+    await ctx.db.patch(entry._id, fields)
+    await refreshDay(ctx, profileId, fields.day)
+    if (entry.day !== fields.day) {
+      await refreshDay(ctx, profileId, entry.day)
+    }
+    return `Updated. ${await dayTotal(ctx, profileId, fields.day)}`
+  },
+})
+
+export const deleteEntry = internalMutation({
+  args: { profileId: v.id('profiles'), entryId: v.string() },
+  handler: async (ctx, { profileId, entryId }) => {
+    const entry = await ownEntry(ctx, profileId, entryId)
+    if (entry === null) {
+      return `No food entry with id ${entryId}.`
+    }
+    await ctx.db.delete(entry._id)
+    await refreshDay(ctx, profileId, entry.day)
+    return `Deleted. ${await dayTotal(ctx, profileId, entry.day)}`
+  },
+})
+
+export const logWorkout = internalMutation({
+  args: {
+    profileId: v.id('profiles'),
+    day: v.string(),
+    description: v.string(),
+    minutes: v.number(),
+    energyKj: v.number(),
+  },
+  handler: async (ctx, args) => {
+    if (await gone(ctx, args.profileId)) {
+      return GONE
+    }
+    await ctx.db.insert('workouts', args)
+    await refreshDay(ctx, args.profileId, args.day)
+    return 'Workout logged.'
+  },
+})
+
+export const logLift = internalMutation({
+  args: {
+    profileId: v.id('profiles'),
+    day: v.string(),
+    exercise: v.string(),
+    weightKg: v.number(),
+    reps: v.array(v.number()),
+  },
+  handler: async (ctx, { profileId, day, exercise, weightKg, reps }) => {
+    if (await gone(ctx, profileId)) {
+      return GONE
+    }
+    const today = await ctx.db
+      .query('lifts')
+      .withIndex('by_profile_and_day', (q) =>
+        q.eq('profileId', profileId).eq('day', day),
+      )
+      .take(MAX_LIFTS_PER_DAY)
+    const same = today.find(
+      (lift) => lift.exercise.toLowerCase() === exercise.toLowerCase(),
+    )
+    if (same !== undefined) {
+      await ctx.db.patch(same._id, { exercise, weightKg, reps })
+      return `Replaced. ${exercise} now reads ${liftText({ weightKg, reps })}.`
+    }
+    if (today.length >= MAX_LIFTS_PER_DAY) {
+      return `Not saved. ${day} already has ${MAX_LIFTS_PER_DAY} exercises.`
+    }
+    await ctx.db.insert('lifts', { profileId, day, exercise, weightKg, reps })
+    return `Saved: ${exercise}, ${liftText({ weightKg, reps })}.`
+  },
+})
+
+export const deleteLift = internalMutation({
+  args: { profileId: v.id('profiles'), liftId: v.string() },
+  handler: async (ctx, { profileId, liftId }) => {
+    const id = ctx.db.normalizeId('lifts', liftId)
+    const lift = id === null ? null : await ctx.db.get(id)
+    if (lift === null || lift.profileId !== profileId) {
+      return `No exercise with id ${liftId}.`
+    }
+    await ctx.db.delete(lift._id)
+    return 'Exercise removed.'
+  },
+})
+
+export const deleteWorkout = internalMutation({
+  args: { profileId: v.id('profiles'), workoutId: v.string() },
+  handler: async (ctx, { profileId, workoutId }) => {
+    const id = ctx.db.normalizeId('workouts', workoutId)
+    const workout = id === null ? null : await ctx.db.get(id)
+    if (workout === null || workout.profileId !== profileId) {
+      return `No workout with id ${workoutId}.`
+    }
+    await ctx.db.delete(workout._id)
+    await refreshDay(ctx, profileId, workout.day)
+    return 'Workout deleted.'
+  },
+})
+
+function targetsLine(energyKj: number, proteinG: number): string {
+  return `Daily targets are now ${energyKj} kJ and ${proteinG} g protein.`
+}
+
+export const logWeight = internalMutation({
+  args: { profileId: v.id('profiles'), day: v.string(), kg: v.number() },
+  handler: async (ctx, { profileId, day, kg }) => {
+    const profile = await ctx.db.get(profileId)
+    if (profile === null) {
+      return GONE
+    }
+    await recordWeight(ctx, profile, day, kg)
+    const after = await ctx.db.get(profileId)
+    const moved =
+      after !== null &&
+      after.targetEnergyKj !== undefined &&
+      after.targetProteinG !== undefined &&
+      (after.targetEnergyKj !== profile.targetEnergyKj ||
+        after.targetProteinG !== profile.targetProteinG)
+        ? ` ${targetsLine(after.targetEnergyKj, after.targetProteinG)}`
+        : ''
+    return `Weight logged.${moved}`
+  },
+})
+
+export const setTargets = internalMutation({
+  args: {
+    profileId: v.id('profiles'),
+    energyKj: v.number(),
+    proteinG: v.number(),
+  },
+  handler: async (ctx, { profileId, energyKj, proteinG }) => {
+    const profile = await ctx.db.get(profileId)
+    if (profile === null) {
+      return GONE
+    }
+    const problem = targetsProblem(
+      { energyKj, proteinG },
+      detailsOf(profile),
+      currentYear(),
+    )
+    if (problem !== null) {
+      return `Not changed. ${problem}.`
+    }
+    await ctx.db.patch(profileId, {
+      targetEnergyKj: energyKj,
+      targetProteinG: proteinG,
+      targetsCustom: true,
+    })
+    return targetsLine(energyKj, proteinG)
+  },
+})
+
+export const setGoal = internalMutation({
+  args: { profileId: v.id('profiles'), goal },
+  handler: async (ctx, args) => {
+    const profile = await ctx.db.get(args.profileId)
+    const details =
+      profile === null ? null : detailsOf({ ...profile, goal: args.goal })
+    if (details === null) {
+      return 'This person has not finished setting up their profile.'
+    }
+    const targets = targetsFor(details)
+    await ctx.db.patch(args.profileId, {
+      goal: args.goal,
+      targetEnergyKj: targets.energyKj,
+      targetProteinG: targets.proteinG,
+      targetsCustom: false,
+    })
+    return `Goal changed. ${targetsLine(targets.energyKj, targets.proteinG)}`
+  },
+})
+
+export const remember = internalMutation({
+  args: { profileId: v.id('profiles'), text: v.string() },
+  handler: async (ctx, args) => {
+    if (await gone(ctx, args.profileId)) {
+      return GONE
+    }
+    await ctx.db.insert('memories', args)
+    return 'Remembered.'
+  },
+})
+
+export const forget = internalMutation({
+  args: { profileId: v.id('profiles'), memoryId: v.string() },
+  handler: async (ctx, { profileId, memoryId }) => {
+    const id = ctx.db.normalizeId('memories', memoryId)
+    const memory = id === null ? null : await ctx.db.get(id)
+    if (memory === null || memory.profileId !== profileId) {
+      return `No memory with id ${memoryId}.`
+    }
+    await ctx.db.delete(memory._id)
+    return 'Forgotten.'
+  },
+})
+
+async function ownPlan(
+  ctx: MutationCtx,
+  profileId: Id<'profiles'>,
+  rawId: string,
+) {
+  const id = ctx.db.normalizeId('plans', rawId)
+  const plan = id === null ? null : await ctx.db.get(id)
+  return plan === null || plan.profileId !== profileId ? null : plan
+}
+
+export const addPlan = internalMutation({
+  args: {
+    profileId: v.id('profiles'),
+    day: v.string(),
+    kind: planKind,
+    title: v.string(),
+    details: v.string(),
+    minutes: v.number(),
+    energyKj: v.number(),
+    proteinG: v.number(),
+  },
+  handler: async (ctx, args) => {
+    if (await gone(ctx, args.profileId)) {
+      return GONE
+    }
+    const sameDay = await ctx.db
+      .query('plans')
+      .withIndex('by_profile_and_day', (q) =>
+        q.eq('profileId', args.profileId).eq('day', args.day),
+      )
+      .take(MAX_PLANS_PER_DAY)
+    if (sameDay.length >= MAX_PLANS_PER_DAY) {
+      return `Not added. ${args.day} already has ${MAX_PLANS_PER_DAY} planned items.`
+    }
+    const id = await ctx.db.insert('plans', args)
+    return `Planned for ${args.day}, id ${id}.`
+  },
+})
+
+export const removePlan = internalMutation({
+  args: { profileId: v.id('profiles'), planId: v.string() },
+  handler: async (ctx, { profileId, planId }) => {
+    const plan = await ownPlan(ctx, profileId, planId)
+    if (plan === null) {
+      return `No planned item with id ${planId}.`
+    }
+    await ctx.db.delete(plan._id)
+    return 'Removed from the plan.'
+  },
+})
+
+export const addEvent = internalMutation({
+  args: {
+    profileId: v.id('profiles'),
+    day: v.string(),
+    title: v.string(),
+    details: v.string(),
+    today: v.string(),
+  },
+  handler: async (ctx, { today, ...event }) => {
+    if (await gone(ctx, event.profileId)) {
+      return GONE
+    }
+    const ahead = await ctx.db
+      .query('events')
+      .withIndex('by_profile_and_day', (q) =>
+        q.eq('profileId', event.profileId).gte('day', today),
+      )
+      .take(MAX_EVENTS)
+    const twin = ahead.find(
+      (saved) =>
+        saved.day === event.day &&
+        saved.title.toLowerCase() === event.title.toLowerCase(),
+    )
+    if (twin !== undefined) {
+      await ctx.db.patch(twin._id, { details: event.details })
+      return `Already saved for ${event.day}, id ${twin._id}. Details updated.`
+    }
+    if (ahead.length >= MAX_EVENTS) {
+      return `Not saved. There are already ${MAX_EVENTS} events ahead. Remove one first.`
+    }
+    const id = await ctx.db.insert('events', event)
+    return `Event saved for ${event.day}, id ${id}.`
+  },
+})
+
+export const removeEvent = internalMutation({
+  args: { profileId: v.id('profiles'), eventId: v.string() },
+  handler: async (ctx, { profileId, eventId }) => {
+    const id = ctx.db.normalizeId('events', eventId)
+    const event = id === null ? null : await ctx.db.get(id)
+    if (event === null || event.profileId !== profileId) {
+      return `No event with id ${eventId}.`
+    }
+    await ctx.db.delete(event._id)
+    return 'Event removed.'
+  },
+})
+
+export const completePlan = internalMutation({
+  args: {
+    profileId: v.id('profiles'),
+    planId: v.string(),
+    log: v.boolean(),
+    today: v.string(),
+  },
+  handler: async (ctx, { profileId, planId, log, today }) => {
+    const plan = await ownPlan(ctx, profileId, planId)
+    if (plan === null) {
+      return `No planned item with id ${planId}.`
+    }
+    if (plan.day > today) {
+      return `Not ticked off. That is planned for ${plan.day}, which has not come yet. Log what they did today instead, or move the plan.`
+    }
+    if (plan.doneAt !== undefined) {
+      return 'That was already ticked off. Nothing was logged again.'
+    }
+    await finishPlan(ctx, plan, log)
+    return log
+      ? `Ticked off and logged. ${await dayTotal(ctx, profileId, plan.day)}`
+      : 'Ticked off.'
+  },
+})
+
+/** Saves the words written so far while a reply is still streaming. */
+export const progress = internalMutation({
+  args: { replyId: v.id('messages'), text: v.string() },
+  handler: async (ctx, { replyId, text }) => {
+    const reply = await ctx.db.get(replyId)
+    if (reply !== null && reply.status === 'pending') {
+      await ctx.db.patch(replyId, { text })
+    }
+    return null
+  },
+})
+
+/** Fills in the pending assistant message once the coach is done. */
+export const finish = internalMutation({
+  args: {
+    replyId: v.id('messages'),
+    status: v.union(v.literal('done'), v.literal('error')),
+    text: v.string(),
+    inputTokens: v.number(),
+    outputTokens: v.number(),
+    cacheReadTokens: v.number(),
+    cacheWriteTokens: v.number(),
+    model: v.string(),
+    costUsd: v.optional(v.number()),
+    counted: v.optional(v.boolean()),
+    heldBack: v.optional(v.boolean()),
+    // The clock time on the phone, for a reply to whatever was sent while
+    // this one was being written.
+    localTime: v.string(),
+  },
+  handler: async (ctx, { replyId, localTime, ...fields }) => {
+    // Only a reply that is still awaited is filled in. One that timed out
+    // and was marked failed stays that way, and one whose account was
+    // deleted is gone.
+    const reply = await ctx.db.get(replyId)
+    if (reply === null || reply.status !== 'pending') {
+      return
+    }
+    await ctx.db.patch(replyId, fields)
+
+    const sentSince = await ctx.db
+      .query('messages')
+      .withIndex('by_profile', (q) =>
+        q
+          .eq('profileId', reply.profileId)
+          .gt('_creationTime', reply._creationTime),
+      )
+      .order('desc')
+      .first()
+    if (sentSince === null || sentSince.role !== 'user') {
+      return
+    }
+    const nextId = await ctx.db.insert('messages', {
+      profileId: reply.profileId,
+      day: sentSince.day,
+      role: 'assistant',
+      text: '',
+      status: 'pending',
+    })
+    await ctx.scheduler.runAfter(0, internal.coach.reply, {
+      profileId: reply.profileId,
+      replyId: nextId,
+      day: sentSince.day,
+      localTime,
+    })
+  },
+})
+
+export const addRoutine = internalMutation({
+  args: {
+    profileId: v.id('profiles'),
+    weekday,
+    kind: planKind,
+    title: v.string(),
+    details: v.string(),
+    minutes: v.number(),
+    energyKj: v.number(),
+    proteinG: v.number(),
+    today: v.string(),
+  },
+  handler: async (ctx, { today, ...fields }) => {
+    if (await gone(ctx, fields.profileId)) {
+      return GONE
+    }
+    const existing = await ctx.db
+      .query('routines')
+      .withIndex('by_profile', (q) => q.eq('profileId', fields.profileId))
+      .take(MAX_ROUTINES)
+    if (existing.length >= MAX_ROUTINES) {
+      return `Not added. There are already ${MAX_ROUTINES} repeating items. Remove one first.`
+    }
+    const twin = existing.find(
+      (routine) =>
+        routine.weekday === fields.weekday &&
+        routine.kind === fields.kind &&
+        routine.title.toLowerCase() === fields.title.toLowerCase(),
+    )
+    if (twin !== undefined) {
+      return `Already repeats every ${fields.weekday}, id ${twin._id}.`
+    }
+    const id = await ctx.db.insert('routines', {
+      ...fields,
+      plannedThrough: shiftDay(today, -1),
+    })
+    const routine = await ctx.db.get(id)
+    const days =
+      routine === null
+        ? []
+        : await fillRoutine(ctx, routine, shiftDay(today, MAX_DAYS_AHEAD))
+    return `Repeats every ${fields.weekday} from now on, id ${id}. In the plan on ${days.join(' and ')}.`
+  },
+})
+
+export const removeRoutine = internalMutation({
+  args: {
+    profileId: v.id('profiles'),
+    routineId: v.string(),
+    // Also take its unticked items out of the plan from today onwards.
+    removeUpcoming: v.boolean(),
+    today: v.string(),
+  },
+  handler: async (ctx, { profileId, routineId, removeUpcoming, today }) => {
+    const id = ctx.db.normalizeId('routines', routineId)
+    const routine = id === null ? null : await ctx.db.get(id)
+    if (routine === null || routine.profileId !== profileId) {
+      return `No repeating item with id ${routineId}.`
+    }
+    await ctx.db.delete(routine._id)
+    if (!removeUpcoming) {
+      return 'It no longer repeats. What is already in the plan stays.'
+    }
+    const upcoming = await ctx.db
+      .query('plans')
+      .withIndex('by_profile_and_day', (q) =>
+        q.eq('profileId', profileId).gte('day', today),
+      )
+      .take(400)
+    let removed = 0
+    for (const plan of upcoming) {
+      if (plan.routineId === routine._id && plan.doneAt === undefined) {
+        await ctx.db.delete(plan._id)
+        removed += 1
+      }
+    }
+    return `It no longer repeats. Removed ${removed} upcoming from the plan.`
+  },
+})

@@ -1,0 +1,474 @@
+---
+name: 'Howzit: Health Coach'
+description: A personal health coach built into a daily fitness dashboard.
+colors:
+  background-dark: '#000000'
+  background-element-dark: '#1C1C1E'
+  raised-dark: '#2C2C2E'
+  separator-dark: '#38383A'
+  text-dark: '#FFFFFF'
+  text-secondary-dark: '#A1A1A8'
+  accent-dark: '#FF7A2E'
+  on-accent-dark: '#1A0A00'
+  energy-dark: '#FF6A1A'
+  protein-dark: '#A8F000'
+  track-dark: '#2C2C2E'
+  gold-dark: '#FFD60A'
+  gold-soft-dark: '#332B00'
+  medal-dark: '#FFD60A'
+  on-medal-dark: '#1F1700'
+  background-light: '#F2F2F7'
+  background-element-light: '#FFFFFF'
+  raised-light: '#E9E9EE'
+  separator-light: '#D1D1D6'
+  text-light: '#000000'
+  text-secondary-light: '#5E5E63'
+  accent-light: '#C73E06'
+  on-accent-light: '#FFFFFF'
+  energy-light: '#FF5A0A'
+  protein-light: '#1E9E3A'
+  track-light: '#E5E5EA'
+  gold-light: '#946000'
+  gold-soft-light: '#FFF1CC'
+  medal-light: '#FFCC00'
+  on-medal-light: '#3D2A00'
+typography:
+  title:
+    fontFamily: 'SF Pro (system font)'
+    fontSize: '34px'
+    fontWeight: 700
+    lineHeight: '41px'
+    letterSpacing: '0.3px'
+  figure:
+    fontFamily: 'SF Pro Rounded (ui-rounded), system font on Android'
+    fontSize: '30px'
+    fontWeight: 700
+    lineHeight: '34px'
+    fontFeature: 'tnum'
+  heading:
+    fontFamily: 'SF Pro (system font)'
+    fontSize: '20px'
+    fontWeight: 700
+    lineHeight: '25px'
+  body:
+    fontFamily: 'SF Pro (system font)'
+    fontSize: '17px'
+    fontWeight: 400
+    lineHeight: '23px'
+  label:
+    fontFamily: 'SF Pro (system font)'
+    fontSize: '15px'
+    fontWeight: 600
+    lineHeight: '20px'
+  small:
+    fontFamily: 'SF Pro (system font)'
+    fontSize: '13px'
+    fontWeight: 400
+    lineHeight: '18px'
+rounded:
+  bar: '4px'
+  thumb: '10px'
+  segment: '11px'
+  image: '12px'
+  segmented: '14px'
+  field: '16px'
+  bubble: '18px'
+  card: '20px'
+  pill: '9999px'
+spacing:
+  one: '4px'
+  two: '8px'
+  three: '16px'
+  four: '24px'
+  five: '32px'
+components:
+  card:
+    backgroundColor: '{colors.background-element-dark}'
+    rounded: '{rounded.card}'
+    padding: '16px'
+  button-primary:
+    backgroundColor: '{colors.accent-dark}'
+    textColor: '{colors.on-accent-dark}'
+    typography: '{typography.label}'
+    rounded: '{rounded.pill}'
+    padding: '0 24px'
+    height: '52px'
+  button-primary-disabled:
+    backgroundColor: '{colors.raised-dark}'
+    textColor: '{colors.text-secondary-dark}'
+  button-quiet:
+    textColor: '{colors.accent-dark}'
+    typography: '{typography.label}'
+    height: '44px'
+  chip-on-page:
+    backgroundColor: '{colors.background-element-dark}'
+    textColor: '{colors.text-dark}'
+    typography: '{typography.label}'
+    rounded: '{rounded.pill}'
+    padding: '0 16px'
+    height: '44px'
+  chip-on-card:
+    backgroundColor: '{colors.raised-dark}'
+    textColor: '{colors.text-dark}'
+    typography: '{typography.label}'
+    rounded: '{rounded.pill}'
+    height: '44px'
+  chip-selected:
+    backgroundColor: '{colors.accent-dark}'
+    textColor: '{colors.on-accent-dark}'
+  field:
+    backgroundColor: '{colors.background-element-dark}'
+    textColor: '{colors.text-dark}'
+    rounded: '{rounded.field}'
+    padding: '0 16px'
+    height: '56px'
+  field-on-card:
+    backgroundColor: '{colors.raised-dark}'
+  segmented-on-card:
+    backgroundColor: '{colors.raised-dark}'
+    rounded: '{rounded.segmented}'
+    padding: '3px'
+  segmented-selected:
+    backgroundColor: '{colors.accent-dark}'
+    textColor: '{colors.on-accent-dark}'
+    rounded: '{rounded.segment}'
+    height: '44px'
+  round-button:
+    backgroundColor: '{colors.background-element-dark}'
+    rounded: '{rounded.pill}'
+    size: '44px'
+  round-button-send:
+    backgroundColor: '{colors.accent-dark}'
+    rounded: '{rounded.pill}'
+    size: '44px'
+  ring-energy:
+    backgroundColor: '{colors.energy-dark}'
+    size: '148px'
+  ring-protein:
+    backgroundColor: '{colors.protein-dark}'
+    size: '148px'
+  medal-earned:
+    backgroundColor: '{colors.medal-dark}'
+    textColor: '{colors.on-medal-dark}'
+    rounded: '{rounded.pill}'
+    size: '52px'
+  days-logged-chip:
+    backgroundColor: '{colors.gold-soft-dark}'
+    textColor: '{colors.gold-dark}'
+    typography: '{typography.label}'
+    rounded: '{rounded.pill}'
+    height: '36px'
+  message-mine:
+    backgroundColor: '{colors.accent-dark}'
+    textColor: '{colors.on-accent-dark}'
+    rounded: '{rounded.bubble}'
+    padding: '10px 16px'
+  message-theirs:
+    backgroundColor: '{colors.background-element-dark}'
+    textColor: '{colors.text-dark}'
+    rounded: '{rounded.bubble}'
+    padding: '10px 16px'
+  celebration-banner:
+    backgroundColor: '{colors.medal-dark}'
+    textColor: '{colors.on-medal-dark}'
+    rounded: '{rounded.card}'
+    padding: '16px'
+---
+
+# Design System: Howzit: Health Coach
+
+Values are iOS points, written as px for tooling. Every colour token exists
+in a light and a dark form under the same name in `src/constants/theme.ts`.
+Component tokens above reference the dark form. In light mode the same
+component takes the light form of each token.
+
+## Overview
+
+**Creative North Star: "The Coach on the Dashboard"**
+
+Howzit looks like the fitness app people already know, on purpose. The owner
+chose the category-standard look over unusual directions: a black ground in
+dark mode, the system's grouped greys in light mode, two bright rings and
+rounded cards. The work is to execute that norm well. Apple Fitness is the
+craft bar.
+
+What sets it apart is the coach. Its latest reply sits in the first card on
+Today, and the message box is pinned to the bottom of the screen. A person
+says what they ate, the coach logs it, and the rings sweep to the new value.
+There are no forms and no food search on the home screen.
+
+Rewards are counts that only grow. Days logged, wins, levels and badges fill
+in with medal yellow. Nothing marks a missed day, and there is no streak
+anywhere in the app.
+
+**Key Characteristics:**
+
+- Black ground in dark, grouped grey in light, rounded cards on top.
+- Two rings, orange for energy and green for protein.
+- Orange is also the accent for buttons, links, the selected tab and the
+  coach's name.
+- Medal yellow fills earned things and nothing else.
+- Numbers in the rounded system face with tabular figures.
+- System glyphs (SF Symbols) on iOS, native tabs, system switches and
+  alerts.
+
+## Colors
+
+Neutral system greys carry the screen. Three saturated hues each own one
+meaning.
+
+### Primary
+
+- **Ember Orange** (`accent`, #FF7A2E dark, #C73E06 light): buttons, links,
+  quiet buttons, the selected tab, selected segments and chips, the user's
+  own message bubbles, the switch track and the coach's name. Text on it
+  uses `onAccent` (#1A0A00 dark, #FFFFFF light). The light value is darker
+  so white text clears 4.5:1.
+- **Energy Orange** (`energy`, #FF6A1A dark, #FF5A0A light): the energy ring
+  and energy bars. A graphic colour that clears 3:1, never used for text.
+
+### Secondary
+
+- **Protein Green** (`protein`, #A8F000 dark, #1E9E3A light): the protein
+  ring and protein bars. A graphic colour, never used for text.
+
+### Tertiary
+
+- **Medal Yellow** (`medal`, #FFD60A dark, #FFCC00 light): fills earned
+  wins, earned badges, the level bar, ticked plan items and the celebration
+  banner. Content on it uses `onMedal` (#1F1700 dark, #3D2A00 light).
+- **Gold** (`gold`, #FFD60A dark, #946000 light): the text-safe form of the
+  medal hue, for counts of earned things such as "3 of 4" and "12 days
+  logged". It sits on `goldSoft` (#332B00 dark, #FFF1CC light) in the days
+  logged chip.
+
+### Neutral
+
+- **Ground** (`background`, #000000 dark, #F2F2F7 light): the page, the tab
+  bar and the edge fades.
+- **Card Grey** (`backgroundElement`, #1C1C1E dark, #FFFFFF light): cards,
+  and controls that sit on the page background.
+- **Raised Grey** (`raised`, #2C2C2E dark, #E9E9EE light): controls that sit
+  on a card, such as fields, time chips, segmented tracks and the icon
+  badges in log rows. Also the disabled primary button.
+- **Track** (`track`, #2C2C2E dark, #E5E5EA light): empty progress tracks,
+  unearned medal outlines, empty bars and the onboarding progress track.
+- **Separator** (`separator`, #38383A dark, #D1D1D6 light): hairlines
+  between log rows.
+- **Ink** (`text`, #FFFFFF dark, #000000 light) and **Muted Ink**
+  (`textSecondary`, #A1A1A8 dark, #5E5E63 light): primary and secondary
+  text. Training bars are drawn in `text`, since training has no hue of its
+  own.
+
+### Named Rules
+
+**The One Meaning Rule.** Orange means energy or action, green means
+protein, yellow means earned. A hue never borrows another's meaning.
+
+**The Earned Only Rule.** `medal` and `gold` appear only on things the
+person has earned or counts of them. Nothing unearned is ever yellow.
+
+**The Step Away Rule.** A control is one step lighter than whatever it sits
+on. On the page background it uses `backgroundElement`. On a card it uses
+`raised`.
+
+## Typography
+
+**Body Font:** the system face (SF Pro on iOS, Roboto on Android).
+**Number Font:** the rounded cut of the system face (`ui-rounded`) with
+tabular figures, so ring values do not jitter as they change. Android has
+no rounded cut and keeps the default face.
+
+Every role scales with Dynamic Type. `maxFontSizeMultiplier` caps appear only
+inside fixed-size boxes: 1.3 inside the 148pt rings and 1.25 on the message
+box.
+
+### Hierarchy
+
+- **Title** (700, 34/41, 0.3 tracking): the onboarding questions. On the
+  four tabs the title is the system's own large title in the navigation
+  bar, which shrinks into the bar as the page scrolls.
+- **Figure** (700, 30/34, rounded, tabular): the headline number inside a
+  ring, planned meal totals and onboarding targets.
+- **Heading** (700, 20/25): section and card headings such as "Food" and
+  "Badges".
+- **Body** (400, 17/23): coach replies, log titles, explanatory text.
+- **Label** (600, 15/20): button text, chips, segment labels, the "Coach"
+  name, earned counts.
+- **Small** (400, 13/18): details under a row, chart axes, captions.
+
+### Named Rules
+
+**The Rounded Number Rule.** A headline figure uses the `figure` role. A
+smaller figure that stands on its own, such as "2 of 4" or "125 min", takes
+the `numeric` prop for the same rounded face. Numbers inside a sentence keep
+the plain system face.
+
+**The Cap Only In A Box Rule.** Text grows with Dynamic Type. Cap it only
+where it sits inside a box of fixed size.
+
+## Layout
+
+A single scrolling column. A tab screen pads 16pt at the sides, in line
+with the system's large title, and stacks its sections 24pt apart.
+Onboarding pads 24pt (`four`). Inside a card the default padding is 16pt
+(`three`) and the default gap is 4pt (`one`). Cards with several parts
+widen their gap to 16pt. A section heading sits 8pt (`two`) above its card.
+
+Today runs in a fixed order: the date, coach note, the two rings side by
+side in one card, food log, training and weight, events coming up, plan,
+then wins with the level bar. The previous and next day buttons sit in the
+navigation bar. The composer is docked under the scroll view and rides up
+with the keyboard. Content blurs away under the navigation bar, which is
+the system's doing, and a 24pt fade in the background colour softens it
+above the composer.
+
+The four tabs (Today, Coach, Progress, Profile) are native tabs with SF
+Symbols, tinted with the accent. Every tap target is at least 44pt. At
+font scales over 1.3 the four win medallions wrap two by two.
+
+## Elevation & Depth
+
+Flat, with tonal layering. Depth comes from the three greys: `background`,
+then `backgroundElement`, then `raised`. Cards have no border and no
+shadow.
+
+**Shadow Vocabulary:** one shadow in the app, on the celebration banner
+(`#000` at 0.18 opacity, 12pt radius, 0 4pt offset, Android elevation 6).
+It floats over every tab, so it is the only thing that needs lifting.
+
+**The Tonal Step Rule.** Show depth by stepping up a grey. Never add a
+shadow or a border to a card.
+
+## Shapes
+
+Soft, continuous corners (`borderCurve: 'continuous'` on cards and the
+segmented control). Cards are 20pt. Fields, options and the onboarding
+notes box are 16pt. Message bubbles are 18pt with the corner nearest the
+sender tightened to 6pt. Every button, chip, round icon button, medal and
+tick is a full pill or circle, with a radius of half its height. Progress
+bars and chart bars are 4pt, the onboarding track 3pt. Photo thumbnails are
+10pt and sent photos 12pt.
+
+Rings are 148pt with a 16pt stroke and round caps. The track is the ring's
+own colour at 20% opacity, and the fill starts at twelve o'clock.
+
+## Components
+
+### Cards
+
+The grouped container for everything. `backgroundElement`, 20pt continuous
+corners, 16pt padding, no border. The coach note is a card that opens the
+Coach tab on tap, with "Coach" in accent label type and a chevron.
+
+### Buttons
+
+- **Primary:** accent fill, `onAccent` label text, 52pt tall, pill shaped,
+  24pt side padding. Pressed drops to 50% opacity. Disabled turns `raised`
+  with `textSecondary` text, never a faded orange.
+- **Quiet:** accent label text with no fill, 44pt tall, aligned with the
+  text around it.
+- **Round icon buttons:** 44pt circles. `backgroundElement` with a
+  `textSecondary` glyph for plus, microphone and day arrows. Send is an
+  accent circle with an `onAccent` arrow. The microphone turns accent while
+  dictating.
+
+### Chips
+
+44pt pills with label text. On the page they use `backgroundElement`, on a
+card `raised`. Selected chips take the accent fill with `onAccent` text.
+Starter chips above the composer scroll sideways out to the screen edges.
+
+### Inputs
+
+- **Field:** a small `textSecondary` label above a 56pt box with 16pt
+  corners and 20pt input text, plus an optional unit. The box uses
+  `backgroundElement` on the page and `raised` on a card.
+- **Composer:** a 44pt pill text box that grows to 140pt, flanked by the
+  plus button and a single slot for the microphone or send.
+- **Segmented control:** a 14pt track with 3pt inset holding 44pt segments
+  of 11pt radius. The selected segment is accent with `onAccent` text. On a
+  card the track is `raised`.
+- **Option:** a 60pt card-coloured row with a 2pt border that turns accent
+  when selected.
+- **Switch:** the system switch with an accent track.
+
+### Lists
+
+Log rows sit in one card with no vertical padding. Each row has a 32pt
+`raised` circle holding a `textSecondary` glyph, then a title and a small
+detail. Rows are at least 56pt tall. Hairline separators start at the text,
+as in a system list. Pressed rows drop to 50% opacity. Plan items are one
+card each with a 30pt tick circle: a `textSecondary` outline when open, a
+medal fill with a check when done, and the title struck through.
+
+### Rings (signature)
+
+The energy and protein rings share one card. Each holds the amount left in
+`figure` type and the unit with "left" or "over" in `small` type. Under the
+ring sit the label and "2350 of 8800 kJ". VoiceOver reads the whole gauge
+as one sentence. The fill sweeps over 700ms with an exponential ease out
+when the coach logs something.
+
+### Wins, level and badges
+
+Four 52pt medallions: earned ones are medal-filled with an `onMedal` glyph,
+unearned ones a 2pt `track` outline with a `textSecondary` glyph. A newly
+earned medallion pops to 1.25 and springs back, with a success haptic. The
+level bar is 8pt tall, `track` with a medal fill. Badges are 40pt circles,
+medal with a check when earned, `track` with a lock when not, plus "3/10"
+progress. The days logged chip is a 36pt `goldSoft` pill with `gold` text.
+
+### Messages
+
+Bubbles of at most 85% width with 18pt corners. The person's are accent on
+the right. The coach's are `backgroundElement` on the left. Three pulsing
+dots stand in while a reply is on its way. In a coach reply, paragraphs sit
+8pt apart and a short label opening a line ("Sat 19:", "Protein:") is set
+in 600 weight, so a plan or a review scans as a list.
+
+### Charts
+
+Bar charts are 120pt tall with 3pt gaps and 4pt corners. An unfinished day
+is drawn at 40% opacity so a morning does not look like a day of eating too
+little. A dashed target line sits at 50% opacity in `text`. Weight uses a
+3pt line with 4pt dots and the range labelled on the left. Each chart is
+read out as one summary sentence.
+
+### Celebration
+
+A medal-yellow banner that drops in under the status bar when a badge,
+level or day milestone is earned while the app is open. It holds a 40pt
+`onMedal` circle and a title and detail in `onMedal`, stays 4.5 seconds and
+dismisses on tap.
+
+## Do's and Don'ts
+
+### Do:
+
+- **Do** put a control on `backgroundElement` when it sits on the page and
+  on `raised` when it sits on a card.
+- **Do** use `energy` (#FF6A1A dark, #FF5A0A light) and `protein` (#A8F000
+  dark, #1E9E3A light) only as graphic colours, and `accent` for text and
+  controls.
+- **Do** use `medal` for fills of earned things and `gold` for text about
+  them.
+- **Do** set headline numbers in the `figure` role with tabular figures.
+- **Do** let text scale with Dynamic Type, and cap it only inside a box of
+  fixed size.
+- **Do** keep every tap target at least 44pt and give every ring, medal and
+  chart a VoiceOver label.
+- **Do** use SF Symbols on iOS through the `Icon` component, so screen
+  glyphs match the tab bar.
+
+### Don't:
+
+- **Don't** show a streak, a broken run or anything that remarks on a
+  missed day.
+- **Don't** colour anything unearned with `medal` or `gold`.
+- **Don't** fade the accent to show a disabled button. Use `raised` with
+  `textSecondary` text.
+- **Don't** add borders or shadows to cards. The celebration banner is the
+  only shadow.
+- **Don't** add a second accent hue or give training its own colour without
+  a deliberate system change.

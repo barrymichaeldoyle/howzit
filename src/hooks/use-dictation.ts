@@ -1,0 +1,122 @@
+import {
+  ExpoSpeechRecognitionModule,
+  useSpeechRecognitionEvent,
+} from 'expo-speech-recognition'
+import { useRef, useState } from 'react'
+
+const FALLBACK_LANGUAGE = 'en-US'
+
+function deviceLanguage(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().locale
+  } catch {
+    return FALLBACK_LANGUAGE
+  }
+}
+
+function join(before: string, spoken: string): string {
+  if (before.trim() === '') {
+    return spoken
+  }
+  return spoken === '' ? before : `${before.trimEnd()} ${spoken}`
+}
+
+/**
+ * Speech to text for the message box. While listening, `onText` receives
+ * the text from before dictation started with the words heard so far added
+ * to the end. The speech is recognised by the phone's own service, so no
+ * audio is sent to Howzit.
+ */
+export function useDictation(onText: (text: string) => void) {
+  const [listening, setListening] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  // Text that is settled: what was typed before, plus finished phrases.
+  const settled = useRef('')
+  const language = useRef(deviceLanguage())
+  // Set once the message has been sent, so late results are dropped.
+  const discarded = useRef(false)
+
+  const begin = () => {
+    ExpoSpeechRecognitionModule.start({
+      lang: language.current,
+      interimResults: true,
+      // Keeps listening through pauses, until the person taps stop.
+      continuous: true,
+      addsPunctuation: true,
+      iosTaskHint: 'dictation',
+    })
+  }
+
+  useSpeechRecognitionEvent('start', () => setListening(true))
+  useSpeechRecognitionEvent('end', () => setListening(false))
+  useSpeechRecognitionEvent('result', (event) => {
+    if (discarded.current) {
+      return
+    }
+    const spoken = event.results[0]?.transcript ?? ''
+    const text = join(settled.current, spoken)
+    if (event.isFinal) {
+      settled.current = text
+    }
+    onText(text)
+  })
+  useSpeechRecognitionEvent('error', (event) => {
+    setListening(false)
+    switch (event.error) {
+      case 'aborted':
+      case 'no-speech':
+        // Stopping, or saying nothing, is not a fault worth a message.
+        return
+      case 'language-not-supported':
+        if (language.current !== FALLBACK_LANGUAGE) {
+          language.current = FALLBACK_LANGUAGE
+          begin()
+          return
+        }
+        setError('Dictation is not available in your language.')
+        return
+      case 'not-allowed':
+        setError(
+          'Allow the microphone and speech recognition for Howzit in Settings to dictate.',
+        )
+        return
+      default:
+        setError('Dictation stopped. Tap the microphone to try again.')
+    }
+  })
+
+  const start = async (current: string) => {
+    setError(null)
+    if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
+      setError('Dictation is not available on this phone.')
+      return
+    }
+    const permission =
+      await ExpoSpeechRecognitionModule.requestPermissionsAsync()
+    if (!permission.granted) {
+      setError(
+        'Allow the microphone and speech recognition for Howzit in Settings to dictate.',
+      )
+      return
+    }
+    settled.current = current
+    discarded.current = false
+    begin()
+  }
+
+  const stop = () => {
+    if (listening) {
+      ExpoSpeechRecognitionModule.stop()
+    }
+  }
+
+  /** Stops listening and throws away anything not yet delivered. */
+  const discard = () => {
+    discarded.current = true
+    if (listening) {
+      ExpoSpeechRecognitionModule.abort()
+    }
+  }
+
+  return { listening, error, start, stop, discard }
+}

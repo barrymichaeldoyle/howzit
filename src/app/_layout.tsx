@@ -1,0 +1,52 @@
+import { ClerkProvider, useAuth } from '@clerk/expo'
+import { tokenCache } from '@clerk/expo/token-cache'
+import { ConvexReactClient } from 'convex/react'
+import { ConvexProviderWithClerk } from 'convex/react-clerk'
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
+import { useColorScheme } from 'react-native'
+import { startCrashReports, withCrashReports } from '@/lib/sentry'
+
+startCrashReports()
+
+function requireEnv(name: string, value: string | undefined): string {
+  if (value === undefined || value === '') {
+    throw new Error(`${name} is not set. Copy .env.example to .env.local.`)
+  }
+  return value
+}
+
+// Metro inlines EXPO_PUBLIC_ values only when they are read by their full
+// name, so these cannot be looked up dynamically.
+const clerkKey = requireEnv(
+  'EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY',
+  process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY,
+)
+const convex = new ConvexReactClient(
+  requireEnv('EXPO_PUBLIC_CONVEX_URL', process.env.EXPO_PUBLIC_CONVEX_URL),
+  { unsavedChangesWarning: false },
+)
+
+// `tokenCache` is undefined on web. Under `exactOptionalPropertyTypes` the
+// prop has to be absent in that case, not explicitly undefined.
+const cache = tokenCache === undefined ? {} : { tokenCache }
+
+function RootLayout() {
+  const scheme = useColorScheme()
+  return (
+    <ClerkProvider publishableKey={clerkKey} {...cache}>
+      {/* The provider takes the hook itself and calls it internally. */}
+      {/* oxlint-disable-next-line react-hooks/hooks */}
+      <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
+        <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="plus" options={{ presentation: 'modal' }} />
+          </Stack>
+        </ThemeProvider>
+      </ConvexProviderWithClerk>
+    </ClerkProvider>
+  )
+}
+
+// Reports a render error that reaches the root, then lets it carry on to
+// the error screen.
+export default withCrashReports(RootLayout)

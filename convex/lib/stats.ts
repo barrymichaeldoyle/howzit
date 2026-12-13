@@ -1,0 +1,82 @@
+import type { Id } from '../_generated/dataModel'
+import type { MutationCtx } from '../_generated/server'
+
+/**
+ * Rebuilds the one-row summary of a day from what is logged on it. Call it
+ * after every write to `entries`, `workouts` or `weights`, for each day the
+ * write touched. The game layer reads these rows and nothing else.
+ */
+export async function refreshDay(
+  ctx: MutationCtx,
+  profileId: Id<'profiles'>,
+  day: string,
+): Promise<void> {
+  const profile = await ctx.db.get(profileId)
+  const existing = await ctx.db
+    .query('dayStats')
+    .withIndex('by_profile_and_day', (q) =>
+      q.eq('profileId', profileId).eq('day', day),
+    )
+    .unique()
+  const entries = await ctx.db
+    .query('entries')
+    .withIndex('by_profile_and_day', (q) =>
+      q.eq('profileId', profileId).eq('day', day),
+    )
+    .take(200)
+  const workouts = await ctx.db
+    .query('workouts')
+    .withIndex('by_profile_and_day', (q) =>
+      q.eq('profileId', profileId).eq('day', day),
+    )
+    .take(50)
+  const weight = await ctx.db
+    .query('weights')
+    .withIndex('by_profile_and_day', (q) =>
+      q.eq('profileId', profileId).eq('day', day),
+    )
+    .first()
+  const weighed = weight !== null
+
+  if (
+    profile === null ||
+    (entries.length === 0 && workouts.length === 0 && !weighed)
+  ) {
+    if (existing !== null) {
+      await ctx.db.delete(existing._id)
+    }
+    return
+  }
+
+  let energyKj = 0
+  let proteinG = 0
+  for (const entry of entries) {
+    energyKj += entry.energyKj
+    proteinG += entry.proteinG
+  }
+  let minutes = 0
+  for (const workout of workouts) {
+    minutes += workout.minutes
+  }
+  const stat = {
+    profileId,
+    day,
+    energyKj,
+    proteinG,
+    entries: entries.length,
+    workouts: workouts.length,
+    minutes,
+    weighed,
+    ...(profile.targetEnergyKj === undefined
+      ? {}
+      : { targetEnergyKj: profile.targetEnergyKj }),
+    ...(profile.targetProteinG === undefined
+      ? {}
+      : { targetProteinG: profile.targetProteinG }),
+  }
+  if (existing === null) {
+    await ctx.db.insert('dayStats', stat)
+  } else {
+    await ctx.db.replace(existing._id, stat)
+  }
+}

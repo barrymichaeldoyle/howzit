@@ -1,0 +1,172 @@
+import { ConvexError, v } from 'convex/values'
+import { query } from './_generated/server'
+import { findProfile } from './lib/auth'
+import { daysEnding, isDay } from './lib/day'
+
+const MAX_RANGE_DAYS = 35
+
+function requireDay(day: string) {
+  if (!isDay(day)) {
+    throw new ConvexError('Day must be YYYY-MM-DD')
+  }
+}
+
+/** Everything logged on one day, with totals, for the Today screen. */
+export const get = query({
+  args: { day: v.string() },
+  handler: async (ctx, args) => {
+    requireDay(args.day)
+    const profile = await findProfile(ctx)
+    if (profile === null) {
+      return null
+    }
+    const entries = await ctx.db
+      .query('entries')
+      .withIndex('by_profile_and_day', (q) =>
+        q.eq('profileId', profile._id).eq('day', args.day),
+      )
+      .take(200)
+    const workouts = await ctx.db
+      .query('workouts')
+      .withIndex('by_profile_and_day', (q) =>
+        q.eq('profileId', profile._id).eq('day', args.day),
+      )
+      .take(50)
+    const weight = await ctx.db
+      .query('weights')
+      .withIndex('by_profile_and_day', (q) =>
+        q.eq('profileId', profile._id).eq('day', args.day),
+      )
+      .unique()
+    const health = await ctx.db
+      .query('healthDays')
+      .withIndex('by_profile_and_day', (q) =>
+        q.eq('profileId', profile._id).eq('day', args.day),
+      )
+      .unique()
+    const lifts = await ctx.db
+      .query('lifts')
+      .withIndex('by_profile_and_day', (q) =>
+        q.eq('profileId', profile._id).eq('day', args.day),
+      )
+      .take(40)
+
+    let energyKj = 0
+    let proteinG = 0
+    // Null until an entry carries the figure. Older entries do not.
+    let satFatG: number | null = null
+    let fibreG: number | null = null
+    for (const entry of entries) {
+      energyKj += entry.energyKj
+      proteinG += entry.proteinG
+      if (entry.satFatG !== undefined) {
+        satFatG = (satFatG ?? 0) + entry.satFatG
+      }
+      if (entry.fibreG !== undefined) {
+        fibreG = (fibreG ?? 0) + entry.fibreG
+      }
+    }
+    let burnedKj = 0
+    let minutes = 0
+    for (const workout of workouts) {
+      burnedKj += workout.energyKj
+      minutes += workout.minutes
+    }
+    return {
+      entries,
+      workouts,
+      lifts,
+      health:
+        health === null
+          ? null
+          : {
+              activeKj: health.activeKj ?? null,
+              steps: health.steps ?? null,
+              sleepMinutes: health.sleepMinutes ?? null,
+            },
+      energyKj,
+      proteinG,
+      satFatG,
+      fibreG,
+      burnedKj,
+      minutes,
+      weightKg: weight?.kg ?? null,
+    }
+  },
+})
+
+/**
+ * Totals for each of the `count` days ending on `last`, oldest first, for
+ * the charts on the Progress screen. Days with nothing logged are included
+ * as zeros.
+ */
+export const totals = query({
+  args: { last: v.string(), count: v.number() },
+  handler: async (ctx, args) => {
+    requireDay(args.last)
+    if (
+      !Number.isInteger(args.count) ||
+      args.count < 1 ||
+      args.count > MAX_RANGE_DAYS
+    ) {
+      throw new ConvexError(`Count must be 1 to ${MAX_RANGE_DAYS}`)
+    }
+    const days = daysEnding(args.last, args.count)
+    const byDay = new Map(
+      days.map((day) => [
+        day,
+        { day, energyKj: 0, proteinG: 0, minutes: 0, logged: false },
+      ]),
+    )
+    const profile = await findProfile(ctx)
+    const first = days[0]
+    if (profile === null || first === undefined) {
+      return [...byDay.values()]
+    }
+
+    const entries = await ctx.db
+      .query('entries')
+      .withIndex('by_profile_and_day', (q) =>
+        q.eq('profileId', profile._id).gte('day', first).lte('day', args.last),
+      )
+      .take(MAX_RANGE_DAYS * 100)
+    for (const entry of entries) {
+      const total = byDay.get(entry.day)
+      if (total !== undefined) {
+        total.energyKj += entry.energyKj
+        total.proteinG += entry.proteinG
+        total.logged = true
+      }
+    }
+    const workouts = await ctx.db
+      .query('workouts')
+      .withIndex('by_profile_and_day', (q) =>
+        q.eq('profileId', profile._id).gte('day', first).lte('day', args.last),
+      )
+      .take(MAX_RANGE_DAYS * 20)
+    for (const workout of workouts) {
+      const total = byDay.get(workout.day)
+      if (total !== undefined) {
+        total.minutes += workout.minutes
+      }
+    }
+    return [...byDay.values()]
+  },
+})
+
+/** The most recent weigh-ins, oldest first, for the weight chart. */
+export const weights = query({
+  args: {},
+  handler: async (ctx) => {
+    const profile = await findProfile(ctx)
+    if (profile === null) {
+      return []
+    }
+    const recent = await ctx.db
+      .query('weights')
+      .withIndex('by_profile_and_day', (q) => q.eq('profileId', profile._id))
+      .order('desc')
+      .take(90)
+    return recent.toReversed().map(({ day, kg }) => ({ day, kg }))
+  },
+})
