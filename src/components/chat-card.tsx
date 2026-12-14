@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Children, Fragment, isValidElement, type ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Icon, type IconName } from '@/components/icon'
 import { ThemedText } from '@/components/themed-text'
@@ -55,6 +55,29 @@ type CardRowProps = {
   chips?: ReactNode
   // Buttons, under everything else.
   children?: ReactNode
+}
+
+/**
+ * The things a card holds, on their own panel with a hairline between
+ * each, so three foods read as three and not as one long block.
+ */
+export function CardList({ children }: { children: ReactNode }) {
+  const theme = useTheme()
+  const rows = Children.toArray(children).filter(Boolean)
+  return (
+    <View style={[styles.list, { backgroundColor: theme.backgroundElement }]}>
+      {rows.map((row, index) => (
+        <Fragment key={isValidElement(row) ? row.key : String(index)}>
+          {index > 0 && (
+            <View
+              style={[styles.divider, { backgroundColor: theme.separator }]}
+            />
+          )}
+          {row}
+        </Fragment>
+      ))}
+    </View>
+  )
 }
 
 /** One thing in a card: its name, its figures and what can be done. */
@@ -189,7 +212,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  row: { flexDirection: 'row', gap: Spacing.two + 2 },
+  list: {
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
+  divider: { height: StyleSheet.hairlineWidth, marginLeft: Spacing.three },
+  row: {
+    flexDirection: 'row',
+    gap: Spacing.two + 2,
+    paddingHorizontal: Spacing.three - 4,
+    paddingVertical: Spacing.two + 2,
+  },
   words: { flex: 1, gap: 3 },
   chips: {
     flexDirection: 'row',

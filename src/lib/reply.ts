@@ -7,10 +7,17 @@ export type ReplyLine = {
   spans: ReplySpan[]
   // Set for an item in a list, which the coach opens with "- ".
   bullet: boolean
+  // The number of a step, which the coach opens with "1. ". Null otherwise.
+  step: number | null
+  // A line the coach opens with "> ": the one thing to do next, drawn as a
+  // highlighted note.
+  tip: boolean
 }
 
 const BOLD = /\*\*(?=\S)([^*\n]+?)\*\*/g
 const BULLET = /^[-•]\s+/
+const STEP = /^(\d{1,2})[.)]\s+/
+const TIP = /^>\s*/
 
 /** Splits text on `**bold**`, the one piece of markdown the coach uses. */
 export function replySpans(text: string): ReplySpan[] {
@@ -41,6 +48,11 @@ const LEAD = /^([^:.!?]{1,24}):(?=\s|$)/
  * lets the eye find a day without reading every line. It may also mark a
  * key figure bold and open list items with a dash.
  */
+/** Whether a line is drawn on its own row: a list item, a step or a tip. */
+export function standsAlone(line: ReplyLine): boolean {
+  return line.bullet || line.step !== null || line.tip
+}
+
 export function replyParagraphs(text: string): ReplyLine[][] {
   return text
     .trim()
@@ -52,10 +64,25 @@ export function replyParagraphs(text: string): ReplyLine[][] {
         .filter((line) => line !== '')
         .map((written) => {
           const bullet = BULLET.test(written)
-          const line = bullet ? written.replace(BULLET, '') : written
+          const stepped = STEP.exec(written)
+          const tip = TIP.test(written)
+          const line = bullet
+            ? written.replace(BULLET, '')
+            : stepped !== null
+              ? written.slice(stepped[0].length)
+              : tip
+                ? written.replace(TIP, '')
+                : written
           const lead = LEAD.exec(line)?.[0] ?? null
           const rest = lead === null ? line : line.slice(lead.length)
-          return { lead, rest, spans: replySpans(rest), bullet }
+          return {
+            lead,
+            rest,
+            spans: replySpans(rest),
+            bullet,
+            step: stepped === null ? null : Number(stepped[1]),
+            tip,
+          }
         }),
     )
     .filter((paragraph) => paragraph.length > 0)

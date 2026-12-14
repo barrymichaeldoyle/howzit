@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router'
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Bubble } from '@/components/bubble'
+import { Icon } from '@/components/icon'
 import { ThemedText } from '@/components/themed-text'
 import { TypingDots } from '@/components/typing-dots'
 import { Spacing } from '@/constants/theme'
@@ -8,7 +9,7 @@ import { reactionOf } from '@/convex/lib/chat'
 import { useSnug } from '@/hooks/use-snug'
 import { useTheme } from '@/hooks/use-theme'
 import { keepUnits } from '@/lib/format'
-import { replyParagraphs } from '@/lib/reply'
+import { replyParagraphs, standsAlone, type ReplyLine } from '@/lib/reply'
 
 type MessageBubbleProps = {
   role: 'user' | 'assistant'
@@ -34,11 +35,14 @@ export function MessageBubble({
   const reaction = !mine && status !== 'error' ? reactionOf(text) : null
   const shown = keepUnits(text)
   const paragraphs = mine ? [] : replyParagraphs(shown)
+  // A reply with lists, steps or tips takes the full width. Fitting it
+  // would mean measuring every row.
+  const rich = paragraphs.some((lines) => lines.some(standsAlone))
   // A photo sets the width itself.
   const snug = useSnug(
     text,
     mine ? 1 : paragraphs.length,
-    status !== 'pending' && imageUrl === null,
+    status !== 'pending' && imageUrl === null && !rich,
   )
   const fitted = snug.width === null ? undefined : { width: snug.width }
   if (reaction !== null) {
@@ -75,39 +79,42 @@ export function MessageBubble({
           </ThemedText>
         ) : (
           // One Text per paragraph, so the space between paragraphs is
-          // a small gap and not a whole empty line.
-          paragraphs.map((lines, index) => (
-            <ThemedText
-              // Paragraphs only ever grow at the end while a reply is
-              // being written, so the position is a stable key.
+          // a small gap and not a whole empty line. List items, steps and
+          // tips get rows of their own, so wrapped lines hang under the
+          // words and not under the marker.
+          paragraphs.map((lines, index) =>
+            rich ? (
               // oxlint-disable-next-line react/no-array-index-key
-              key={index}
-              themeColor={status === 'error' ? 'textSecondary' : 'text'}
-              style={fitted}
-              onTextLayout={snug.onTextLayout(index)}
-            >
-              {lines.map((line, at) => (
+              <View key={index} style={styles.block}>
+                {lines.map((line, at) => (
+                  <ReplyRow
+                    // oxlint-disable-next-line react/no-array-index-key
+                    key={at}
+                    line={line}
+                    faded={status === 'error'}
+                  />
+                ))}
+              </View>
+            ) : (
+              <ThemedText
+                // Paragraphs only ever grow at the end while a reply is
+                // being written, so the position is a stable key.
                 // oxlint-disable-next-line react/no-array-index-key
-                <Text key={at}>
-                  {at > 0 && '\n'}
-                  {line.bullet && '\u2022  '}
-                  {line.lead !== null && (
-                    <Text style={styles.lead}>{line.lead}</Text>
-                  )}
-                  {line.spans.map((span, place) =>
-                    span.bold ? (
-                      // oxlint-disable-next-line react/no-array-index-key
-                      <Text key={place} style={styles.lead}>
-                        {span.text}
-                      </Text>
-                    ) : (
-                      span.text
-                    ),
-                  )}
-                </Text>
-              ))}
-            </ThemedText>
-          ))
+                key={index}
+                themeColor={status === 'error' ? 'textSecondary' : 'text'}
+                style={fitted}
+                onTextLayout={snug.onTextLayout(index)}
+              >
+                {lines.map((line, at) => (
+                  // oxlint-disable-next-line react/no-array-index-key
+                  <Text key={at}>
+                    {at > 0 && '\n'}
+                    <LineWords line={line} />
+                  </Text>
+                ))}
+              </ThemedText>
+            ),
+          )
         ))
       )}
       {heldBack && (
@@ -125,7 +132,84 @@ export function MessageBubble({
   )
 }
 
+/** A line's label and words, with the bold parts drawn bold. */
+function LineWords({ line }: { line: ReplyLine }) {
+  return (
+    <>
+      {line.lead !== null && <Text style={styles.lead}>{line.lead}</Text>}
+      {line.spans.map((span, place) =>
+        span.bold ? (
+          // oxlint-disable-next-line react/no-array-index-key
+          <Text key={place} style={styles.lead}>
+            {span.text}
+          </Text>
+        ) : (
+          span.text
+        ),
+      )}
+    </>
+  )
+}
+
+/** One line of a rich reply: plain, a list item, a step or a tip. */
+function ReplyRow({ line, faded }: { line: ReplyLine; faded: boolean }) {
+  const theme = useTheme()
+  const tone = faded ? 'textSecondary' : 'text'
+  if (line.tip) {
+    return (
+      <View
+        style={[
+          styles.tip,
+          { backgroundColor: `${theme.accent}1F`, borderColor: theme.accent },
+        ]}
+      >
+        <Icon name="sparkles" color={theme.accent} size={16} />
+        <ThemedText themeColor={tone} style={styles.words}>
+          <LineWords line={line} />
+        </ThemedText>
+      </View>
+    )
+  }
+  if (line.bullet || line.step !== null) {
+    return (
+      <View style={styles.item}>
+        <ThemedText
+          themeColor={line.step === null ? 'textSecondary' : 'accent'}
+          numeric
+          style={[styles.marker, line.step !== null && styles.lead]}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        >
+          {line.step === null ? '\u2022' : `${line.step}.`}
+        </ThemedText>
+        <ThemedText themeColor={tone} style={styles.words}>
+          <LineWords line={line} />
+        </ThemedText>
+      </View>
+    )
+  }
+  return (
+    <ThemedText themeColor={tone}>
+      <LineWords line={line} />
+    </ThemedText>
+  )
+}
+
 const styles = StyleSheet.create({
+  block: { gap: Spacing.one },
+  item: { flexDirection: 'row', gap: Spacing.two },
+  marker: { minWidth: 16 },
+  words: { flex: 1 },
+  tip: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.two,
+    borderLeftWidth: 3,
+    borderRadius: 10,
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.two + 2,
+    marginVertical: 2,
+  },
   image: { width: 220, height: 220, borderRadius: 12 },
   lead: { fontWeight: 600 },
   // Under the right-hand end of the person's bubble, closer than the gap

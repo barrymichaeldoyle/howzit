@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -10,6 +10,7 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Fade } from '@/components/fade'
+import { HideKeyboard } from '@/components/hide-keyboard'
 import { LoggedCard } from '@/components/logged-card'
 import { PlanCard, WeightCard, WorkoutCard } from '@/components/saved-cards'
 import { Composer } from '@/components/composer'
@@ -108,6 +109,11 @@ export default function CoachScreen() {
       edges={keyboardVisible ? [] : ['bottom']}
       style={[styles.screen, { backgroundColor: theme.background }]}
     >
+      <Stack.Screen
+        options={{
+          headerRight: () => (keyboardVisible ? <HideKeyboard /> : null),
+        }}
+      />
       <KeyboardAvoidingView
         style={styles.screen}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}

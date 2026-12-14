@@ -19,6 +19,7 @@ import { LogList } from '@/components/log-list'
 import { PlanList, type PlanItem } from '@/components/plan-list'
 import { WeekRecapCard } from '@/components/week-recap'
 import { HealthPrompt } from '@/components/health-prompt'
+import { HideKeyboard } from '@/components/hide-keyboard'
 import { LifestylePrompt } from '@/components/lifestyle-prompt'
 import { offersLifestyle } from '@/convex/lib/person'
 import { HealthTiles } from '@/components/health-tiles'
@@ -444,6 +445,7 @@ export default function TodayScreen() {
   const removeLift = useRemoveLift()
   const events = useEvents(today)
   const removeEvent = useRemoveEvent()
+  const keyboardVisible = useKeyboardVisible()
 
   if (profile === undefined || profile === null) {
     return <Screen titled>{null}</Screen>
@@ -518,30 +520,35 @@ export default function TodayScreen() {
                 : back === -1
                   ? 'Tomorrow'
                   : dayLabel(shown),
-          headerRight: () => (
-            <View style={styles.arrows}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Previous day"
-                onPress={() => setBack(back + 1)}
-                hitSlop={8}
-                style={styles.arrow}
-              >
-                <Icon name="back" color={theme.text} size={22} />
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Next day"
-                accessibilityState={{ disabled: back === -DAYS_AHEAD }}
-                disabled={back === -DAYS_AHEAD}
-                onPress={() => setBack(back - 1)}
-                hitSlop={8}
-                style={[styles.arrow, back === -DAYS_AHEAD && styles.dimmed]}
-              >
-                <Icon name="forward" color={theme.text} size={22} />
-              </Pressable>
-            </View>
-          ),
+          headerRight: () =>
+            // While typing, the day arrows give way to a way out of the
+            // keyboard.
+            keyboardVisible ? (
+              <HideKeyboard />
+            ) : (
+              <View style={styles.arrows}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Previous day"
+                  onPress={() => setBack(back + 1)}
+                  hitSlop={8}
+                  style={styles.arrow}
+                >
+                  <Icon name="back" color={theme.text} size={22} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Next day"
+                  accessibilityState={{ disabled: back === -DAYS_AHEAD }}
+                  disabled={back === -DAYS_AHEAD}
+                  onPress={() => setBack(back - 1)}
+                  hitSlop={8}
+                  style={[styles.arrow, back === -DAYS_AHEAD && styles.dimmed]}
+                >
+                  <Icon name="forward" color={theme.text} size={22} />
+                </Pressable>
+              </View>
+            ),
         }}
       />
       {Math.abs(back) <= 1 && (

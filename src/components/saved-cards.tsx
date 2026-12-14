@@ -6,6 +6,7 @@ import {
   CardAction,
   CardChip,
   CardGone,
+  CardList,
   CardRow,
   ChatCard,
   DayTile,
@@ -68,49 +69,51 @@ export function WorkoutCard({ workouts }: { workouts: Workout[] }) {
   }
   return (
     <ChatCard heading="Training logged" hue={theme.training} icon="dumbbell">
-      {workouts.map((workout) => {
-        const added =
-          profile?.targetEnergyKj === undefined
-            ? 0
-            : dayCreditKj([workout], {
-                averageKj: profile.targetEnergyKj,
-                weightKg: profile.weightKg,
-              })
-        return (
-          <CardRow
-            key={workout._id}
-            title={workout.description}
-            chips={
-              <>
-                {workout.minutes > 0 && (
-                  <CardChip icon="dumbbell" hue={theme.training}>
-                    {`${workout.minutes} min`}
-                  </CardChip>
-                )}
-                {workout.energyKj > 0 && (
-                  <CardChip icon="flame" hue={theme.energy}>
-                    {`About ${formatEnergy(workout.energyKj, unit)}`}
-                  </CardChip>
-                )}
-                {added > 0 && (
-                  <CardChip icon="plus" hue={theme.protein}>
-                    {`${formatEnergy(added, unit)} to the day's target`}
-                  </CardChip>
-                )}
-              </>
-            }
-          >
-            <CardAction
-              quiet
-              label="Remove"
-              hint={`Remove ${workout.description} from your log`}
-              onPress={() =>
-                void run(() => removeWorkout({ workoutId: workout._id }))
+      <CardList>
+        {workouts.map((workout) => {
+          const added =
+            profile?.targetEnergyKj === undefined
+              ? 0
+              : dayCreditKj([workout], {
+                  averageKj: profile.targetEnergyKj,
+                  weightKg: profile.weightKg,
+                })
+          return (
+            <CardRow
+              key={workout._id}
+              title={workout.description}
+              chips={
+                <>
+                  {workout.minutes > 0 && (
+                    <CardChip icon="dumbbell" hue={theme.training}>
+                      {`${workout.minutes} min`}
+                    </CardChip>
+                  )}
+                  {workout.energyKj > 0 && (
+                    <CardChip icon="flame" hue={theme.energy}>
+                      {`About ${formatEnergy(workout.energyKj, unit)}`}
+                    </CardChip>
+                  )}
+                  {added > 0 && (
+                    <CardChip icon="plus" hue={theme.protein}>
+                      {`${formatEnergy(added, unit)} to the day's target`}
+                    </CardChip>
+                  )}
+                </>
               }
-            />
-          </CardRow>
-        )
-      })}
+            >
+              <CardAction
+                quiet
+                label="Remove"
+                hint={`Remove ${workout.description} from your log`}
+                onPress={() =>
+                  void run(() => removeWorkout({ workoutId: workout._id }))
+                }
+              />
+            </CardRow>
+          )
+        })}
+      </CardList>
       <CardError>{error}</CardError>
     </ChatCard>
   )
@@ -149,63 +152,67 @@ export function PlanCard({ plans }: { plans: Plan[] }) {
   const ordered = [...plans].sort((a, b) => a.day.localeCompare(b.day))
   return (
     <ChatCard heading="In your plan" hue={theme.planned} icon="calendar">
-      {ordered.map((plan) => {
-        const [weekday = '', date = ''] = dayLabel(plan.day).split(' ')
-        const when = plan.day === today ? 'Today' : dayLabel(plan.day)
-        return (
-          <CardRow
-            key={plan._id}
-            title={plan.title}
-            lead={<DayTile weekday={weekday} date={date} hue={theme.planned} />}
-            detail={plan.done ? `${when}, done` : when}
-            chips={
-              plan.kind === 'workout' ? (
-                plan.minutes > 0 && (
-                  <CardChip icon="dumbbell" hue={theme.training}>
-                    {`${plan.minutes} min`}
-                  </CardChip>
+      <CardList>
+        {ordered.map((plan) => {
+          const [weekday = '', date = ''] = dayLabel(plan.day).split(' ')
+          const when = plan.day === today ? 'Today' : dayLabel(plan.day)
+          return (
+            <CardRow
+              key={plan._id}
+              title={plan.title}
+              lead={
+                <DayTile weekday={weekday} date={date} hue={theme.planned} />
+              }
+              detail={plan.done ? `${when}, done` : when}
+              chips={
+                plan.kind === 'workout' ? (
+                  plan.minutes > 0 && (
+                    <CardChip icon="dumbbell" hue={theme.training}>
+                      {`${plan.minutes} min`}
+                    </CardChip>
+                  )
+                ) : (
+                  <>
+                    {plan.energyKj > 0 && (
+                      <CardChip icon="flame" hue={theme.energy}>
+                        {`About ${formatEnergy(plan.energyKj, unit)}`}
+                      </CardChip>
+                    )}
+                    {plan.proteinG > 0 && (
+                      <CardChip icon="protein" hue={theme.protein}>
+                        {`${Math.round(plan.proteinG)} g protein`}
+                      </CardChip>
+                    )}
+                  </>
                 )
-              ) : (
-                <>
-                  {plan.energyKj > 0 && (
-                    <CardChip icon="flame" hue={theme.energy}>
-                      {`About ${formatEnergy(plan.energyKj, unit)}`}
-                    </CardChip>
-                  )}
-                  {plan.proteinG > 0 && (
-                    <CardChip icon="protein" hue={theme.protein}>
-                      {`${Math.round(plan.proteinG)} g protein`}
-                    </CardChip>
-                  )}
-                </>
-              )
-            }
-          >
-            {acts && !plan.done && plan.day <= today && (
-              <CardAction
-                label="Done"
-                hint={`Tick off ${plan.title} and log it`}
-                onPress={() =>
-                  void run(async () => {
-                    await complete({ planId: plan._id, today })
-                    void Haptics.notificationAsync(
-                      Haptics.NotificationFeedbackType.Success,
-                    )
-                  })
-                }
-              />
-            )}
-            {acts && (
-              <CardAction
-                quiet
-                label="Remove"
-                hint={`Remove ${plan.title} from your plan`}
-                onPress={() => void run(() => remove({ planId: plan._id }))}
-              />
-            )}
-          </CardRow>
-        )
-      })}
+              }
+            >
+              {acts && !plan.done && plan.day <= today && (
+                <CardAction
+                  label="Done"
+                  hint={`Tick off ${plan.title} and log it`}
+                  onPress={() =>
+                    void run(async () => {
+                      await complete({ planId: plan._id, today })
+                      void Haptics.notificationAsync(
+                        Haptics.NotificationFeedbackType.Success,
+                      )
+                    })
+                  }
+                />
+              )}
+              {acts && (
+                <CardAction
+                  quiet
+                  label="Remove"
+                  hint={`Remove ${plan.title} from your plan`}
+                  onPress={() => void run(() => remove({ planId: plan._id }))}
+                />
+              )}
+            </CardRow>
+          )
+        })}
+      </CardList>
       {!acts && (
         <ThemedText type="small" themeColor="textSecondary">
           Tick these off or remove them on Today.
@@ -282,30 +289,34 @@ export function WeightCard({ weights }: { weights: Weight[] }) {
   const theme = useTheme()
   return (
     <ChatCard heading="Weigh-in" hue={theme.weighed} icon="scale">
-      {weights.map((weight) => (
-        <View
-          key={weight._id}
-          style={styles.weight}
-          accessible
-          accessibilityLabel={`${weight.kg} kilograms on ${dayLabel(weight.day)}. ${change(weight)}`}
-        >
-          <View style={styles.reading}>
-            <ThemedText type="heading" numeric>
-              {weight.kg} kg
-            </ThemedText>
-            <CardChip icon="scale" hue={theme.weighed}>
-              {change(weight)}
-            </CardChip>
+      <CardList>
+        {weights.map((weight) => (
+          <View
+            key={weight._id}
+            style={styles.weight}
+            accessible
+            accessibilityLabel={`${weight.kg} kilograms on ${dayLabel(weight.day)}. ${change(weight)}`}
+          >
+            <View style={styles.reading}>
+              <ThemedText type="heading" numeric>
+                {weight.kg} kg
+              </ThemedText>
+              <CardChip icon="scale" hue={theme.weighed}>
+                {change(weight)}
+              </CardChip>
+            </View>
+            <Trend day={weight.day} />
           </View>
-          <Trend day={weight.day} />
-        </View>
-      ))}
+        ))}
+      </CardList>
     </ChatCard>
   )
 }
 
 const styles = StyleSheet.create({
   weight: {
+    paddingHorizontal: Spacing.three - 4,
+    paddingVertical: Spacing.two + 2,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',

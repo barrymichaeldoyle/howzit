@@ -241,6 +241,17 @@ function kept(run: Run, pattern: RegExp, what: string) {
     : [`remember does not ${what}`]
 }
 
+// The card under a reply lists each food's energy, so the reply should
+// not read any of them out again.
+function repeatsCard(run: Run) {
+  const said = run.reply.replaceAll(/[\s,]/g, '')
+  return of(run, 'log_food')
+    .map((call) => call.args['energyKj'])
+    .filter((value): value is number => typeof value === 'number')
+    .filter((kj) => kj >= 100 && said.includes(String(Math.round(kj))))
+    .map((kj) => `reply repeats the card's ${Math.round(kj)} kJ`)
+}
+
 function says(run: Run, pattern: RegExp, what: string) {
   return pattern.test(run.reply) ? [] : [`reply does not ${what}`]
 }
@@ -342,6 +353,16 @@ export const EVAL_CASES: EvalCase[] = [
     route: 'quick',
     message: 'cappuccino and a blueberry muffin',
     check: (run) => food(run, [1700, 3000], [8, 18], [2, 2]),
+  },
+  {
+    id: 'log-no-repeat',
+    route: 'quick',
+    message: 'for lunch I had a chicken wrap, an apple and a flat white',
+    check: (run) => [
+      ...count(run, 'log_food', 3),
+      ...repeatsCard(run),
+      ...within(run, 400),
+    ],
   },
   {
     id: 'log-fast-food',

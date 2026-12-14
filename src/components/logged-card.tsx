@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native'
 import {
   CardAction,
   CardChip,
+  CardList,
   CardGone,
   CardRow,
   ChatCard,
@@ -68,35 +69,55 @@ export function LoggedCard({
     return <CardGone>Removed from your log.</CardGone>
   }
   return (
-    <ChatCard heading="In your log" hue={theme.accent} icon="meal">
-      {entries.map((entry) => (
-        <CardRow
-          key={entry._id}
-          title={entry.description}
-          chips={
-            <>
-              <CardChip icon="flame" hue={theme.energy}>
-                {`${entry.estimate ? 'About ' : ''}${formatEnergy(entry.energyKj, unit)}`}
-              </CardChip>
-              <CardChip icon="protein" hue={theme.protein}>
-                {`${Math.round(entry.proteinG)} g protein`}
-              </CardChip>
-            </>
-          }
-        >
-          <CardAction
-            label="Change"
-            hint={`Change ${entry.description}`}
-            onPress={() => onChange(entry.description)}
-          />
-          <CardAction
-            quiet
-            label="Remove"
-            hint={`Remove ${entry.description} from your log`}
-            onPress={() => void remove(entry._id)}
-          />
-        </CardRow>
-      ))}
+    <ChatCard
+      heading={
+        entries.length === 1
+          ? 'In your log'
+          : `${entries.length} foods in your log`
+      }
+      hue={theme.accent}
+      icon="meal"
+    >
+      <CardList>
+        {entries.map((entry) => (
+          <CardRow
+            key={entry._id}
+            title={entry.description}
+            chips={
+              <>
+                <CardChip icon="flame" hue={theme.energy}>
+                  {`${entry.estimate ? 'About ' : ''}${formatEnergy(entry.energyKj, unit)}`}
+                </CardChip>
+                <CardChip icon="protein" hue={theme.protein}>
+                  {`${Math.round(entry.proteinG)} g protein`}
+                </CardChip>
+              </>
+            }
+          >
+            <CardAction
+              label="Change"
+              hint={`Change ${entry.description}`}
+              onPress={() => onChange(entry.description)}
+            />
+            <CardAction
+              quiet
+              label="Remove"
+              hint={`Remove ${entry.description} from your log`}
+              onPress={() => void remove(entry._id)}
+            />
+          </CardRow>
+        ))}
+      </CardList>
+      {entries.length > 1 && (
+        <ThemedText type="small" themeColor="textSecondary" numeric>
+          {`Together: ${entries.some((entry) => entry.estimate) ? 'about ' : ''}${formatEnergy(
+            entries.reduce((sum, entry) => sum + entry.energyKj, 0),
+            unit,
+          )} and ${Math.round(
+            entries.reduce((sum, entry) => sum + entry.proteinG, 0),
+          )} g protein`}
+        </ThemedText>
+      )}
       {removed > 0 && (
         <ThemedText type="small" themeColor="textSecondary">
           {removed === 1 ? 'One other was' : `${removed} others were`} removed

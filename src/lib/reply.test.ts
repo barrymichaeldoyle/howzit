@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { replyParagraphs, replySpans } from './reply'
+import { replyParagraphs, replySpans, standsAlone } from './reply'
 
 describe('replyParagraphs', () => {
   it('keeps a plain reply as one paragraph of one line', () => {
@@ -41,6 +41,28 @@ describe('replyParagraphs', () => {
       { bullet: true, lead: 'Sat 19:', rest: ' Long run' },
       { bullet: true, lead: null, rest: 'Rest on Sunday' },
     ])
+  })
+})
+
+describe('steps and tips', () => {
+  it('numbers steps and drops the marker', () => {
+    const [lines] = replyParagraphs('1. Warm up 5 min\n2) Squats: 3 x 10')
+    expect(lines).toMatchObject([
+      { step: 1, lead: null, rest: 'Warm up 5 min' },
+      { step: 2, lead: 'Squats:', rest: ' 3 x 10' },
+    ])
+  })
+
+  it('reads a line opening with > as a tip', () => {
+    const [lines] = replyParagraphs('> Have **40 g protein** at dinner')
+    expect(lines?.[0]).toMatchObject({ tip: true, bullet: false, step: null })
+    expect(lines?.[0]?.spans[1]).toEqual({ text: '40 g protein', bold: true })
+  })
+
+  it('leaves a year or a decimal at the start of a line alone', () => {
+    const [lines] = replyParagraphs('2026 was a good year\n1.5 kg down')
+    expect(lines?.map((line) => line.step)).toEqual([null, null])
+    expect(lines?.some(standsAlone)).toBe(false)
   })
 })
 
