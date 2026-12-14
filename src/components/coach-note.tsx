@@ -11,6 +11,7 @@ import type { SleepKind } from '@/convex/lib/person'
 import { useMessages } from '@/hooks/use-coach'
 import { useTheme } from '@/hooks/use-theme'
 import { sentenceLines } from '@/lib/format'
+import { previewSpans } from '@/lib/reply'
 
 type CoachNoteProps = {
   today: string
@@ -92,7 +93,17 @@ export function CoachNote({
                     sleep,
                   }),
                 )
-              : reply.text}
+              : previewSpans(reply.text).map((span, index) =>
+                  span.bold ? (
+                    // Pieces of one fixed string, so the index is stable.
+                    // oxlint-disable-next-line react/no-array-index-key
+                    <ThemedText key={index} style={styles.bold}>
+                      {span.text}
+                    </ThemedText>
+                  ) : (
+                    span.text
+                  ),
+                )}
           </ThemedText>
         )}
       </Card>
@@ -102,6 +113,7 @@ export function CoachNote({
 
 const styles = StyleSheet.create({
   note: { gap: Spacing.one },
+  bold: { fontWeight: 700 },
   head: {
     flexDirection: 'row',
     justifyContent: 'space-between',

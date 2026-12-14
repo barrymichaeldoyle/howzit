@@ -1,8 +1,7 @@
 import { StyleSheet, View } from 'react-native'
-import { Card } from '@/components/card'
 import { Icon, type IconName } from '@/components/icon'
 import { ThemedText } from '@/components/themed-text'
-import { Spacing } from '@/constants/theme'
+import { Spacing, type ThemeColor } from '@/constants/theme'
 import { sleepText } from '@/convex/lib/health'
 import { formatEnergy, type EnergyUnit } from '@/convex/lib/energy'
 import { useTheme } from '@/hooks/use-theme'
@@ -28,12 +27,18 @@ export function HealthTiles({
   lastNight: boolean
 }) {
   const theme = useTheme()
-  const tiles: { icon: IconName; value: string; label: string }[] = [
+  const tiles: {
+    icon: IconName
+    hue: ThemeColor
+    value: string
+    label: string
+  }[] = [
     ...(health.sleepMinutes === null
       ? []
       : [
           {
             icon: 'moon' as const,
+            hue: 'planned' as const,
             value: sleepText(health.sleepMinutes),
             label: lastNight ? 'Slept last night' : 'Slept the night before',
           },
@@ -43,6 +48,7 @@ export function HealthTiles({
       : [
           {
             icon: 'walk' as const,
+            hue: 'weighed' as const,
             value: health.steps.toLocaleString('en-GB'),
             label: 'Steps',
           },
@@ -52,6 +58,7 @@ export function HealthTiles({
       : [
           {
             icon: 'flame' as const,
+            hue: 'energy' as const,
             value: formatEnergy(health.activeKj, unit),
             label: 'Active energy',
           },
@@ -63,27 +70,29 @@ export function HealthTiles({
   return (
     <View style={styles.section}>
       <View style={styles.row}>
-        {tiles.map(({ icon, value, label }) => (
-          <Card
+        {tiles.map(({ icon, hue, value, label }) => (
+          <View
             key={label}
-            style={styles.tile}
+            style={[styles.tile, { backgroundColor: `${theme[hue]}24` }]}
             accessible
             accessibilityLabel={`${label}: ${value}`}
           >
-            <Icon name={icon} color={theme.textSecondary} size={18} />
+            <View style={[styles.icon, { backgroundColor: `${theme[hue]}33` }]}>
+              <Icon name={icon} color={theme[hue]} size={17} />
+            </View>
             <ThemedText
               type="label"
               numeric
               numberOfLines={1}
               adjustsFontSizeToFit
-              style={styles.value}
+              style={[styles.value, { color: theme[hue] }]}
             >
               {value}
             </ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               {label}
             </ThemedText>
-          </Card>
+          </View>
         ))}
       </View>
       <ThemedText type="small" themeColor="textSecondary">
@@ -96,6 +105,26 @@ export function HealthTiles({
 const styles = StyleSheet.create({
   section: { gap: Spacing.one },
   row: { flexDirection: 'row', gap: Spacing.two },
-  tile: { flex: 1, gap: 2 },
-  value: { fontSize: 18, lineHeight: 24, marginTop: Spacing.one },
+  // A wash of each figure's own colour, so the three read apart at a
+  // glance: sleep violet, steps teal, active energy orange.
+  tile: {
+    flex: 1,
+    gap: 2,
+    padding: Spacing.three - 2,
+    borderRadius: 20,
+    borderCurve: 'continuous',
+  },
+  icon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  value: {
+    fontSize: 20,
+    lineHeight: 26,
+    fontWeight: 700,
+    marginTop: Spacing.two,
+  },
 })

@@ -87,3 +87,16 @@ export function replyParagraphs(text: string): ReplyLine[][] {
     )
     .filter((paragraph) => paragraph.length > 0)
 }
+
+/**
+ * A reply flattened for a short preview, such as the coach's note on the
+ * home screen: list, step and tip markers dropped, lines joined with
+ * spaces, and the bold kept as spans.
+ */
+export function previewSpans(text: string): ReplySpan[] {
+  const flat = replyParagraphs(text)
+    .flat()
+    .map((line) => `${line.lead ?? ''}${line.rest}`)
+    .join(' ')
+  return replySpans(flat)
+}

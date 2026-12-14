@@ -10,6 +10,10 @@ export type LogRow = {
   icon: IconName
   title: string
   detail: string
+  // The row's colour: the icon and its tile take it. Grey without one.
+  hue?: string
+  // A short figure set on the right in the row's colour, such as "167 kcal".
+  figure?: string
   // What a tap does, read out as a hint. Rows without one are not buttons.
   hint?: string
   onPress?: () => void
@@ -29,8 +33,20 @@ export function LogList({ rows }: { rows: LogRow[] }) {
           onPress={row.onPress}
           style={({ pressed }) => [styles.row, pressed && styles.pressed]}
         >
-          <View style={[styles.badge, { backgroundColor: theme.raised }]}>
-            <Icon name={row.icon} color={theme.textSecondary} size={18} />
+          <View
+            style={[
+              styles.badge,
+              {
+                backgroundColor:
+                  row.hue === undefined ? theme.raised : `${row.hue}2E`,
+              },
+            ]}
+          >
+            <Icon
+              name={row.icon}
+              color={row.hue ?? theme.textSecondary}
+              size={18}
+            />
           </View>
           <View
             style={[
@@ -41,10 +57,23 @@ export function LogList({ rows }: { rows: LogRow[] }) {
               },
             ]}
           >
-            <ThemedText>{row.title}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {row.detail}
-            </ThemedText>
+            <View style={styles.words}>
+              <ThemedText>{row.title}</ThemedText>
+              {row.detail !== '' && (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {row.detail}
+                </ThemedText>
+              )}
+            </View>
+            {row.figure !== undefined && (
+              <ThemedText
+                type="label"
+                numeric
+                style={[styles.figure, { color: row.hue ?? theme.text }]}
+              >
+                {row.figure}
+              </ThemedText>
+            )}
           </View>
         </Pressable>
       ))}
@@ -57,9 +86,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   pressed: { opacity: 0.5 },
   badge: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -67,9 +97,12 @@ const styles = StyleSheet.create({
   text: {
     flex: 1,
     minHeight: 56,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
     paddingVertical: Spacing.two + 2,
     paddingRight: Spacing.three,
-    gap: 2,
   },
+  words: { flex: 1, gap: 2 },
+  figure: { fontWeight: 600 },
 })

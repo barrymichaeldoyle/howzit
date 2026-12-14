@@ -92,10 +92,18 @@ const styles = StyleSheet.create({
     height: HEIGHT,
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: 3,
+    gap: 4,
   },
   column: { flex: 1, justifyContent: 'flex-end' },
-  bar: { borderRadius: 4 },
+  // Round at the top, nearly square at the base, so a bar stands on the
+  // axis instead of floating above it.
+  bar: {
+    borderTopLeftRadius: 6,
+    borderTopRightRadius: 6,
+    borderBottomLeftRadius: 2,
+    borderBottomRightRadius: 2,
+    borderCurve: 'continuous',
+  },
   target: {
     position: 'absolute',
     left: 0,

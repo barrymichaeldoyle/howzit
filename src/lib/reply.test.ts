@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { replyParagraphs, replySpans, standsAlone } from './reply'
+import { previewSpans, replyParagraphs, replySpans, standsAlone } from './reply'
 
 describe('replyParagraphs', () => {
   it('keeps a plain reply as one paragraph of one line', () => {
@@ -78,6 +78,18 @@ describe('replySpans', () => {
   it('leaves stray asterisks as they are', () => {
     expect(replySpans('2 ** 3 and a lone ** here')).toEqual([
       { text: '2 ** 3 and a lone ** here', bold: false },
+    ])
+  })
+})
+
+describe('previewSpans', () => {
+  it('drops markers, joins lines and keeps the bold', () => {
+    expect(
+      previewSpans('You have **84 g** to go.\n\n- Now: yoghurt\n> Eat soon'),
+    ).toEqual([
+      { text: 'You have ', bold: false },
+      { text: '84 g', bold: true },
+      { text: ' to go. Now: yoghurt Eat soon', bold: false },
     ])
   })
 })

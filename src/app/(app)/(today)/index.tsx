@@ -17,7 +17,6 @@ import { CoachNote } from '@/components/coach-note'
 import { Composer, type Starter } from '@/components/composer'
 import { LogList } from '@/components/log-list'
 import { PlanList, type PlanItem } from '@/components/plan-list'
-import { WeekRecapCard } from '@/components/week-recap'
 import { HealthPrompt } from '@/components/health-prompt'
 import { HideKeyboard } from '@/components/hide-keyboard'
 import { LifestylePrompt } from '@/components/lifestyle-prompt'
@@ -29,7 +28,7 @@ import { Screen } from '@/components/screen'
 import { ThemedText } from '@/components/themed-text'
 import { WinsCard } from '@/components/wins'
 import { Spacing, type ThemeColor } from '@/constants/theme'
-import { daysBetween, shiftDay, weekdayOf } from '@/convex/lib/day'
+import { daysBetween, shiftDay } from '@/convex/lib/day'
 import { countdown } from '@/convex/lib/event'
 import { LOAD_TEXT } from '@/convex/lib/dayTarget'
 import { dayWins } from '@/convex/lib/game'
@@ -70,16 +69,14 @@ type GaugeProps = {
   planned?: number | undefined
   // The span around the target that counts as on target, when there is one.
   range?: { min: number; max: number } | undefined
-  // A line under the figures, such as what kind of day it is.
-  note?: string | undefined
 }
 
 /**
- * A ring showing how much of a daily target is used. The middle holds the
- * kind of thing being counted, and the figures sit under the ring in its
- * colour. Meals still planned for the day show as a faded arc past the
- * fill. With a range, a day inside it reads as on target, and "over" is
- * counted from the top of the range, since the whole range is the target.
+ * A ring showing how much of a daily target is used. The one large figure
+ * is what is left, since that is what the person acts on. A single quiet
+ * line under it says what is eaten and planned. Meals still planned show
+ * as a faded arc past the fill. With a range, a day inside it reads as on
+ * target, and "over" counts from the top of the range.
  */
 function Gauge({
   label,
@@ -90,7 +87,6 @@ function Gauge({
   color,
   planned = 0,
   range,
-  note,
 }: GaugeProps) {
   const theme = useTheme()
   const ate = Math.round(eaten)
@@ -103,41 +99,33 @@ function Gauge({
         : eaten > (range?.max ?? target)
           ? ('over' as const)
           : ('under' as const)
-  const figure =
-    state === 'over'
-      ? Math.round(eaten - (range?.max ?? target ?? 0))
-      : Math.round((target ?? 0) - eaten)
-  const word = { none: '', on: 'on target', over: 'over', under: 'left' }[state]
-  const goal =
-    range === undefined
-      ? target === undefined
-        ? ''
-        : `${Math.round(target)}`
-      : `${Math.round(range.min)} to ${Math.round(range.max)}`
-  const status =
-    target === undefined
-      ? undefined
+  const over = Math.round(eaten - (range?.max ?? target ?? 0))
+  const left = Math.round((target ?? 0) - eaten)
+  const big =
+    state === 'none'
+      ? { figure: `${ate}`, word: `${unit} eaten` }
       : state === 'on'
-        ? 'On target'
+        ? { figure: 'On target', word: '' }
         : state === 'over'
-          ? `${figure} ${unit} over`
-          : range === undefined
-            ? `${figure} ${unit} to go`
-            : `Aim for ${goal} ${unit}`
-  const lines = [
-    ahead > 0 ? `${ahead} ${unit} planned` : undefined,
-    status,
-    note,
-  ].filter((line) => line !== undefined)
+          ? { figure: `${over}`, word: `${unit} over` }
+          : { figure: `${left}`, word: `${unit} left` }
+  const quiet =
+    state === 'none'
+      ? ahead > 0
+        ? `${ahead} planned`
+        : undefined
+      : ahead > 0
+        ? `${ate} eaten, ${ahead} planned`
+        : `${ate} of ${Math.round(target ?? 0)} eaten`
   return (
     <View
       style={styles.gauge}
       accessible
-      accessibilityLabel={
-        state === 'none'
-          ? `${label}: ${ate} ${unit}`
-          : `${label}: ${ate} of ${goal} ${unit}, ${state === 'on' ? 'on target' : `${figure} ${word}`}${ahead > 0 ? `, ${ahead} more planned` : ''}${note === undefined ? '' : `. ${note}`}`
-      }
+      accessibilityLabel={[
+        `${label}: ${state === 'on' ? 'on target' : `${big.figure} ${big.word}`}`,
+        `${ate} ${unit} eaten${target === undefined ? '' : ` of ${Math.round(target)}`}`,
+        ...(ahead > 0 ? [`${ahead} more planned`] : []),
+      ].join(', ')}
     >
       <Ring
         size={132}
@@ -162,28 +150,27 @@ function Gauge({
         {label}
       </ThemedText>
       <ThemedText style={styles.centred} maxFontSizeMultiplier={1.6}>
-        <ThemedText type="figure" style={{ color: theme[color] }}>
-          {ate}
+        <ThemedText
+          type={state === 'on' ? 'heading' : 'figure'}
+          style={{ color: theme[color] }}
+        >
+          {big.figure}
         </ThemedText>
-        {target !== undefined && (
+        {big.word !== '' && (
           <ThemedText type="label" themeColor="textSecondary">
-            {` / ${Math.round(target)}`}
+            {` ${big.word}`}
           </ThemedText>
         )}
-        <ThemedText type="label" themeColor="textSecondary">
-          {` ${unit}`}
-        </ThemedText>
       </ThemedText>
-      {lines.map((line) => (
+      {quiet !== undefined && (
         <ThemedText
-          key={line}
           type="small"
           themeColor="textSecondary"
           style={styles.centred}
         >
-          {line}
+          {quiet}
         </ThemedText>
-      ))}
+      )}
     </View>
   )
 }
@@ -406,14 +393,13 @@ function confirmRemove(name: string, remove: () => Promise<null>) {
   ])
 }
 
-/** A workout's length and energy. A watch measured its own, so no "about". */
+/** A workout's energy and source. A watch measured its own, so no "about". */
 function workoutDetail(
-  workout: { minutes: number; energyKj: number; fromHealth?: boolean },
+  workout: { energyKj: number; fromHealth?: boolean },
   unit: EnergyUnit,
 ): string {
   const measured = workout.fromHealth === true
   return [
-    ...(workout.minutes > 0 ? [`${Math.round(workout.minutes)} min`] : []),
     ...(workout.energyKj > 0
       ? [
           `${measured ? '' : 'about '}${formatEnergy(workout.energyKj, unit)} burned`,
@@ -584,12 +570,6 @@ export default function TodayScreen() {
           <HealthPrompt today={today} />
         ))}
 
-      {back === 0 &&
-        weekdayOf(today) === 'monday' &&
-        game !== undefined &&
-        game !== null &&
-        game.lastWeek !== null && <WeekRecapCard recap={game.lastWeek} />}
-
       {future && planned !== undefined && (
         <PlannedTotals plans={planned} unit={unit} />
       )}
@@ -617,13 +597,6 @@ export default function TodayScreen() {
                       max: inUnit(energyTarget.maxKj, unit),
                     }
               }
-              note={
-                energyTarget === null
-                  ? undefined
-                  : (energyTarget.creditKj ?? 0) > 0
-                    ? `${LOAD_TEXT[energyTarget.load]}, ${Math.round(inUnit(energyTarget.creditKj ?? 0, unit))} ${unit} added`
-                    : LOAD_TEXT[energyTarget.load]
-              }
               unit={unit}
               color="energy"
             />
@@ -637,6 +610,19 @@ export default function TodayScreen() {
               color="protein"
             />
           </Card>
+          {energyTarget !== null && (
+            // Why today's energy target differs from yesterday's, said once
+            // under both rings instead of squeezed under one.
+            <ThemedText
+              type="small"
+              themeColor="textSecondary"
+              style={styles.dayKind}
+            >
+              {(energyTarget.creditKj ?? 0) > 0
+                ? `${LOAD_TEXT[energyTarget.load]}: ${Math.round(inUnit(energyTarget.creditKj ?? 0, unit))} ${unit} added to today's target`
+                : LOAD_TEXT[energyTarget.load]}
+            </ThemedText>
+          )}
 
           {day.health !== null && (
             <HealthTiles
@@ -663,8 +649,10 @@ export default function TodayScreen() {
                 rows={day.entries.map((entry) => ({
                   key: entry._id,
                   icon: 'meal' as const,
+                  hue: theme.energy,
                   title: entry.description,
-                  detail: `${entry.source === 'estimate' ? 'About ' : ''}${formatEnergy(entry.energyKj, unit)}, ${Math.round(entry.proteinG)} g protein`,
+                  figure: formatEnergy(entry.energyKj, unit),
+                  detail: `${Math.round(entry.proteinG)} g protein${entry.source === 'estimate' ? ', estimated' : ', from the label'}`,
                   hint: 'Removes this food after asking',
                   onPress: () =>
                     confirmRemove(entry.description, () =>
@@ -692,7 +680,11 @@ export default function TodayScreen() {
                   ...day.workouts.map((workout) => ({
                     key: workout._id,
                     icon: 'dumbbell' as const,
+                    hue: theme.training,
                     title: workout.description,
+                    ...(workout.minutes > 0
+                      ? { figure: `${Math.round(workout.minutes)} min` }
+                      : {}),
                     detail: workoutDetail(workout, unit),
                     hint: 'Removes this workout after asking',
                     onPress: () =>
@@ -703,6 +695,7 @@ export default function TodayScreen() {
                   ...day.lifts.map((lift) => ({
                     key: lift._id,
                     icon: 'dumbbell' as const,
+                    hue: theme.training,
                     title: lift.exercise,
                     detail: liftText(lift),
                     hint: 'Removes this exercise after asking',
@@ -717,8 +710,10 @@ export default function TodayScreen() {
                         {
                           key: 'weight',
                           icon: 'scale' as const,
+                          hue: theme.weighed,
                           title: 'Weighed in',
-                          detail: `${oneDecimal(day.weightKg)} kg`,
+                          figure: `${oneDecimal(day.weightKg)} kg`,
+                          detail: '',
                         },
                       ]),
                 ]}
@@ -737,6 +732,7 @@ export default function TodayScreen() {
             rows={events.map((event) => ({
               key: event._id,
               icon: 'flag' as const,
+              hue: theme.planned,
               title: event.title,
               detail: [
                 `${dayLabel(event.day)}, ${countdown(today, event.day)}`,
@@ -819,6 +815,7 @@ const styles = StyleSheet.create({
   // Equal halves, so a long caption wraps inside its own column.
   gauge: { alignItems: 'center', gap: Spacing.one, flex: 1 },
   centred: { textAlign: 'center' },
+  dayKind: { textAlign: 'center', marginTop: -Spacing.one },
   // The centre of the ring, a raised disc holding the icon.
   medallion: {
     width: 72,

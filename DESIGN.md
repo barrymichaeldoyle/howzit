@@ -257,8 +257,8 @@ meaning.
 - **Card Grey** (`backgroundElement`, #1C1C1E dark, #FFFFFF light): cards,
   and controls that sit on the page background.
 - **Raised Grey** (`raised`, #2C2C2E dark, #E9E9EE light): controls that sit
-  on a card, such as fields, time chips, segmented tracks and the icon
-  badges in log rows. Also the disabled primary button.
+  on a card, such as fields, time chips and segmented tracks. Also the
+  disabled primary button.
 - **Track** (`track`, #2C2C2E dark, #E5E5EA light): empty progress tracks,
   unearned medal outlines, empty bars and the onboarding progress track.
 - **Separator** (`separator`, #38383A dark, #D1D1D6 light): hairlines
@@ -422,6 +422,19 @@ delete) sit last, and destructive ones are in `danger`.
 Log rows sit in one card with no vertical padding. Each row has a 32pt
 `raised` circle holding a `textSecondary` glyph, then a title and a small
 detail. Rows are at least 56pt tall. Hairline separators start at the text,
+as in a system list. Each row's 34pt icon tile is a wash of its kind's
+colour at 18% with the icon in full colour: food `energy`, training
+`training`, weigh-ins `weighed`, events `planned`. The row's figure ("167
+kcal", "30 min", "85.1 kg") sits on the right in that colour, and the
+detail line under the title carries the rest. Apple Health figures are
+three tiles, each a 14% wash of its own colour (sleep `planned`, steps
+`weighed`, active energy `energy`) with the value in that colour.
+
+Last week's recap lives on Progress only, never on Today. It shows only
+the wins that happened, each in its own colour, says nothing when the
+week was empty, and mentions the week before only when this one was
+better.
+
 as in a system list. Pressed rows drop to 50% opacity. Plan items are one
 card each with a 30pt tick circle: a `textSecondary` outline when open, a
 medal fill with a check when done, and the title struck through.
@@ -431,19 +444,22 @@ medal fill with a check when done, and the title struck through.
 The energy and protein rings share one card. The centre of each is a 72pt
 `raised` medallion with a hairline `separator` edge, holding the ring's
 icon (a flame, a fish) in the ring colour. Under the ring sit the label,
-then "261 / 2361 kcal": what was eaten in `figure` type and the ring colour,
-the target and unit in `label` type and `textSecondary`. VoiceOver reads
-the whole gauge as one sentence.
+then one large figure: what is left, "1476 kcal left", in `figure` type and
+the ring colour with the words in `label` and `textSecondary`. One quiet
+`small` line follows: "886 eaten, 550 planned", or "886 of 2361 eaten"
+with nothing planned. That is all. Earlier versions stacked four small
+lines under each ring and nobody could tell at a glance what was left.
+VoiceOver reads the whole gauge as one sentence.
 
 Meals planned for today and not yet ticked off show as a faded arc past
-the fill, so the ring says where the day is heading. A line reads "550 kcal
-planned". Past days show no planned arc.
+the fill, so the ring says where the day is heading. Past days show no
+planned arc.
 
-Energy is a range, not one number. The ring still fills towards the day's
-figure, and a line under it gives the range: "Aim for 2150 to 2600 kcal".
-Inside the range it reads "On target". "Over" is counted from the top of
-the range. A last line names the kind of day ("Rest day", "Training day",
-"Hard training day"), since that is why the range moved. The fill and the
+Energy is a range, not one number. The ring fills towards the day's
+figure and "left" counts to it. Inside the range the large figure reads
+"On target". "Over" is counted from the top of the range. The kind of day
+sits once under the card, centred: "Hard training day: 427 kcal added to
+today's target", since that is why the figure moved. The fill and the
 planned arc sweep over 700ms with an exponential ease out when the coach
 logs something.
 
@@ -485,7 +501,12 @@ more than one item ends with what they come to together.
 
 ### Charts
 
-Bar charts are 120pt tall with 3pt gaps and 4pt corners. An unfinished day
+Each chart card opens with its title in `label`, the headline figure (an
+average or a total) in `figure` type and the chart's colour, and a
+`small` line saying what the figure is. Energy is `energy`, protein
+`protein`, training `training`, weight `weighed`, so a colour means the
+same thing on Today and on Progress. Bar charts are 120pt tall with 4pt
+gaps, 6pt corners at the top and 2pt at the base. An unfinished day
 is drawn at 40% opacity so a morning does not look like a day of eating too
 little. A dashed target line sits at 50% opacity in `text`. Weight uses a
 3pt line with 4pt dots and the range labelled on the left. Each chart is

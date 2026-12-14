@@ -36,6 +36,40 @@ const RANGES = [
   { days: 28, label: '4 weeks' },
 ] as const
 
+/**
+ * A chart's title with its headline figure set large in the chart's own
+ * colour, and what the figure means under it.
+ */
+function ChartHead({
+  title,
+  figure,
+  note,
+  color,
+}: {
+  title: string
+  figure: string | undefined
+  note?: string | undefined
+  color: string
+}) {
+  return (
+    <View style={styles.head}>
+      <ThemedText type="label" themeColor="textSecondary">
+        {title}
+      </ThemedText>
+      {figure !== undefined && (
+        <ThemedText type="figure" numeric style={{ color }}>
+          {figure}
+        </ThemedText>
+      )}
+      {note !== undefined && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {note}
+        </ThemedText>
+      )}
+    </View>
+  )
+}
+
 function WeightCard({ today }: { today: string }) {
   const theme = useTheme()
   const weights = useWeights()
@@ -61,28 +95,30 @@ function WeightCard({ today }: { today: string }) {
     first === undefined || latest === undefined ? 0 : latest.kg - first.kg
   return (
     <Card style={styles.card}>
-      <View style={styles.cardHeader}>
-        <ThemedText type="heading">Weight</ThemedText>
-        {latest !== undefined && (
-          <ThemedText type="heading" numeric>
-            {oneDecimal(latest.kg)} kg
-          </ThemedText>
-        )}
-      </View>
+      <ChartHead
+        title="Weight"
+        figure={
+          latest === undefined ? undefined : `${oneDecimal(latest.kg)} kg`
+        }
+        note={
+          weights !== undefined && weights.length > 1 && first !== undefined
+            ? `${
+                change === 0
+                  ? 'No change'
+                  : `${change < 0 ? 'Down' : 'Up'} ${oneDecimal(Math.abs(change))} kg`
+              } since ${dayLabel(first.day)}`
+            : undefined
+        }
+        color={theme.weighed}
+      />
       {weights !== undefined && weights.length > 1 && first !== undefined && (
         <>
-          <ThemedText type="small" themeColor="textSecondary">
-            {change === 0
-              ? 'No change'
-              : `${change < 0 ? 'Down' : 'Up'} ${oneDecimal(Math.abs(change))} kg`}{' '}
-            since {dayLabel(first.day)}
-          </ThemedText>
           <LineChart
             points={weights.map((weight) => ({
               key: weight.day,
               value: weight.kg,
             }))}
-            color={theme.energy}
+            color={theme.weighed}
             format={(value) => `${oneDecimal(value)}`}
             summary={`Weight from ${oneDecimal(first.kg)} to ${oneDecimal(latest?.kg ?? first.kg)} kilograms over ${weights.length} weigh-ins`}
           />
@@ -153,10 +189,13 @@ function Stat({
   figure,
   label,
   note,
+  color,
 }: {
   figure: string
   label: string
   note?: string | undefined
+  // The figure's colour, matching the ring or chart it belongs to.
+  color: string
 }) {
   const theme = useTheme()
   return (
@@ -168,7 +207,12 @@ function Stat({
       <ThemedText type="small" themeColor="textSecondary">
         {label}
       </ThemedText>
-      <ThemedText type="figure" numberOfLines={1} adjustsFontSizeToFit>
+      <ThemedText
+        type="figure"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        style={{ color }}
+      >
         {figure}
       </ThemedText>
       {note !== undefined && (
@@ -264,11 +308,13 @@ export default function ProgressScreen() {
               <>
                 <Stat
                   label="Energy a day"
+                  color={theme.energy}
                   figure={formatEnergy(all.energyKj, unit)}
                   note={`over ${all.logged} logged ${all.logged === 1 ? 'day' : 'days'}`}
                 />
                 <Stat
                   label="Protein a day"
+                  color={theme.protein}
                   figure={`${Math.round(all.proteinG)} g`}
                   note={
                     proteinTarget === undefined
@@ -281,6 +327,7 @@ export default function ProgressScreen() {
             {all.trainedDays > 0 && (
               <Stat
                 label="Training"
+                color={theme.training}
                 figure={`${Math.round(all.minutes)} min`}
                 note={`across ${all.trainedDays} ${all.trainedDays === 1 ? 'day' : 'days'}`}
               />
@@ -308,6 +355,7 @@ export default function ProgressScreen() {
               <View style={styles.stats}>
                 <Stat
                   label="Energy a day"
+                  color={theme.energy}
                   figure={formatEnergy(now.energyKj, unit)}
                   note={changeText(
                     energy(now.energyKj),
@@ -317,16 +365,19 @@ export default function ProgressScreen() {
                 />
                 <Stat
                   label="Protein a day"
+                  color={theme.protein}
                   figure={`${Math.round(now.proteinG)} g`}
                   note={changeText(now.proteinG, before.proteinG, 'g')}
                 />
                 <Stat
                   label="Training"
+                  color={theme.training}
                   figure={`${Math.round(now.minutes)} min`}
                   note={changeText(now.minutes, before.minutes, 'min')}
                 />
                 <Stat
                   label="Days logged"
+                  color={theme.accent}
                   figure={`${now.logged} of 7`}
                   note={`${before.logged} the week before`}
                 />
@@ -348,12 +399,12 @@ export default function ProgressScreen() {
           {enoughFood ? (
             <>
               <Card style={styles.card}>
-                <View style={styles.cardHeader}>
-                  <ThemedText type="heading">Energy</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {averageEnergy} {unit} a day on average
-                  </ThemedText>
-                </View>
+                <ChartHead
+                  title="Energy"
+                  figure={`${averageEnergy} ${unit}`}
+                  note="A day on average"
+                  color={theme.energy}
+                />
                 <BarChart
                   bars={totals.map((day) => ({
                     key: day.day,
@@ -374,12 +425,16 @@ export default function ProgressScreen() {
               </Card>
 
               <Card style={styles.card}>
-                <View style={styles.cardHeader}>
-                  <ThemedText type="heading">Protein</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {averageProtein} g a day on average
-                  </ThemedText>
-                </View>
+                <ChartHead
+                  title="Protein"
+                  figure={`${averageProtein} g`}
+                  note={
+                    proteinTarget === undefined
+                      ? 'A day on average'
+                      : `A day on average. Target reached on ${hitProtein} of ${span.logged} logged ${span.logged === 1 ? 'day' : 'days'}.`
+                  }
+                  color={theme.protein}
+                />
                 <BarChart
                   bars={totals.map((day) => ({
                     key: day.day,
@@ -391,12 +446,6 @@ export default function ProgressScreen() {
                   color={theme.protein}
                   summary={`Protein over ${shownRange} days. Logged on ${span.logged} days, averaging ${averageProtein} grams.`}
                 />
-                {proteinTarget !== undefined && (
-                  <ThemedText type="small" themeColor="textSecondary">
-                    Reached your protein target on {hitProtein} of {span.logged}{' '}
-                    logged {span.logged === 1 ? 'day' : 'days'}.
-                  </ThemedText>
-                )}
               </Card>
             </>
           ) : (
@@ -408,19 +457,19 @@ export default function ProgressScreen() {
 
           {span.minutes > 0 ? (
             <Card style={styles.card}>
-              <View style={styles.cardHeader}>
-                <ThemedText type="heading">Training</ThemedText>
-                <ThemedText type="heading" numeric>
-                  {Math.round(span.minutes)} min
-                </ThemedText>
-              </View>
+              <ChartHead
+                title="Training"
+                figure={`${Math.round(span.minutes)} min`}
+                note={`Across ${span.trainedDays} ${span.trainedDays === 1 ? 'day' : 'days'}`}
+                color={theme.training}
+              />
               <BarChart
                 bars={totals.map((day) => ({
                   key: day.day,
                   value: day.minutes,
                   label: label(day.day),
                 }))}
-                color={theme.text}
+                color={theme.training}
                 summary={`${Math.round(span.minutes)} minutes of training over ${shownRange} days.`}
               />
             </Card>
@@ -449,6 +498,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     columnGap: Spacing.two,
   },
+  head: { gap: 2 },
   section: { gap: Spacing.two },
   centred: { textAlign: 'center' },
   coming: { gap: Spacing.three },
