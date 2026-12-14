@@ -444,11 +444,12 @@ medal fill with a check when done, and the title struck through.
 The energy and protein rings share one card. The centre of each is a 72pt
 `raised` medallion with a hairline `separator` edge, holding the ring's
 icon (a flame, a fish) in the ring colour. Under the ring sit the label,
-then one large figure: what is left, "1476 kcal left", in `figure` type and
-the ring colour with the words in `label` and `textSecondary`. One quiet
-`small` line follows: "886 eaten, 550 planned", or "886 of 2361 eaten"
-with nothing planned. That is all. Earlier versions stacked four small
-lines under each ring and nobody could tell at a glance what was left.
+then "886 / 2361 kcal": what was eaten in `figure` type and the ring
+colour, the target and unit in `label` and `textSecondary`. At most one
+quiet `small` line follows, and only for what the figure cannot say:
+"550 planned", "On target" or "120 over". There is no "left" line, since
+eaten out of target already says it. Earlier versions stacked four small
+lines under each ring and the eye could not find anything in them.
 VoiceOver reads the whole gauge as one sentence.
 
 Meals planned for today and not yet ticked off show as a faded arc past
@@ -456,8 +457,7 @@ the fill, so the ring says where the day is heading. Past days show no
 planned arc.
 
 Energy is a range, not one number. The ring fills towards the day's
-figure and "left" counts to it. Inside the range the large figure reads
-"On target". "Over" is counted from the top of the range. The kind of day
+figure. Inside the range the quiet line reads "On target". "Over" is counted from the top of the range. The kind of day
 sits once under the card, centred: "Hard training day: 427 kcal added to
 today's target", since that is why the figure moved. The fill and the
 planned arc sweep over 700ms with an exponential ease out when the coach

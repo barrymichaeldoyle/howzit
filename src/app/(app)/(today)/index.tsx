@@ -101,29 +101,23 @@ function Gauge({
           : ('under' as const)
   const over = Math.round(eaten - (range?.max ?? target ?? 0))
   const left = Math.round((target ?? 0) - eaten)
-  const big =
-    state === 'none'
-      ? { figure: `${ate}`, word: `${unit} eaten` }
-      : state === 'on'
-        ? { figure: 'On target', word: '' }
-        : state === 'over'
-          ? { figure: `${over}`, word: `${unit} over` }
-          : { figure: `${left}`, word: `${unit} left` }
-  const quiet =
-    state === 'none'
-      ? ahead > 0
-        ? `${ahead} planned`
-        : undefined
-      : ahead > 0
-        ? `${ate} eaten, ${ahead} planned`
-        : `${ate} of ${Math.round(target ?? 0)} eaten`
+  // The large figure is eaten out of the target, which already says how
+  // far along the day is. The quiet line under it only adds what the
+  // figure cannot: meals planned, being on target, or being over.
+  const status =
+    state === 'on' ? 'On target' : state === 'over' ? `${over} over` : undefined
+  const quiet = [
+    ...(ahead > 0 ? [`${ahead} planned`] : []),
+    ...(status === undefined ? [] : [status]),
+  ].join(', ')
   return (
     <View
       style={styles.gauge}
       accessible
       accessibilityLabel={[
-        `${label}: ${state === 'on' ? 'on target' : `${big.figure} ${big.word}`}`,
-        `${ate} ${unit} eaten${target === undefined ? '' : ` of ${Math.round(target)}`}`,
+        `${label}: ${ate}${target === undefined ? '' : ` of ${Math.round(target)}`} ${unit}`,
+        ...(state === 'under' ? [`${left} left`] : []),
+        ...(status === undefined ? [] : [status.toLowerCase()]),
         ...(ahead > 0 ? [`${ahead} more planned`] : []),
       ].join(', ')}
     >
@@ -150,19 +144,16 @@ function Gauge({
         {label}
       </ThemedText>
       <ThemedText style={styles.centred} maxFontSizeMultiplier={1.6}>
-        <ThemedText
-          type={state === 'on' ? 'heading' : 'figure'}
-          style={{ color: theme[color] }}
-        >
-          {big.figure}
+        <ThemedText type="figure" style={{ color: theme[color] }}>
+          {ate}
         </ThemedText>
-        {big.word !== '' && (
-          <ThemedText type="label" themeColor="textSecondary">
-            {` ${big.word}`}
-          </ThemedText>
-        )}
+        <ThemedText type="label" themeColor="textSecondary">
+          {target === undefined
+            ? ` ${unit}`
+            : ` / ${Math.round(target)} ${unit}`}
+        </ThemedText>
       </ThemedText>
-      {quiet !== undefined && (
+      {quiet !== '' && (
         <ThemedText
           type="small"
           themeColor="textSecondary"
