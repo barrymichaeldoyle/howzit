@@ -71,8 +71,8 @@ type GaugeProps = {
 }
 
 /**
- * A ring showing how much of a daily target is used. With a range, a day
- * inside it reads as on target, and "over" is counted from the top of the
+ * A ring showing how much of a daily target is used, with the amount so
+ * far in the middle. With a range, a day inside it reads as on target, and "over" is counted from the top of the
  * range, since the whole range is the target.
  */
 function Gauge({ label, eaten, target, unit, color, range, note }: GaugeProps) {
@@ -87,11 +87,9 @@ function Gauge({ label, eaten, target, unit, color, range, note }: GaugeProps) {
           ? ('over' as const)
           : ('under' as const)
   const figure =
-    state === 'none' || state === 'on'
-      ? ate
-      : state === 'over'
-        ? Math.round(eaten - (range?.max ?? target ?? 0))
-        : Math.round((target ?? 0) - eaten)
+    state === 'over'
+      ? Math.round(eaten - (range?.max ?? target ?? 0))
+      : Math.round((target ?? 0) - eaten)
   const word = { none: '', on: 'on target', over: 'over', under: 'left' }[state]
   const goal =
     range === undefined
@@ -118,14 +116,14 @@ function Gauge({ label, eaten, target, unit, color, range, note }: GaugeProps) {
         {/* The ring is a fixed size, so the text inside stops growing
             before it spills over the stroke. */}
         <ThemedText type="figure" maxFontSizeMultiplier={1.3}>
-          {figure}
+          {ate}
         </ThemedText>
         <ThemedText
           type="small"
           themeColor="textSecondary"
           maxFontSizeMultiplier={1.3}
         >
-          {state === 'on' ? word : `${unit} ${word}`}
+          {target === undefined ? unit : `of ${Math.round(target)} ${unit}`}
         </ThemedText>
       </Ring>
       <ThemedText type="label" style={styles.centred}>
@@ -137,7 +135,13 @@ function Gauge({ label, eaten, target, unit, color, range, note }: GaugeProps) {
           themeColor="textSecondary"
           style={styles.centred}
         >
-          {ate} of {goal} {unit}
+          {state === 'on'
+            ? 'On target'
+            : state === 'over'
+              ? `${figure} ${unit} over`
+              : range === undefined
+                ? `${figure} ${unit} to go`
+                : `Aim for ${goal} ${unit}`}
         </ThemedText>
       )}
       {note !== undefined && (
