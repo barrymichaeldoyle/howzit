@@ -97,7 +97,7 @@ export const me = query({
 
 /**
  * The caller's average energy target as a range, or null before targets
- * are set. Each day's own range sits a little above or below it.
+ * are set. Each day's own range sits above or below it with training.
  */
 export const energyRange = query({
   args: {},

@@ -138,8 +138,9 @@ function TargetsCard({ profile }: { profile: Profile }) {
             {energyText} and {band.min} to {band.max} g protein
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Energy is an average across the week. It sits a little higher on
-            days you train and a little lower on rest days.
+            Energy is an average across the week. A day you train gets most of
+            what the session burned added to it, and rest days sit lower to make
+            up for it.
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             {profile.targetsCustom === true

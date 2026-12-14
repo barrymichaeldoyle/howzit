@@ -2,7 +2,7 @@ import { ConvexError, v } from 'convex/values'
 import { query } from './_generated/server'
 import { findProfile } from './lib/auth'
 import { daysEnding, isDay } from './lib/day'
-import { dayTargetOf, loadOn } from './lib/dayEnergy'
+import { dayTargetOf, trainingOn } from './lib/dayEnergy'
 
 const MAX_RANGE_DAYS = 35
 
@@ -93,7 +93,7 @@ export const get = query({
       minutes,
       weightKg: weight?.kg ?? null,
       // The day's own energy target and the range that counts as on target.
-      target: dayTargetOf(profile, await loadOn(ctx, profile._id, args.day)),
+      target: dayTargetOf(profile, await trainingOn(ctx, profile, args.day)),
     }
   },
 })

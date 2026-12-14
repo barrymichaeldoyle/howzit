@@ -557,7 +557,11 @@ export default function TodayScreen() {
                     }
               }
               note={
-                energyTarget === null ? undefined : LOAD_TEXT[energyTarget.load]
+                energyTarget === null
+                  ? undefined
+                  : (energyTarget.creditKj ?? 0) > 0
+                    ? `${LOAD_TEXT[energyTarget.load]}, ${Math.round(inUnit(energyTarget.creditKj ?? 0, unit))} ${unit} added`
+                    : LOAD_TEXT[energyTarget.load]
               }
               unit={unit}
               color="energy"

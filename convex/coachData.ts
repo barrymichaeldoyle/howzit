@@ -29,7 +29,7 @@ import {
   planKind,
   weekday,
 } from './lib/plan'
-import { dayTargetOf, loadOn } from './lib/dayEnergy'
+import { dayTargetOf, trainingOn } from './lib/dayEnergy'
 import { refreshDay } from './lib/stats'
 import { targetsProblem } from './lib/targets'
 import { countedReplies } from './access'
@@ -318,7 +318,7 @@ export const context = internalQuery({
               proteinG: profile.targetProteinG,
             },
       // Today's own energy target and range, which is what the person sees.
-      todayTarget: dayTargetOf(profile, await loadOn(ctx, profileId, day)),
+      todayTarget: dayTargetOf(profile, await trainingOn(ctx, profile, day)),
       // Newest kept when over the limit, shown oldest first.
       memories: memories.toReversed().map((memory) => ({
         id: memory._id,

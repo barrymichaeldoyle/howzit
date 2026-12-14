@@ -239,8 +239,14 @@ capped at a BMI of 30. Training for an event holds energy at maintenance.
   extra energy and at most a 10% deficit.
 - Energy never goes below resting energy, or below 5000 kJ (6300 kJ for
   men).
-- Energy burned in training is shown but not added to the target, because
-  the activity level already allows for it.
+- The target is an average, and the activity level already allows for
+  training. Each day moves around it (`convex/lib/dayTarget.ts`): a day
+  with training gets 70% of what its sessions burned added, capped at 40%
+  of the average. Every day starts under the average by what training has
+  added per day over the last 28 days, at most 15% under and never below
+  the floor. Someone who keeps training as they have lands on the average.
+  A session with no energy figure is estimated from its length and the
+  person's weight. No day is lowered in pregnancy or while breastfeeding.
 - A new weigh-in recomputes the targets, unless the person or the coach
   set them by hand.
 - Targets set by hand cannot go under the same floor. In pregnancy the
@@ -372,14 +378,19 @@ opens and on each return to the foreground.
   that each sync sends today and yesterday.
 - In onboarding, height, weight, date of birth and sex from Apple Health
   fill in the blank answers, and recent steps and workouts suggest an
-  activity level (`suggestActivity`). Every answer stays editable.
+  activity level (`suggestActivity`). A question Apple Health answers in
+  full (sex, age, height and weight) is not asked. The summary lists what
+  was filled in, and a tap opens each one to change it. The activity
+  level is a suggestion, so it is still asked.
 - The Today offer follows `offersHealth`: not in the first two days, a
   week between offers, three refusals at most, and never after a
   disconnect.
 - `profile/health.tsx` lists each kind of data with what it is for and
   whether any came back in the last 30 days. Apple does not say whether
   the person allowed a type, so a refusal and a phone with no data look
-  the same and the screen says "No data found" for both.
+  the same and the screen says "No data found" for both. Access is
+  switched per kind in the Health app, and Apple gives no link to that
+  list, so the screen spells out the steps and opens the Health app.
 - Howzit never writes to Apple Health, and the write permission string is
   left out of the build.
 - Disconnecting deletes the daily figures. Imported workouts and

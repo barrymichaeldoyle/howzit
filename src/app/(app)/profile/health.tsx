@@ -56,7 +56,7 @@ const KINDS: {
     kind: 'workouts',
     icon: 'dumbbell',
     label: 'Workouts',
-    use: 'Added to your log, so a session your watch recorded needs no typing.',
+    use: "Added to your log with no typing. What a session burned raises that day's energy target.",
   },
   {
     kind: 'weight',
@@ -65,6 +65,22 @@ const KINDS: {
     use: 'Weigh-ins from a smart scale or another app join your weight history.',
   },
 ]
+
+const STEPS = [
+  'On Summary, tap your picture at the top right.',
+  'Under Privacy, tap Apps.',
+  'Tap Howzit and switch each kind on or off.',
+]
+
+// The Health app opens wherever it was last left. Apple gives no link to
+// the list of apps, which is why the steps are spelled out.
+async function openHealth() {
+  try {
+    await Linking.openURL('x-apple-health://')
+  } catch {
+    await Linking.openSettings()
+  }
+}
 
 /**
  * What Howzit reads from Apple Health and whether any of it is arriving.
@@ -134,6 +150,27 @@ export default function HealthPermissionsScreen() {
         </Card>
       )}
 
+      <Card style={styles.card}>
+        <ThemedText type="label">Turn a kind of data on or off</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          Apple keeps these switches in the Health app, so no app can show them
+          itself.
+        </ThemedText>
+        <View style={styles.steps}>
+          {STEPS.map((step, index) => (
+            <ThemedText key={step} type="small">
+              {index + 1}. {step}
+            </ThemedText>
+          ))}
+        </View>
+        <View style={styles.row}>
+          <Button
+            label="Open the Health app"
+            onPress={() => void openHealth()}
+          />
+        </View>
+      </Card>
+
       <Card style={styles.list}>
         {KINDS.map(({ kind, icon, label, use }, index) => {
           const found = status?.[kind]
@@ -184,22 +221,6 @@ export default function HealthPermissionsScreen() {
         recorded. Height, date of birth and sex are read once, to fill in your
         details when you connect.
       </ThemedText>
-
-      <Card style={styles.card}>
-        <ThemedText type="label">Change what is shared</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          Access is changed in iOS, not here. Open Settings, then Health, then
-          Data Access and Devices, then Howzit. The Health app has the same list
-          under your picture, in Apps.
-        </ThemedText>
-        <View style={styles.row}>
-          <Button
-            kind="quiet"
-            label="Manage in Settings"
-            onPress={() => void Linking.openSettings()}
-          />
-        </View>
-      </Card>
     </Screen>
   )
 }
@@ -207,6 +228,7 @@ export default function HealthPermissionsScreen() {
 const styles = StyleSheet.create({
   card: { gap: Spacing.two },
   row: { flexDirection: 'row' },
+  steps: { gap: 2 },
   list: { paddingVertical: Spacing.one },
   kind: {
     flexDirection: 'row',

@@ -108,9 +108,8 @@ export default defineSchema({
     description: v.string(),
     // Zero when the person did not say and the coach could not tell.
     minutes: v.number(),
-    // The coach's estimate of energy burned. Shown, never added to the
-    // energy target. A day with training gets a slightly higher target
-    // instead, see `lib/dayTarget.ts`.
+    // Energy burned: the coach's estimate, or Apple Health's figure. Part
+    // of it is added to that day's energy target, see `lib/dayTarget.ts`.
     energyKj: v.number(),
     // Set when it was read from Apple Health and not told to the coach.
     fromHealth: v.optional(v.boolean()),

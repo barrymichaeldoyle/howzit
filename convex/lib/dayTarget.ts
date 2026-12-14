@@ -2,45 +2,93 @@ import { kcalToKj, kjToKcal, type EnergyUnit } from './energy'
 
 // The energy target for one day. The figure on the profile is an average
 // across the week, worked out with the person's activity level built in.
-// A day with training sits a little above it and a rest day a little below,
-// so the week still lands near the average. The person sees a range around
-// the day's figure, and the same range earns the energy win.
+// A day with training gets part of what the session burned added to it.
+// Every day starts a little under the average to pay for that, by what
+// the person's training has added per day over the last few weeks. Someone
+// who keeps training the way they have been lands on the average. The
+// person sees a range around the day's figure, and the same range earns
+// the energy win.
 
 /** How far either side of the day's figure still counts as on target. */
 export const ENERGY_BAND = 0.1
-/** How far a training day sits above the average, and a rest day below. */
-export const DAY_SHIFT = 0.05
-/** How far a day with a long session sits above the average. */
-export const LONG_DAY_SHIFT = 0.1
-/** Minutes of training in a day from which it counts as a long session. */
-export const LONG_SESSION_MINUTES = 90
+/**
+ * The share of a session's energy the day gets back. Watches and
+ * estimates both tend to run high, so not all of it.
+ */
+export const BURN_CREDIT = 0.7
+/** The most training can add to one day, as a share of the average. */
+export const MAX_DAY_CREDIT = 0.4
+/** The most a day starts under the average, as a share of it. */
+export const MAX_REST_CUT = 0.15
+/** A day counts as hard when training adds this share of the average. */
+export const HARD_SHARE = 0.15
+/** How many days back the usual training is read from. */
+export const USUAL_DAYS = 28
+/** What a session adds when neither its energy nor its length is known. */
+const UNKNOWN_SESSION_SHARE = 0.05
+// About four times resting effort over and above rest, a moderate session.
+const KJ_PER_KG_MINUTE = 0.28
+const TYPICAL_WEIGHT_KG = 75
 
 export type DayLoad = 'rest' | 'training' | 'long'
 
-/** What kind of day it is, from the training logged or still planned. */
-export function dayLoad(sessions: number, minutes: number): DayLoad {
-  if (sessions <= 0) {
-    return 'rest'
+/** A session as far as the target cares: what it burned and how long. */
+export type Session = { energyKj: number; minutes: number }
+
+export type Burner = { averageKj: number; weightKg?: number | undefined }
+
+/**
+ * What a day's sessions add to its target. A session with no energy
+ * figure is estimated from its length and the person's weight.
+ */
+export function dayCreditKj(sessions: Session[], person: Burner): number {
+  let credit = 0
+  for (const { energyKj, minutes } of sessions) {
+    if (energyKj > 0) {
+      credit += energyKj * BURN_CREDIT
+    } else if (minutes > 0) {
+      credit +=
+        minutes *
+        (person.weightKg ?? TYPICAL_WEIGHT_KG) *
+        KJ_PER_KG_MINUTE *
+        BURN_CREDIT
+    } else {
+      credit += person.averageKj * UNKNOWN_SESSION_SHARE
+    }
   }
-  return minutes >= LONG_SESSION_MINUTES ? 'long' : 'training'
+  return Math.min(credit, person.averageKj * MAX_DAY_CREDIT)
 }
 
-const SHIFT: Record<DayLoad, number> = {
-  rest: -DAY_SHIFT,
-  training: DAY_SHIFT,
-  long: LONG_DAY_SHIFT,
+/**
+ * What training has added per day lately: the credit of each recent day,
+ * spread over `days` days.
+ */
+export function usualCreditKj(
+  recent: Session[][],
+  days: number,
+  person: Burner,
+): number {
+  let total = 0
+  for (const sessions of recent) {
+    total += dayCreditKj(sessions, person)
+  }
+  return days <= 0 ? 0 : total / days
 }
 
 export type DayTargetInput = {
   // The average daily target on the profile.
   averageKj: number
-  load: DayLoad
+  // Training logged on the day, plus any still planned for it.
+  sessions: Session[]
+  // What training has added per day lately, see `usualCreditKj`.
+  usualKj: number
   unit: EnergyUnit
-  // The lowest a day may go: the safety floor or resting energy, whichever
-  // is higher. Undefined when the person's details are not known.
+  weightKg?: number | undefined
+  // The lowest a day may start: the safety floor or resting energy,
+  // whichever is higher. Undefined when the person's details are not known.
   floorKj?: number | undefined
-  // Set while pregnant, breastfeeding or recently pregnant. A rest day is
-  // then never lowered.
+  // Set while pregnant, breastfeeding or recently pregnant. No day is
+  // then lowered.
   steady?: boolean
 }
 
@@ -51,6 +99,9 @@ export type DayTarget = {
   // The range that counts as on target, rounded in the person's unit.
   minKj: number
   maxKj: number
+  // What training added to the day. Zero on a rest day. Missing on
+  // targets from before it was worked out this way.
+  creditKj?: number
 }
 
 /** Rounds to the nearest 50 Calories or 100 kJ, and returns kilojoules. */
@@ -83,29 +134,40 @@ export function rangeAround(
 }
 
 /**
- * The day's energy target and the range around it. A rest day is lowered
- * only as far as the floor, and not at all when the average is already at
- * or under it, when `steady` is set, or when the floor is not known.
+ * The day's energy target and the range around it. The day starts under
+ * the average by the usual training credit, though never under the floor,
+ * and not at all when the average is already at or under the floor, when
+ * `steady` is set, or when the floor is not known. Training then adds to it.
  */
 export function dayTarget({
   averageKj,
-  load,
+  sessions,
+  usualKj,
   unit,
+  weightKg,
   floorKj,
   steady = false,
 }: DayTargetInput): DayTarget {
-  const shifted = averageKj * (1 + SHIFT[load])
-  const lowered = load === 'rest'
-  const energyKj =
-    lowered && (steady || floorKj === undefined)
-      ? averageKj
-      : lowered
-        ? Math.max(shifted, Math.min(averageKj, floorKj ?? averageKj))
-        : shifted
+  const creditKj = dayCreditKj(sessions, { averageKj, weightKg })
+  const cut =
+    steady || floorKj === undefined
+      ? 0
+      : Math.min(Math.max(usualKj, 0), averageKj * MAX_REST_CUT)
+  const startKj = Math.max(
+    averageKj - cut,
+    Math.min(averageKj, floorKj ?? averageKj),
+  )
+  const energyKj = startKj + creditKj
   return {
-    load,
+    load:
+      sessions.length === 0
+        ? 'rest'
+        : creditKj >= averageKj * HARD_SHARE
+          ? 'long'
+          : 'training',
     energyKj: Math.round(energyKj),
     ...rangeAround(energyKj, unit, floorKj),
+    creditKj: Math.round(creditKj),
   }
 }
 
@@ -118,5 +180,5 @@ export function rangeText(range: EnergyRange, unit: EnergyUnit): string {
 export const LOAD_TEXT: Record<DayLoad, string> = {
   rest: 'Rest day',
   training: 'Training day',
-  long: 'Long session day',
+  long: 'Hard training day',
 }

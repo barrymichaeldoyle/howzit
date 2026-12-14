@@ -1,6 +1,6 @@
 import type { Id } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
-import { dayTargetOf, loadOn } from './dayEnergy'
+import { dayTargetOf, trainingOn } from './dayEnergy'
 
 /**
  * Rebuilds the one-row summary of a day from what is logged on it. Call it
@@ -60,7 +60,7 @@ export async function refreshDay(
     minutes += workout.minutes
   }
   // The day's own target and range, which is what the energy win uses.
-  const target = dayTargetOf(profile, await loadOn(ctx, profileId, day))
+  const target = dayTargetOf(profile, await trainingOn(ctx, profile, day))
   const stat = {
     profileId,
     day,

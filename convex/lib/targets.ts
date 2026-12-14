@@ -212,7 +212,7 @@ export function lowestDayKj(details: Details, year: number): number {
 
 /**
  * The average energy target as the range it really is. Each day's own
- * range sits a little above or below this one, see `dayTarget.ts`.
+ * range sits above or below this one with training, see `dayTarget.ts`.
  */
 export function averageRange(
   averageKj: number,

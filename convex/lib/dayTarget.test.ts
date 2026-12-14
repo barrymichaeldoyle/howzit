@@ -1,48 +1,98 @@
 import { describe, expect, it } from 'vitest'
-import { dayLoad, dayTarget, rangeText } from './dayTarget'
+import {
+  dayCreditKj,
+  dayTarget,
+  rangeText,
+  usualCreditKj,
+  type Session,
+} from './dayTarget'
 import { kcalToKj } from './energy'
 
-describe('dayLoad', () => {
-  it('reads the day from its training', () => {
-    expect(dayLoad(0, 0)).toBe('rest')
-    expect(dayLoad(1, 0)).toBe('training')
-    expect(dayLoad(1, 60)).toBe('training')
-    expect(dayLoad(2, 90)).toBe('long')
+const person = { averageKj: 8800, weightKg: 85 }
+const hard: Session = { energyKj: 2500, minutes: 60 }
+const easy: Session = { energyKj: 800, minutes: 30 }
+
+describe('dayCreditKj', () => {
+  it('gives back most of what a session burned, not all of it', () => {
+    expect(dayCreditKj([hard], person)).toBe(1750)
+    expect(dayCreditKj([hard, easy], person)).toBe(2310)
+  })
+
+  it('estimates a session with no energy figure from its length', () => {
+    // 60 minutes at 85 kg comes to about 1430 kJ, of which 70% counts.
+    expect(
+      Math.round(dayCreditKj([{ energyKj: 0, minutes: 60 }], person)),
+    ).toBe(1000)
+    // Nothing known about it at all: a small fixed share of the average.
+    expect(dayCreditKj([{ energyKj: 0, minutes: 0 }], person)).toBe(440)
+  })
+
+  it('caps what one day can add, so a wild figure cannot double it', () => {
+    expect(dayCreditKj([{ energyKj: 30_000, minutes: 60 }], person)).toBe(3520)
+  })
+})
+
+describe('usualCreditKj', () => {
+  it('spreads recent training over the days it covers', () => {
+    expect(usualCreditKj([[hard], [hard], [hard]], 7, person)).toBe(750)
+    expect(usualCreditKj([], 28, person)).toBe(0)
   })
 })
 
 describe('dayTarget', () => {
-  const base = { averageKj: 8800, unit: 'kJ' as const, floorKj: 6300 }
+  const base = {
+    averageKj: 8800,
+    unit: 'kJ' as const,
+    floorKj: 6300,
+    weightKg: 85,
+  }
+  // Three hard sessions a week, as in the weeks before.
+  const usualKj = usualCreditKj([[hard], [hard], [hard]], 7, person)
 
-  it('puts a training day above the average and a rest day below', () => {
-    expect(dayTarget({ ...base, load: 'rest' }).energyKj).toBe(8360)
-    expect(dayTarget({ ...base, load: 'training' }).energyKj).toBe(9240)
-    expect(dayTarget({ ...base, load: 'long' }).energyKj).toBe(9680)
+  it('sets a hard day well above a rest day', () => {
+    const rest = dayTarget({ ...base, sessions: [], usualKj })
+    const trained = dayTarget({ ...base, sessions: [hard], usualKj })
+    expect(rest).toMatchObject({ load: 'rest', energyKj: 8050, creditKj: 0 })
+    expect(trained).toMatchObject({
+      load: 'long',
+      energyKj: 9800,
+      creditKj: 1750,
+    })
   })
 
-  it('averages out over a week of mixed days', () => {
-    const week = [
-      'rest',
+  it('calls a light session a training day, not a hard one', () => {
+    expect(dayTarget({ ...base, sessions: [easy], usualKj }).load).toBe(
       'training',
-      'rest',
-      'training',
-      'rest',
-      'training',
-      'rest',
-    ] as const
+    )
+  })
+
+  it('lands on the average over a week trained like the ones before', () => {
+    const week = [[], [hard], [], [hard], [], [hard], []]
     const total = week.reduce(
-      (sum, load) => sum + dayTarget({ ...base, load }).energyKj,
+      (sum, sessions) =>
+        sum + dayTarget({ ...base, sessions, usualKj }).energyKj,
       0,
     )
-    expect(Math.abs(total / 7 - base.averageKj)).toBeLessThan(
-      base.averageKj * 0.02,
+    expect(total / 7).toBeCloseTo(base.averageKj, 0)
+  })
+
+  it('leaves the average alone for someone who has not been training', () => {
+    expect(dayTarget({ ...base, sessions: [], usualKj: 0 }).energyKj).toBe(8800)
+  })
+
+  it('limits how far below the average any day starts', () => {
+    // Training every day at a high burn would otherwise take a rest day
+    // down by a quarter.
+    expect(dayTarget({ ...base, sessions: [], usualKj: 2400 }).energyKj).toBe(
+      7480,
     )
   })
 
   it('gives a range a tenth either side, rounded to 100 kJ', () => {
-    expect(dayTarget({ ...base, load: 'training' })).toMatchObject({
-      minKj: 8300,
-      maxKj: 10_200,
+    expect(dayTarget({ ...base, sessions: [hard], usualKj: 0 })).toMatchObject({
+      energyKj: 10_550,
+      minKj: 9500,
+      maxKj: 11_600,
     })
   })
 
@@ -50,51 +100,51 @@ describe('dayTarget', () => {
     const target = dayTarget({
       averageKj: kcalToKj(2600),
       unit: 'kcal',
-      load: 'training',
+      sessions: [],
+      usualKj: 0,
       floorKj: 6300,
     })
-    expect(rangeText(target, 'kcal')).toBe('2450 to 3000 kcal')
+    expect(rangeText(target, 'kcal')).toBe('2350 to 2850 kcal')
   })
 
-  it('never lowers a rest day below the floor', () => {
+  it('never starts a day below the floor', () => {
     const target = dayTarget({
       averageKj: 5200,
       unit: 'kJ',
-      load: 'rest',
+      sessions: [],
+      usualKj: 750,
       floorKj: 5000,
     })
     expect(target.energyKj).toBe(5000)
     expect(target.minKj).toBe(5000)
   })
 
-  it('leaves a rest day alone when the average is already at the floor', () => {
-    const target = dayTarget({
-      averageKj: 5000,
-      unit: 'kJ',
-      load: 'rest',
-      floorKj: 5000,
-    })
+  it('leaves a day alone when the average is already at the floor', () => {
+    const low = { unit: 'kJ' as const, sessions: [], usualKj: 750 }
+    const target = dayTarget({ ...low, averageKj: 5000, floorKj: 5000 })
     expect(target.energyKj).toBe(5000)
     expect(target.minKj).toBe(5000)
     // A target set by hand under the floor is not pushed lower either.
-    expect(
-      dayTarget({ averageKj: 4500, unit: 'kJ', load: 'rest', floorKj: 5000 })
-        .energyKj,
-    ).toBe(4500)
+    expect(dayTarget({ ...low, averageKj: 4500, floorKj: 5000 }).energyKj).toBe(
+      4500,
+    )
   })
 
-  it('does not lower a rest day in pregnancy or while breastfeeding', () => {
-    const steady = { ...base, steady: true }
-    expect(dayTarget({ ...steady, load: 'rest' }).energyKj).toBe(8800)
-    expect(dayTarget({ ...steady, load: 'training' }).energyKj).toBe(9240)
+  it('does not lower a day in pregnancy or while breastfeeding', () => {
+    const steady = { ...base, steady: true, usualKj }
+    expect(dayTarget({ ...steady, sessions: [] }).energyKj).toBe(8800)
+    expect(dayTarget({ ...steady, sessions: [hard] }).energyKj).toBe(10_550)
   })
 
   it('does not lower anything when the details are unknown', () => {
-    expect(dayTarget({ averageKj: 8800, unit: 'kJ', load: 'rest' })).toEqual({
+    expect(
+      dayTarget({ averageKj: 8800, unit: 'kJ', sessions: [], usualKj: 750 }),
+    ).toEqual({
       load: 'rest',
       energyKj: 8800,
       minKj: 7900,
       maxKj: 9700,
+      creditKj: 0,
     })
   })
 })

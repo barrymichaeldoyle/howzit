@@ -382,6 +382,24 @@ describe('buildContext', () => {
       "Today is a training day, so today's energy target is 9240 kJ. From 8300 to 10200 kJ counts as on target.",
     )
     expect(context).toContain('Left today: 9240 kJ, 135 g protein')
+    expect(context).not.toContain('adds')
+  })
+
+  it('says how much of the target training added', () => {
+    const context = buildContext({
+      ...empty,
+      targets: { energyKj: 8800, proteinG: 135 },
+      todayTarget: {
+        load: 'long',
+        energyKj: 9800,
+        minKj: 8800,
+        maxKj: 10_800,
+        creditKj: 1750,
+      },
+    })
+    expect(context).toContain(
+      "Today is a hard training day, so today's energy target is 9800 kJ. From 8800 to 10800 kJ counts as on target. Training logged or planned today adds 1750 kJ of that.",
+    )
   })
 
   it('names the life stage and leaves out an unspecified sex', () => {

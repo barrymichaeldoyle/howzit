@@ -585,7 +585,30 @@ function Questions({
   const set = (change: Partial<Answers>) =>
     setAnswers((before) => ({ ...before, ...change }))
 
-  const steps: Step[] = [
+  const age = number(answers.age)
+  const { heightCm, weightKg } = measures(answers)
+  const answered = {
+    sex: answers.sex !== null,
+    age:
+      age >= LIMITS.age.min && age <= LIMITS.age.max && Number.isInteger(age),
+    body:
+      heightCm >= LIMITS.heightCm.min &&
+      heightCm <= LIMITS.heightCm.max &&
+      weightKg >= LIMITS.weightKg.min &&
+      weightKg <= LIMITS.weightKg.max,
+  }
+  // A question Apple Health answered in full is not asked. The summary
+  // shows what was filled in, and each can be opened from there. The
+  // activity level is only a suggestion, so that one is still asked.
+  const skipped = editing
+    ? []
+    : (['sex', 'age', 'body'] as const).filter(
+        (one) => answers.fromHealth.includes(one) && answered[one],
+      )
+  // Opened from the summary, which is where it goes back to.
+  const revisiting = skipped.some((one) => one === current)
+
+  const everyStep: Step[] = [
     ...(editing ? [] : (['welcome'] as const)),
     'name',
     // Before the questions it can answer.
@@ -605,28 +628,22 @@ function Questions({
     ...(editing ? [] : (['unit'] as const)),
     'summary',
   ]
+  const steps = everyStep.filter(
+    (one) => one === current || !skipped.some((left) => left === one),
+  )
   // The list changes with the answers, so the place is kept by name.
   const step = steps.includes(current) ? current : 'summary'
   const index = steps.indexOf(step)
   const details = toDetails(answers, year)
   const problem = details === null ? null : detailsProblem(details, year)
 
-  const age = number(answers.age)
-  const { heightCm, weightKg } = measures(answers)
   const ready: Record<Step, boolean> = {
     welcome: true,
     health: true,
     name: answers.name.trim() !== '' && answers.name.length <= LIMITS.name.max,
     goal: answers.goal !== null,
     focus: true,
-    sex: answers.sex !== null,
-    age:
-      age >= LIMITS.age.min && age <= LIMITS.age.max && Number.isInteger(age),
-    body:
-      heightCm >= LIMITS.heightCm.min &&
-      heightCm <= LIMITS.heightCm.max &&
-      weightKg >= LIMITS.weightKg.min &&
-      weightKg <= LIMITS.weightKg.max,
+    ...answered,
     activity: answers.activity !== null,
     stage: answers.stageNotes.length <= LIMITS.notes.max,
     sleep: answers.sleepNotes.length <= LIMITS.notes.max,
@@ -658,9 +675,13 @@ function Questions({
       go(step === 'sex' && asksStage(answers.sex) ? 'stage' : 'summary')
       return
     }
-    go(steps[index + 1] ?? 'summary')
+    go(revisiting ? 'summary' : (steps[index + 1] ?? 'summary'))
   }
   const back = () => {
+    if (revisiting) {
+      go('summary')
+      return
+    }
     if (editing) {
       if (step === 'summary') {
         router.back()
@@ -683,11 +704,12 @@ function Questions({
     moving.current = true
     void Haptics.selectionAsync()
     set(change)
-    const to = editing
-      ? change.sex !== undefined && asksStage(change.sex)
-        ? 'stage'
-        : 'summary'
-      : (steps[index + 1] ?? 'summary')
+    const to =
+      editing || revisiting
+        ? change.sex !== undefined && asksStage(change.sex)
+          ? 'stage'
+          : 'summary'
+        : (steps[index + 1] ?? 'summary')
     // A pause, so the choice is seen to land before the screen moves.
     setTimeout(() => {
       moving.current = false
@@ -991,6 +1013,11 @@ function Questions({
               </View>
             ))}
           </Card>
+          <ThemedText type="small" themeColor="textSecondary">
+            Works with Apple Watch, Garmin, Oura and anything else that writes
+            to Apple Health. If it already knows your age, height and weight, I
+            will not ask for them.
+          </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             These figures are sent to our server and to the AI model that writes
             the coach’s replies. Howzit only reads. It never writes to Apple
@@ -1465,6 +1492,33 @@ function Questions({
                 </Card>
               </Pressable>
             ))}
+          {skipped.length > 0 && (
+            <View style={styles.filled}>
+              <ThemedText type="small" themeColor="textSecondary">
+                Filled in from Apple Health. Tap one to change it.
+              </ThemedText>
+              {rows
+                .filter(({ to }) => skipped.some((one) => one === to))
+                .map(({ to, label, value }) => (
+                  <Pressable
+                    key={to}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${label}: ${value}. Change`}
+                    onPress={() => go(to)}
+                  >
+                    <Card style={styles.answer}>
+                      <View style={styles.answerText}>
+                        <ThemedText type="small" themeColor="textSecondary">
+                          {label}
+                        </ThemedText>
+                        <ThemedText numberOfLines={2}>{value}</ThemedText>
+                      </View>
+                      <Icon name="forward" color={theme.textSecondary} />
+                    </Card>
+                  </Pressable>
+                ))}
+            </View>
+          )}
           {!editing && (
             <ThemedText type="label">{aimLabel(aimOf(details))}</ThemedText>
           )}
@@ -1492,8 +1546,8 @@ function Questions({
               : 'A starting point, not medical advice. Ask the coach to change it any time.'}
           </ThemedText>
           <ThemedText themeColor="textSecondary">
-            Energy sits a little higher on days you train and a little lower on
-            rest days.
+            This is an average. A day you train gets most of what the session
+            burned added to it, and rest days sit lower to make up for it.
           </ThemedText>
           {details.lifeStage === 'postpartum' ? (
             <ThemedText themeColor="textSecondary">
@@ -1647,7 +1701,7 @@ function Questions({
                   : 'Start'
                 : fromPrompt && step === 'sleep'
                   ? 'Next'
-                  : editing
+                  : editing || revisiting
                     ? 'Done'
                     : step === 'welcome'
                       ? "Let's go"
@@ -1713,6 +1767,7 @@ const styles = StyleSheet.create({
   targets: { gap: Spacing.two },
   target: { alignSelf: 'stretch' },
   answer: { flexDirection: 'row', alignItems: 'center' },
+  filled: { gap: Spacing.two },
   reads: { gap: Spacing.three },
   read: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
   answerText: { flex: 1, gap: 2 },
