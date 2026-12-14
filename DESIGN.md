@@ -473,6 +473,11 @@ Meals planned for today and not yet ticked off show as a faded arc past
 the fill, so the ring says where the day is heading. Past days show no
 planned arc.
 
+Past the target, the excess goes round again as a second lap on top of
+the first, up to two full laps. The first lap steps back to 55% and a
+soft dark tip marks where the second lap ends, so how far over reads at
+a glance, the way an activity ring overflows.
+
 Energy is a range, not one number. The ring fills towards the day's
 figure. Inside the range the quiet line reads "On target". "Over" is counted from the top of the range. The kind of day
 sits once under the card, centred: "Hard training day: 427 kcal added to
