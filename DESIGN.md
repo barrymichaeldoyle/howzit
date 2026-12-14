@@ -17,6 +17,9 @@ colors:
   gold-soft-dark: '#332B00'
   medal-dark: '#FFD60A'
   on-medal-dark: '#1F1700'
+  training-dark: '#4DA3FF'
+  planned-dark: '#B48CFF'
+  weighed-dark: '#3DD6C4'
   background-light: '#F2F2F7'
   background-element-light: '#FFFFFF'
   raised-light: '#E9E9EE'
@@ -32,6 +35,9 @@ colors:
   gold-soft-light: '#FFF1CC'
   medal-light: '#FFCC00'
   on-medal-light: '#3D2A00'
+  training-light: '#0B62D1'
+  planned-light: '#6A3FD0'
+  weighed-light: '#0A7D71'
 typography:
   title:
     fontFamily: 'SF Pro (system font)'

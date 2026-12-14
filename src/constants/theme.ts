@@ -22,6 +22,11 @@ export const Colors = {
     // Filled medals. `gold` is the text-safe version of the same hue.
     medal: '#FFCC00',
     onMedal: '#3D2A00',
+    // One hue per kind of card in the chat, so a glance tells them apart.
+    // Food uses `accent`. Each clears 4.5:1 on the card it tints.
+    training: '#0B62D1',
+    planned: '#6A3FD0',
+    weighed: '#0A7D71',
   },
   dark: {
     text: '#FFFFFF',
@@ -39,6 +44,9 @@ export const Colors = {
     goldSoft: '#332B00',
     medal: '#FFD60A',
     onMedal: '#1F1700',
+    training: '#4DA3FF',
+    planned: '#B48CFF',
+    weighed: '#3DD6C4',
   },
 } as const
 

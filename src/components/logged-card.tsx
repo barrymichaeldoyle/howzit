@@ -1,6 +1,12 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { CardAction, CardGone, CardRow, ChatCard } from '@/components/chat-card'
+import {
+  CardAction,
+  CardChip,
+  CardGone,
+  CardRow,
+  ChatCard,
+} from '@/components/chat-card'
 import { Ring } from '@/components/ring'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
@@ -43,6 +49,7 @@ export function LoggedCard({
   latest,
   onChange,
 }: LoggedCardProps) {
+  const theme = useTheme()
   const today = useToday()
   const unit = useProfile()?.energyUnit ?? 'kJ'
   const removeEntry = useRemoveEntry()
@@ -61,12 +68,21 @@ export function LoggedCard({
     return <CardGone>Removed from your log.</CardGone>
   }
   return (
-    <ChatCard heading="In your log">
+    <ChatCard heading="In your log" hue={theme.accent} icon="meal">
       {entries.map((entry) => (
         <CardRow
           key={entry._id}
           title={entry.description}
-          detail={`${entry.estimate ? 'About ' : ''}${formatEnergy(entry.energyKj, unit)}, ${Math.round(entry.proteinG)} g protein`}
+          chips={
+            <>
+              <CardChip icon="flame" hue={theme.energy}>
+                {`${entry.estimate ? 'About ' : ''}${formatEnergy(entry.energyKj, unit)}`}
+              </CardChip>
+              <CardChip icon="protein" hue={theme.protein}>
+                {`${Math.round(entry.proteinG)} g protein`}
+              </CardChip>
+            </>
+          }
         >
           <CardAction
             label="Change"

@@ -2,7 +2,14 @@ import * as Haptics from 'expo-haptics'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Svg, { Circle, Polyline } from 'react-native-svg'
-import { CardAction, CardGone, CardRow, ChatCard } from '@/components/chat-card'
+import {
+  CardAction,
+  CardChip,
+  CardGone,
+  CardRow,
+  ChatCard,
+  DayTile,
+} from '@/components/chat-card'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
 import type { Id } from '@/convex/_generated/dataModel'
@@ -51,6 +58,7 @@ type Workout = {
 
 /** The training a reply logged, and what it adds to that day's target. */
 export function WorkoutCard({ workouts }: { workouts: Workout[] }) {
+  const theme = useTheme()
   const profile = useProfile()
   const removeWorkout = useRemoveWorkout()
   const { error, run } = useCardAction()
@@ -59,7 +67,7 @@ export function WorkoutCard({ workouts }: { workouts: Workout[] }) {
     return <CardGone>Removed from your log.</CardGone>
   }
   return (
-    <ChatCard heading="Training logged">
+    <ChatCard heading="Training logged" hue={theme.training} icon="dumbbell">
       {workouts.map((workout) => {
         const added =
           profile?.targetEnergyKj === undefined
@@ -68,23 +76,29 @@ export function WorkoutCard({ workouts }: { workouts: Workout[] }) {
                 averageKj: profile.targetEnergyKj,
                 weightKg: profile.weightKg,
               })
-        const figures = [
-          ...(workout.minutes > 0 ? [`${workout.minutes} min`] : []),
-          ...(workout.energyKj > 0
-            ? [`about ${formatEnergy(workout.energyKj, unit)} burned`]
-            : []),
-        ].join(', ')
-        const detail = [
-          ...(figures === '' ? [] : [`${figures}.`]),
-          ...(added > 0
-            ? [`Adds about ${formatEnergy(added, unit)} to that day.`]
-            : []),
-        ].join(' ')
         return (
           <CardRow
             key={workout._id}
             title={workout.description}
-            detail={detail}
+            chips={
+              <>
+                {workout.minutes > 0 && (
+                  <CardChip icon="dumbbell" hue={theme.training}>
+                    {`${workout.minutes} min`}
+                  </CardChip>
+                )}
+                {workout.energyKj > 0 && (
+                  <CardChip icon="flame" hue={theme.energy}>
+                    {`About ${formatEnergy(workout.energyKj, unit)}`}
+                  </CardChip>
+                )}
+                {added > 0 && (
+                  <CardChip icon="plus" hue={theme.protein}>
+                    {`${formatEnergy(added, unit)} to the day's target`}
+                  </CardChip>
+                )}
+              </>
+            }
           >
             <CardAction
               quiet
@@ -119,6 +133,7 @@ const PLANS_WITH_ACTIONS = 4
 
 /** What a reply planned, a row a day, to tick off or take out. */
 export function PlanCard({ plans }: { plans: Plan[] }) {
+  const theme = useTheme()
   const today = useToday()
   const unit = useProfile()?.energyUnit ?? 'kJ'
   const complete = useCompletePlan()
@@ -133,23 +148,37 @@ export function PlanCard({ plans }: { plans: Plan[] }) {
   // oxlint-disable-next-line unicorn/no-array-sort
   const ordered = [...plans].sort((a, b) => a.day.localeCompare(b.day))
   return (
-    <ChatCard heading="In your plan">
+    <ChatCard heading="In your plan" hue={theme.planned} icon="calendar">
       {ordered.map((plan) => {
-        const figures =
-          plan.kind === 'workout'
-            ? plan.minutes > 0
-              ? `${plan.minutes} min`
-              : ''
-            : plan.energyKj > 0
-              ? `About ${formatEnergy(plan.energyKj, unit)}, ${Math.round(plan.proteinG)} g protein`
-              : ''
+        const [weekday = '', date = ''] = dayLabel(plan.day).split(' ')
         const when = plan.day === today ? 'Today' : dayLabel(plan.day)
         return (
           <CardRow
             key={plan._id}
-            title={`${when}: ${plan.title}`}
-            detail={
-              plan.done ? ['Done', figures].filter(Boolean).join(', ') : figures
+            title={plan.title}
+            lead={<DayTile weekday={weekday} date={date} hue={theme.planned} />}
+            detail={plan.done ? `${when}, done` : when}
+            chips={
+              plan.kind === 'workout' ? (
+                plan.minutes > 0 && (
+                  <CardChip icon="dumbbell" hue={theme.training}>
+                    {`${plan.minutes} min`}
+                  </CardChip>
+                )
+              ) : (
+                <>
+                  {plan.energyKj > 0 && (
+                    <CardChip icon="flame" hue={theme.energy}>
+                      {`About ${formatEnergy(plan.energyKj, unit)}`}
+                    </CardChip>
+                  )}
+                  {plan.proteinG > 0 && (
+                    <CardChip icon="protein" hue={theme.protein}>
+                      {`${Math.round(plan.proteinG)} g protein`}
+                    </CardChip>
+                  )}
+                </>
+              )
             }
           >
             {acts && !plan.done && plan.day <= today && (
@@ -224,14 +253,14 @@ function Trend({ day }: { day: string }) {
     <Svg width={TREND.width} height={TREND.height}>
       <Polyline
         points={points.map(({ x, y }) => `${x},${y}`).join(' ')}
-        stroke={theme.textSecondary}
-        strokeWidth={2}
+        stroke={theme.weighed}
+        strokeWidth={2.5}
         strokeLinejoin="round"
         strokeLinecap="round"
         fill="none"
       />
       {last !== undefined && (
-        <Circle cx={last.x} cy={last.y} r={3.5} fill={theme.accent} />
+        <Circle cx={last.x} cy={last.y} r={4} fill={theme.weighed} />
       )}
     </Svg>
   )
@@ -250,8 +279,9 @@ function change(weight: Weight): string {
 
 /** A weigh-in a reply logged, with how it sits against the ones before. */
 export function WeightCard({ weights }: { weights: Weight[] }) {
+  const theme = useTheme()
   return (
-    <ChatCard heading="Weigh-in">
+    <ChatCard heading="Weigh-in" hue={theme.weighed} icon="scale">
       {weights.map((weight) => (
         <View
           key={weight._id}
@@ -263,9 +293,9 @@ export function WeightCard({ weights }: { weights: Weight[] }) {
             <ThemedText type="heading" numeric>
               {weight.kg} kg
             </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary" numeric>
+            <CardChip icon="scale" hue={theme.weighed}>
               {change(weight)}
-            </ThemedText>
+            </CardChip>
           </View>
           <Trend day={weight.day} />
         </View>
@@ -282,5 +312,5 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Spacing.two,
   },
-  reading: { gap: 2, flexShrink: 1 },
+  reading: { gap: Spacing.one, flexShrink: 1, alignItems: 'flex-start' },
 })
