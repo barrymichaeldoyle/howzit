@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef } from 'react'
+import { useEffect, useRef, useState, type ComponentRef } from 'react'
 import {
   Image,
   Pressable,
@@ -35,6 +35,9 @@ type ComposerProps = {
   placeholder?: string
   // Whether to offer one-tap messages above the box.
   suggest: boolean
+  // Words to put in the box for the person to finish. A new `id` puts
+  // them in again, even when the words are the same.
+  draft?: { text: string; id: number }
   // Resolves to whether the message was accepted. On false the draft stays.
   onSend: (text: string, photo: Photo | null) => Promise<boolean>
 }
@@ -44,6 +47,7 @@ export function Composer({
   suggest,
   starters,
   placeholder = 'What did you eat?',
+  draft,
   onSend,
 }: ComposerProps) {
   const theme = useTheme()
@@ -54,6 +58,16 @@ export function Composer({
   const [choosing, setChoosing] = useState(false)
   const pickPhoto = usePhotoPicker(setPhoto)
   const dictation = useDictation(setText)
+  const [drafted, setDrafted] = useState(draft?.id)
+  if (draft !== undefined && draft.id !== drafted) {
+    setDrafted(draft.id)
+    setText(draft.text)
+  }
+  useEffect(() => {
+    if (drafted !== undefined) {
+      input.current?.focus()
+    }
+  }, [drafted])
 
   const blocked = disabled || sending
   const empty = text.trim() === '' && photo === null

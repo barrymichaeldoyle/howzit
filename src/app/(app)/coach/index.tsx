@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -10,6 +10,7 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Fade } from '@/components/fade'
+import { LoggedCard } from '@/components/logged-card'
 import { Composer } from '@/components/composer'
 import { MessageBubble } from '@/components/message-bubble'
 import { ThemedText } from '@/components/themed-text'
@@ -40,6 +41,13 @@ export default function CoachScreen() {
   const messages = useMessages()
   const sendMessage = useSendMessage()
   const [error, setError] = useState<string | null>(null)
+  // A message started for the person, such as a change to an entry.
+  const [draft, setDraft] = useState<{ text: string; id: number } | null>(null)
+  // Only the newest card says where the day stands. On an older one the
+  // figures would be today's, beside a meal from another moment.
+  const newestCard = messages?.findLast(
+    (message) => (message.logged?.entries.length ?? 0) > 0,
+  )?._id
   // Native tabs draw over the screen, and the bottom safe area includes the
   // tab bar. The keyboard covers the bar, so that room is only needed while
   // the keyboard is down.
@@ -66,11 +74,21 @@ export default function CoachScreen() {
   const { ask } = useLocalSearchParams<{ ask?: string }>()
   const router = useRouter()
   const ready = messages !== undefined && !replying
+  const asked = useRef<string | null>(null)
   useEffect(() => {
-    if (ask === undefined || ask === '' || !ready) {
+    if (ask === undefined || ask === '') {
+      asked.current = null
       return
     }
-    // Cleared first, so the question is asked once.
+    if (!ready) {
+      return
+    }
+    // Clearing the param takes a render or two, and this effect can run
+    // again before it lands. Without the note the question went out twice.
+    if (asked.current === ask) {
+      return
+    }
+    asked.current = ask
     router.setParams({ ask: '' })
     sendMessage(ask, null).catch((caught: unknown) => {
       setError(problemText(caught, SEND_FAILED))
@@ -99,7 +117,30 @@ export default function CoachScreen() {
               inverted
               data={messages?.toReversed() ?? []}
               keyExtractor={(message) => message._id}
-              renderItem={({ item }) => <MessageBubble {...item} />}
+              renderItem={({ item }) => (
+                <View style={styles.turn}>
+                  <MessageBubble
+                    role={item.role}
+                    text={item.text}
+                    status={item.status}
+                    imageUrl={item.imageUrl}
+                    heldBack={item.heldBack}
+                  />
+                  {item.logged !== null && item.status === 'done' && (
+                    <LoggedCard
+                      entries={item.logged.entries}
+                      removed={item.logged.removed}
+                      latest={item._id === newestCard}
+                      onChange={(description) =>
+                        setDraft((before) => ({
+                          text: `Change the ${description}: `,
+                          id: (before?.id ?? 0) + 1,
+                        }))
+                      }
+                    />
+                  )}
+                </View>
+              )}
               contentContainerStyle={styles.messages}
               keyboardDismissMode="interactive"
             />
@@ -119,6 +160,7 @@ export default function CoachScreen() {
         <Composer
           disabled={waiting !== null && waiting >= MAX_WAITING}
           suggest={!keyboardVisible}
+          {...(draft === null ? {} : { draft })}
           onSend={send}
         />
       </KeyboardAvoidingView>
@@ -129,6 +171,7 @@ export default function CoachScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   messages: { padding: Spacing.three, gap: Spacing.two },
+  turn: { gap: Spacing.two },
   empty: {
     flex: 1,
     justifyContent: 'center',

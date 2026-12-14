@@ -408,6 +408,20 @@ opens and on each return to the foreground.
   a watch, and the onboarding prefill has not been checked with a new
   account.
 
+## Cards in the chat
+
+A reply that logs or changes food gets a card under it listing those
+entries. The reply keeps the entry ids (`messages.logged`) and
+`messages.list` reads the entries fresh, so the card shows what is in the
+log now and cannot disagree with it. The coach's words are not parsed.
+
+- Each entry has "Change", which starts a message about it in the box,
+  and "Remove", which deletes it from the log.
+- The newest card also shows today's energy and protein against the
+  day's targets. Older cards do not, since the figures would be today's.
+- Replies from before this have no card. Workouts, plans and weigh-ins
+  have none yet.
+
 ## Emoji reactions
 
 When a message needs no answer ("thanks", "ok", "good night") the coach

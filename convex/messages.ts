@@ -31,18 +31,40 @@ export const list = query({
       .order('desc')
       .take(100)
     return await Promise.all(
-      recent.toReversed().map(async (message) => ({
-        _id: message._id,
-        day: message.day,
-        role: message.role,
-        text: message.text,
-        status: message.status,
-        heldBack: message.heldBack === true,
-        imageUrl:
-          message.imageId === undefined
-            ? null
-            : await ctx.storage.getUrl(message.imageId),
-      })),
+      recent.toReversed().map(async (message) => {
+        // Read fresh, so an entry changed or removed since shows as it is
+        // now. One that was removed is counted, not listed.
+        const found = await Promise.all(
+          (message.logged ?? []).map((entryId) => ctx.db.get(entryId)),
+        )
+        const entries = found.filter((entry) => entry !== null)
+        return {
+          _id: message._id,
+          day: message.day,
+          role: message.role,
+          text: message.text,
+          status: message.status,
+          heldBack: message.heldBack === true,
+          imageUrl:
+            message.imageId === undefined
+              ? null
+              : await ctx.storage.getUrl(message.imageId),
+          logged:
+            message.logged === undefined
+              ? null
+              : {
+                  entries: entries.map((entry) => ({
+                    _id: entry._id,
+                    day: entry.day,
+                    description: entry.description,
+                    energyKj: entry.energyKj,
+                    proteinG: entry.proteinG,
+                    estimate: entry.source === 'estimate',
+                  })),
+                  removed: found.length - entries.length,
+                },
+        }
+      }),
     )
   },
 })

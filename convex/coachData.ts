@@ -365,15 +365,43 @@ export const context = internalQuery({
   },
 })
 
+// The most entries one reply's card lists. A reply that logs more still
+// logs them all.
+const MAX_CARD_ENTRIES = 20
+
+/** Notes on a reply that it logged or changed an entry, for its card. */
+async function noteLogged(
+  ctx: MutationCtx,
+  replyId: Id<'messages'> | undefined,
+  entryId: Id<'entries'>,
+): Promise<void> {
+  const reply = replyId === undefined ? null : await ctx.db.get(replyId)
+  if (reply === null) {
+    return
+  }
+  const logged = reply.logged ?? []
+  if (logged.includes(entryId) || logged.length >= MAX_CARD_ENTRIES) {
+    return
+  }
+  await ctx.db.patch(reply._id, { logged: [...logged, entryId] })
+}
+
 export const logFood = internalMutation({
-  args: { profileId: v.id('profiles'), day: v.string(), ...entryFields },
-  handler: async (ctx, args) => {
-    if (await gone(ctx, args.profileId)) {
+  args: {
+    profileId: v.id('profiles'),
+    day: v.string(),
+    // The reply being written, left out by the evals.
+    replyId: v.optional(v.id('messages')),
+    ...entryFields,
+  },
+  handler: async (ctx, { replyId, ...entry }) => {
+    if (await gone(ctx, entry.profileId)) {
       return GONE
     }
-    await ctx.db.insert('entries', args)
-    await refreshDay(ctx, args.profileId, args.day)
-    return `Logged. ${await dayTotal(ctx, args.profileId, args.day)}`
+    const entryId = await ctx.db.insert('entries', entry)
+    await noteLogged(ctx, replyId, entryId)
+    await refreshDay(ctx, entry.profileId, entry.day)
+    return `Logged. ${await dayTotal(ctx, entry.profileId, entry.day)}`
   },
 })
 
@@ -382,14 +410,16 @@ export const updateEntry = internalMutation({
     profileId: v.id('profiles'),
     day: v.string(),
     entryId: v.string(),
+    replyId: v.optional(v.id('messages')),
     ...entryFields,
   },
-  handler: async (ctx, { profileId, entryId, ...fields }) => {
+  handler: async (ctx, { profileId, entryId, replyId, ...fields }) => {
     const entry = await ownEntry(ctx, profileId, entryId)
     if (entry === null) {
       return `No food entry with id ${entryId}.`
     }
     await ctx.db.patch(entry._id, fields)
+    await noteLogged(ctx, replyId, entry._id)
     await refreshDay(ctx, profileId, fields.day)
     if (entry.day !== fields.day) {
       await refreshDay(ctx, profileId, entry.day)

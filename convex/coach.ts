@@ -56,7 +56,12 @@ const IMAGE_TYPES = [
 ] as const
 const CHUNK = 0x8000
 
-type Scope = { profileId: Id<'profiles'>; day: string }
+type Scope = {
+  profileId: Id<'profiles'>
+  day: string
+  // The reply being written, so what it logs can be shown under it.
+  replyId: Id<'messages'>
+}
 
 function toBase64(bytes: Uint8Array): string {
   // The Convex runtime has `btoa` but no `Buffer`. Building the binary string
@@ -93,16 +98,18 @@ async function runTool(
   name: string,
   input: unknown,
 ): Promise<string> {
-  const { profileId, day: today } = scope
+  const { profileId, day: today, replyId } = scope
   switch (name) {
     case 'log_food':
       return await ctx.runMutation(internal.coachData.logFood, {
         profileId,
+        replyId,
         ...parseEntryInput(input, today),
       })
     case 'update_entry':
       return await ctx.runMutation(internal.coachData.updateEntry, {
         profileId,
+        replyId,
         entryId: parseTextField(input, 'entry_id'),
         ...parseEntryInput(input, today),
       })
@@ -324,7 +331,11 @@ export const reply = internalAction({
       messages.push({ role: 'user', content })
 
       const client = new Anthropic({ apiKey })
-      const scope = { profileId: args.profileId, day: args.day }
+      const scope = {
+        profileId: args.profileId,
+        day: args.day,
+        replyId: args.replyId,
+      }
 
       // The reply is shown as it is written. Saves are throttled, and at
       // most one is in flight, so they cannot land out of order.

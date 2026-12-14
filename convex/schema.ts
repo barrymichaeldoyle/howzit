@@ -259,6 +259,9 @@ export default defineSchema({
     // Set on a reply that says the full coach was held back, so the chat
     // can offer Plus under it.
     heldBack: v.optional(v.boolean()),
+    // The food entries this reply logged or changed, so the chat can show
+    // them as a card under it. An entry deleted since is simply not found.
+    logged: v.optional(v.array(v.id('entries'))),
   })
     .index('by_profile', ['profileId'])
     .index('by_profile_and_day', ['profileId', 'day']),

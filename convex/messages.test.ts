@@ -652,3 +652,58 @@ describe('coach data', () => {
     ])
   })
 })
+
+describe('what a reply logged', () => {
+  it('comes back with the reply, as the log has it now', async () => {
+    const t = convexTest(schema, modules)
+    const asBarry = t.withIdentity(barry)
+    await asBarry.mutation(api.messages.send, { text: 'Two eggs', ...at })
+    const { profileId, replyId } = await t.run(async (ctx) => {
+      const reply = await ctx.db
+        .query('messages')
+        .filter((q) => q.eq(q.field('role'), 'assistant'))
+        .first()
+      if (reply === null) {
+        throw new Error('No reply')
+      }
+      return { profileId: reply.profileId, replyId: reply._id }
+    })
+    const food = {
+      profileId,
+      replyId,
+      day: at.day,
+      energyKj: 700,
+      proteinG: 12,
+      source: 'estimate' as const,
+    }
+    await t.mutation(internal.coachData.logFood, {
+      ...food,
+      description: 'Boiled egg, 2 eggs',
+    })
+    await t.mutation(internal.coachData.logFood, {
+      ...food,
+      description: 'Toast, 1 slice',
+    })
+
+    const logged = async () =>
+      (await asBarry.query(api.messages.list)).map((m) => m.logged)
+    const [mine, reply] = await logged()
+    expect(mine).toBeNull()
+    expect(reply?.entries.map((entry) => entry.description)).toEqual([
+      'Boiled egg, 2 eggs',
+      'Toast, 1 slice',
+    ])
+    expect(reply?.removed).toBe(0)
+
+    const toast = reply?.entries[1]
+    if (toast === undefined) {
+      throw new Error('No toast')
+    }
+    await asBarry.mutation(api.log.removeEntry, { entryId: toast._id })
+    const after = (await logged())[1]
+    expect(after?.entries.map((entry) => entry.description)).toEqual([
+      'Boiled egg, 2 eggs',
+    ])
+    expect(after?.removed).toBe(1)
+  })
+})
