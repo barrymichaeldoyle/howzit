@@ -52,6 +52,29 @@ export const range = query({
   },
 })
 
+/** One planned item, for its own screen. Null once it is removed. */
+export const get = query({
+  args: { planId: v.id('plans') },
+  handler: async (ctx, args) => {
+    const profile = await findProfile(ctx)
+    const plan = await ctx.db.get(args.planId)
+    if (profile === null || plan === null || plan.profileId !== profile._id) {
+      return null
+    }
+    return {
+      _id: plan._id,
+      day: plan.day,
+      kind: plan.kind,
+      title: plan.title,
+      details: plan.details,
+      minutes: plan.minutes,
+      energyKj: plan.energyKj,
+      done: plan.doneAt !== undefined,
+      repeats: plan.routineId !== undefined,
+    }
+  },
+})
+
 async function ownPlan(
   ctx: Parameters<typeof requireProfile>[0],
   planId: Parameters<typeof ctx.db.get<'plans'>>[0],

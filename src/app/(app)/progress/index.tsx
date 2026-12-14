@@ -8,6 +8,7 @@ import { Icon, type IconName } from '@/components/icon'
 import { BadgesCard } from '@/components/badges'
 import { DaysLogged } from '@/components/level'
 import { LineChart } from '@/components/line-chart'
+import { StrengthCard } from '@/components/strength-card'
 import { Screen } from '@/components/screen'
 import { Segmented } from '@/components/segmented'
 import { WeekRecapCard } from '@/components/week-recap'
@@ -482,6 +483,7 @@ export default function ProgressScreen() {
         </>
       )}
 
+      <StrengthCard today={today} />
       <WeightCard today={today} />
       <BadgesCard badges={game.badges} />
     </Screen>

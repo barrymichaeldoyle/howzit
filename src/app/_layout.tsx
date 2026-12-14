@@ -2,7 +2,13 @@ import { ClerkProvider, useAuth } from '@clerk/expo'
 import { tokenCache } from '@clerk/expo/token-cache'
 import { ConvexReactClient } from 'convex/react'
 import { ConvexProviderWithClerk } from 'convex/react-clerk'
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
+import {
+  DarkTheme,
+  DefaultTheme,
+  Stack,
+  ThemeProvider,
+  type NativeStackNavigationOptions,
+} from 'expo-router'
 import { useColorScheme } from 'react-native'
 import { UpdateGate } from '@/components/update-gate'
 import { startCrashReports, withCrashReports } from '@/lib/sentry'
@@ -31,6 +37,15 @@ const convex = new ConvexReactClient(
 // prop has to be absent in that case, not explicitly undefined.
 const cache = tokenCache === undefined ? {} : { tokenCache }
 
+// A planned session and an exercise open over whatever is underneath,
+// so closing one goes straight back to where the person was.
+const SHEET: NativeStackNavigationOptions = {
+  presentation: 'formSheet',
+  sheetAllowedDetents: [1],
+  sheetGrabberVisible: true,
+  sheetCornerRadius: 28,
+}
+
 function RootLayout() {
   const scheme = useColorScheme()
   return (
@@ -41,6 +56,8 @@ function RootLayout() {
         <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="plus" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="session" options={SHEET} />
+            <Stack.Screen name="exercise" options={SHEET} />
           </Stack>
           <UpdateGate />
         </ThemeProvider>

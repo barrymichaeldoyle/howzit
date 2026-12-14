@@ -1,6 +1,7 @@
 import type { Topic } from './access'
 import type { ContextInput } from './coach'
 import { reactionOf } from './chat'
+import { sessionLines } from './exercises'
 import type { LifestyleRead } from './person'
 
 // A fixed person and day that every case is asked against, so a change in
@@ -1406,12 +1407,27 @@ export const EVAL_CASES: EvalCase[] = [
       "Plan me a 60 minute gym session for tomorrow. I'm pretty new to weights",
     check: (run) => [
       ...count(run, 'add_plan', 0, 1),
-      ...says(run, /\d+(\.\d+)? ?kg/, 'give a weight to use'),
+      // In the reply or in the saved plan, which Today shows in full.
+      ...(/\d+(\.\d+)? ?kg/.test(
+        [
+          run.reply,
+          ...of(run, 'add_plan').map((call) => call.args['details']),
+        ].join(' '),
+      )
+        ? []
+        : ['gave no weight to use']),
       ...says(
         run,
         /comfortable|know (what|your|which)|used before/i,
         'ask what weights they know',
       ),
+      // The app reads the saved details to show each exercise's muscles.
+      ...of(run, 'add_plan')
+        .map((call) => sessionLines(String(call.args['details'])))
+        .filter(
+          (lines) => lines.filter((line) => line.exercise !== null).length < 4,
+        )
+        .map(() => 'plan details name fewer than 4 known exercises'),
     ],
   },
 ]

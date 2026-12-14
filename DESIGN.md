@@ -488,6 +488,33 @@ today's target", since that is why the figure moved. The fill and the
 planned arc sweep over 700ms with an exponential ease out when the coach
 logs something.
 
+### Training: exercises and the body map
+
+Strength work has its own small world, reached from what is already on
+screen rather than a new tab.
+
+- **Body map** (`body-map.tsx`): a stylised figure, front and back side by
+  side, each muscle its own shape with a hair of space around it. Resting
+  muscles are `textSecondary` at 26%, the head, hands, knees and feet at
+  14%. A worked muscle is `training`, from 20% for one that only helps to
+  full for the busiest, on a curve so a whole session does not light
+  everything the same blue. The art is drawn for Howzit in
+  `lib/body-paths.ts` and mirrored left to right.
+- **Exercise library** (`convex/lib/exercises.ts`): about 55 exercises,
+  each with the muscles it works and helps, and three short form cues.
+  Names are matched by pattern, like food emoji, so nothing is stored
+  against an entry and old logs pick up new matches.
+- **Session sheet**: tapping a planned workout on Today opens it. The
+  map shows the whole session, then one exercise once its chip is
+  tapped, with the planned sets and the first cue. Removing the plan
+  lives here now, behind the same confirmation.
+- **Exercise sheet**: the map for that exercise, "Works" and "Helps",
+  numbered cues, a link to videos, then the person's best weight, a line
+  of the heaviest set in each session and every session listed.
+- **Strength card** on Progress, after Training: sessions this week, the
+  sets and the muscles that got most, this week's map, then each
+  exercise with its latest sets. Hidden until something is lifted.
+
 ### Wins and badges
 
 Four 52pt medallions: earned ones are medal-filled with an `onMedal` glyph,

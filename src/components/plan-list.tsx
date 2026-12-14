@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics'
+import { router } from 'expo-router'
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Card } from '@/components/card'
 import { Icon } from '@/components/icon'
@@ -43,7 +44,8 @@ function figures(plan: PlanItem, unit: EnergyUnit): string {
 
 /**
  * Planned workouts and meals for one day. Tapping the circle ticks an item
- * off and logs it as planned. Tapping the text offers to remove it.
+ * off and logs it as planned. Tapping a workout opens it, with the
+ * muscles it works. Tapping a meal offers to remove it.
  */
 export function PlanList({ plans, unit, today, future }: PlanListProps) {
   const theme = useTheme()
@@ -100,8 +102,19 @@ export function PlanList({ plans, unit, today, future }: PlanListProps) {
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityHint="Removes this from the plan after asking"
-            onPress={() => confirmRemove(plan)}
+            accessibilityHint={
+              plan.kind === 'workout'
+                ? 'Shows the session and the muscles it works'
+                : 'Removes this from the plan after asking'
+            }
+            onPress={() =>
+              plan.kind === 'workout'
+                ? router.push({
+                    pathname: '/session',
+                    params: { planId: plan._id },
+                  })
+                : confirmRemove(plan)
+            }
             style={styles.text}
           >
             <View style={styles.title}>
