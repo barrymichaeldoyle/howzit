@@ -263,6 +263,8 @@ meaning.
   unearned medal outlines, empty bars and the onboarding progress track.
 - **Separator** (`separator`, #38383A dark, #D1D1D6 light): hairlines
   between log rows.
+- **Danger** (`danger`, #FF453A dark, #D70015 light): destructive actions
+  such as deleting an account, and error text in settings.
 - **Ink** (`text`, #FFFFFF dark, #000000 light) and **Muted Ink**
   (`textSecondary`, #A1A1A8 dark, #5E5E63 light): primary and secondary
   text. Training bars are drawn in `text`, since training has no hue of its
@@ -394,7 +396,12 @@ Starter chips above the composer scroll sideways out to the screen edges.
   corners and 20pt input text, plus an optional unit. The box uses
   `backgroundElement` on the page and `raised` on a card.
 - **Composer:** a 44pt pill text box that grows to 140pt, flanked by the
-  plus button and a single slot for the microphone or send.
+  plus button and a single slot for the microphone or send. While the
+  phone listens, plus becomes a cancel cross that puts back the earlier
+  text, the microphone becomes an accent tick that finishes, and a strip
+  above shows a red dot, the elapsed time and 28 bars that rise with the
+  voice level. Before any words arrive the strip says what to say. A light
+  haptic marks the start and the end.
 - **Segmented control:** a 14pt track with 3pt inset holding 44pt segments
   of 11pt radius. The selected segment is accent with `onAccent` text. On a
   card the track is `raised`.
@@ -403,6 +410,14 @@ Starter chips above the composer scroll sideways out to the screen edges.
 - **Switch:** the system switch with an accent track.
 
 ### Lists
+
+Settings rows, as on Profile, sit in groups on one `backgroundElement`
+surface with 20pt corners. A grey `label` names the group above it and a
+`small` note can follow it. A row is at least 52pt: a 30pt tile with 8pt
+corners holding an 18pt icon, both in the row's hue (the tile at about
+18%), the label, a value in `textSecondary` and a chevron. Hairlines start
+after the tile. Actions that leave or destroy (sign out, disconnect,
+delete) sit last, and destructive ones are in `danger`.
 
 Log rows sit in one card with no vertical padding. Each row has a 32pt
 `raised` circle holding a `textSecondary` glyph, then a title and a small
@@ -452,11 +467,20 @@ a 112pt medal, what it is for, progress, and the day it was earned.
 
 ### Messages
 
-Bubbles of at most 85% width with 18pt corners. The person's are accent on
-the right. The coach's are `backgroundElement` on the left. Three pulsing
+Bubbles of at most 85% width with 18pt corners. The person's are `mine` on
+the right: a pale peach with black text in light mode, a deep burnt orange
+with white text in dark mode. The coach's are `backgroundElement` on the left. Three pulsing
 dots stand in while a reply is on its way. In a coach reply, paragraphs sit
 8pt apart and a short label opening a line ("Sat 19:", "Protein:") is set
-in 600 weight, so a plan or a review scans as a list.
+in 600 weight, so a plan or a review scans as a list. Dashes become
+bullets and "1. " becomes an accent step number, each on its own row so
+wrapped lines hang under the words. A line opening "> " becomes one
+highlighted note: an accent wash, a 3pt accent edge and a sparkle, for
+the single next thing to do.
+
+Cards under a reply put their items on a `backgroundElement` panel with
+hairlines between them, so several foods read as several. A food card with
+more than one item ends with what they come to together.
 
 ### Charts
 

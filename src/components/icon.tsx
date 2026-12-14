@@ -31,6 +31,7 @@ export type IconName =
   | 'exit'
   | 'trash'
   | 'keyboardDown'
+  | 'close'
 
 type IconProps = { name: IconName; color: string; size?: number }
 
@@ -65,6 +66,7 @@ const SF_SYMBOLS: Record<IconName, SFSymbol> = {
   exit: 'rectangle.portrait.and.arrow.right',
   trash: 'trash.fill',
   keyboardDown: 'keyboard.chevron.compact.down',
+  close: 'xmark',
 }
 
 /** SF Symbols on iOS. Elsewhere, line icons drawn on a 24 unit grid. */
@@ -263,6 +265,12 @@ function DrawnIcon({ name, color, size = 24 }: IconProps) {
         <>
           <Rect x={2} y={3} width={20} height={12} rx={2} {...line} />
           <Polyline points="8,18 12,21 16,18" {...line} />
+        </>
+      )}
+      {name === 'close' && (
+        <>
+          <Line x1={6} y1={6} x2={18} y2={18} {...line} />
+          <Line x1={18} y1={6} x2={6} y2={18} {...line} />
         </>
       )}
     </Svg>

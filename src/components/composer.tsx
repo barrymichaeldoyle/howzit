@@ -10,6 +10,7 @@ import {
 import { Fade } from '@/components/fade'
 import { Icon } from '@/components/icon'
 import { ThemedText } from '@/components/themed-text'
+import { VoiceMeter } from '@/components/voice-meter'
 import { Spacing } from '@/constants/theme'
 import type { Photo } from '@/hooks/use-coach'
 import { useDictation } from '@/hooks/use-dictation'
@@ -195,26 +196,47 @@ export function Composer({
           ))}
         </View>
       )}
+      {dictation.listening && (
+        <VoiceMeter
+          hint={
+            text.trim() === ''
+              ? 'Say it as you would to a friend, like “two eggs on toast and a flat white”.'
+              : null
+          }
+        />
+      )}
       {dictation.error !== null && (
         <ThemedText type="small" themeColor="accent" accessibilityRole="alert">
           {dictation.error}
         </ThemedText>
       )}
       <View style={styles.row}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Add a photo"
-          accessibilityState={{ expanded: choosing }}
-          onPress={() => setChoosing(!choosing)}
-          disabled={blocked}
-          style={[styles.round, { backgroundColor: theme.backgroundElement }]}
-        >
-          <Icon name="plus" color={theme.textSecondary} />
-        </Pressable>
+        {dictation.listening ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cancel dictation"
+            accessibilityHint="Puts back what was in the box before"
+            onPress={dictation.cancel}
+            style={[styles.round, { backgroundColor: theme.backgroundElement }]}
+          >
+            <Icon name="close" color={theme.textSecondary} />
+          </Pressable>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add a photo"
+            accessibilityState={{ expanded: choosing }}
+            onPress={() => setChoosing(!choosing)}
+            disabled={blocked}
+            style={[styles.round, { backgroundColor: theme.backgroundElement }]}
+          >
+            <Icon name="plus" color={theme.textSecondary} />
+          </Pressable>
+        )}
         <TextInput
           value={text}
           onChangeText={setText}
-          placeholder={dictation.listening ? 'Listening' : placeholder}
+          placeholder={dictation.listening ? 'Listening…' : placeholder}
           placeholderTextColor={theme.textSecondary}
           selectionColor={theme.accent}
           accessibilityLabel="Message"
@@ -235,7 +257,7 @@ export function Composer({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={
-              dictation.listening ? 'Stop dictating' : 'Dictate a message'
+              dictation.listening ? 'Finish dictating' : 'Dictate a message'
             }
             onPress={() =>
               dictation.listening
@@ -253,7 +275,7 @@ export function Composer({
             ]}
           >
             <Icon
-              name={dictation.listening ? 'stop' : 'mic'}
+              name={dictation.listening ? 'check' : 'mic'}
               color={dictation.listening ? theme.onAccent : theme.textSecondary}
             />
           </Pressable>

@@ -2,6 +2,7 @@ import {
   ExpoSpeechRecognitionModule,
   useSpeechRecognitionEvent,
 } from 'expo-speech-recognition'
+import * as Haptics from 'expo-haptics'
 import { useRef, useState } from 'react'
 
 const FALLBACK_LANGUAGE = 'en-US'
@@ -35,6 +36,8 @@ export function useDictation(onText: (text: string) => void) {
   const language = useRef(deviceLanguage())
   // Set once the message has been sent, so late results are dropped.
   const discarded = useRef(false)
+  // The box as it was before dictation, for cancelling.
+  const before = useRef('')
 
   const begin = () => {
     ExpoSpeechRecognitionModule.start({
@@ -44,11 +47,20 @@ export function useDictation(onText: (text: string) => void) {
       continuous: true,
       addsPunctuation: true,
       iosTaskHint: 'dictation',
+      // Drives the waveform, so the person can see they are being heard.
+      volumeChangeEventOptions: { enabled: true, intervalMillis: 80 },
     })
   }
 
-  useSpeechRecognitionEvent('start', () => setListening(true))
-  useSpeechRecognitionEvent('end', () => setListening(false))
+  // A tap felt at the start and end, as with the system's own dictation.
+  useSpeechRecognitionEvent('start', () => {
+    setListening(true)
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+  })
+  useSpeechRecognitionEvent('end', () => {
+    setListening(false)
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+  })
   useSpeechRecognitionEvent('result', (event) => {
     if (discarded.current) {
       return
@@ -100,6 +112,7 @@ export function useDictation(onText: (text: string) => void) {
       return
     }
     settled.current = current
+    before.current = current
     discarded.current = false
     begin()
   }
@@ -118,5 +131,11 @@ export function useDictation(onText: (text: string) => void) {
     }
   }
 
-  return { listening, error, start, stop, discard }
+  /** Stops listening and puts the box back as it was before. */
+  const cancel = () => {
+    discard()
+    onText(before.current)
+  }
+
+  return { listening, error, start, stop, discard, cancel }
 }
