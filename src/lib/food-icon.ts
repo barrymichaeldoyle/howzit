@@ -1,91 +1,163 @@
-import type { IconName } from '@/components/icon'
-import type { ThemeColor } from '@/constants/theme'
+// An emoji for a logged food, from the words it was logged as. The system
+// food emoji cover far more than SF Symbols do: a banana, an avocado and
+// a bowl of pasta each get their own.
 
-type Kind = { icon: IconName; hue: ThemeColor; words: RegExp }
-
-// Checked in order, so "flat white with full cream milk" is coffee and not
-// milk, and "chicken salad" is salad. Words are matched whole, at the
-// start, so "tea" does not catch "steak".
-const KINDS: Kind[] = [
-  {
-    icon: 'wine',
-    hue: 'planned',
-    words:
-      /\b(wine|beer|lager|ale|cider|gin|vodka|whisk(e)?y|rum|brandy|tequila|cocktail|champagne|prosecco|sherry|shot|spritzer)\b/,
-  },
-  {
-    icon: 'coffee',
-    hue: 'gold',
-    words:
-      /\b(coffee|espresso|latte|cappuccino|flat white|americano|mocha|macchiato|cortado)\b/,
-  },
-  {
-    icon: 'tea',
-    hue: 'gold',
-    words: /\b(tea|rooibos|chai|hot chocolate|cocoa|milo)\b/,
-  },
-  {
-    icon: 'cake',
-    hue: 'planned',
-    words:
-      /\b(cake|chocolate|biscuits?|cookies?|ice cream|muffin|doughnut|donut|brownie|dessert|sweets|candy|rusks?|tart|pudding|koeksister|croissant|pastry)\b/,
-  },
-  {
-    icon: 'takeaway',
-    hue: 'energy',
-    words:
-      /\b(burger|pizza|fries|chips|nuggets|hot ?dog|takeaway|kfc|mcdonald'?s|nando'?s|gatsby|kebab|shawarma)\b/,
-  },
-  {
-    icon: 'protein',
-    hue: 'training',
-    words:
-      /\b(fish|salmon|tuna|hake|cod|sardines?|sushi|prawns?|shrimp|calamari|mussels|trout|snoek)\b/,
-  },
-  {
-    icon: 'pan',
-    hue: 'gold',
-    words: /\b(eggs?|omelett?e|bacon|fry[- ]up|scrambled|fried egg)\b/,
-  },
-  {
-    icon: 'snack',
-    hue: 'energy',
-    words:
-      /\b(popcorn|crisps|nuts|almonds|cashews|peanuts|biltong|droewors|pretzels|crackers|protein bar|granola bar|bar)\b/,
-  },
-  {
-    icon: 'leaf',
-    hue: 'protein',
-    words:
-      /\b(fruit|apples?|bananas?|oranges?|berries|strawberr(y|ies)|blueberr(y|ies)|grapes|mango|pears?|peach|kiwi|naartjies?|melon|watermelon|pineapple|plums?|dates)\b/,
-  },
-  {
-    icon: 'carrot',
-    hue: 'protein',
-    words:
-      /\b(salad|carrots?|broccoli|veg|vegetables?|veggies|spinach|lettuce|cucumber|tomato(es)?|butternut|pumpkin|peas|sweet potato|cauliflower|stir[- ]fry)\b/,
-  },
-  {
-    icon: 'drop',
-    hue: 'weighed',
-    words: /\b(milk|yogh?urt|kefir|maas|amasi|cottage cheese|skyr)\b/,
-  },
-  {
-    icon: 'bottle',
-    hue: 'weighed',
-    words:
-      /\b(water|juice|cola|coke|soda|energade|powerade|gatorade|smoothie|shake|sparkling|lemonade|cooldrink|energy drink)\b/,
-  },
+const FOODS: [RegExp, string][] = [
+  // Drinks
+  [/\b(beer|lager|ale|cider|pint)s?\b/, '🍺'],
+  [/\bwine\b/, '🍷'],
+  [/\b(champagne|prosecco|bubbly|sparkling wine)\b/, '🥂'],
+  [/\b(whisk(e)?y|brandy|bourbon|scotch)\b/, '🥃'],
+  [/\b(cocktail|gin|vodka|rum|tequila|shot|martini|mojito)s?\b/, '🍸'],
+  [
+    /\b(coffee|espresso|latte|cappuccino|flat white|americano|mocha|macchiato|cortado|hot chocolate|cocoa|milo)\b/,
+    '☕',
+  ],
+  [/\b(tea|rooibos|chai|matcha)\b/, '🍵'],
+  [/\bbubble tea\b/, '🧋'],
+  [/\b(juice|juice box)\b/, '🧃'],
+  [
+    /\b(smoothie|shake|cola|coke|soda|cooldrink|energade|powerade|gatorade|energy drink|lemonade|fizzy drink)s?\b/,
+    '🥤',
+  ],
+  [/\b(water|sparkling water)\b/, '💧'],
+  [/\b(milk|maas|amasi|kefir)\b/, '🥛'],
+  // Fruit
+  [/\bbananas?\b/, '🍌'],
+  [/\bgreen apples?\b/, '🍏'],
+  [/\bapples?\b/, '🍎'],
+  [/\bpears?\b/, '🍐'],
+  [/\b(oranges?|naartjies?|clementines?|mandarins?|satsumas?)\b/, '🍊'],
+  [/\b(lemons?|limes?)\b/, '🍋'],
+  [/\b(grapes?|raisins?)\b/, '🍇'],
+  [/\bstrawberr(y|ies)\b/, '🍓'],
+  [/\b(blueberr(y|ies)|berries)\b/, '🫐'],
+  [/\bcherr(y|ies)\b/, '🍒'],
+  [/\b(peach|peaches|nectarines?|apricots?)\b/, '🍑'],
+  [/\bmangoe?s?\b/, '🥭'],
+  [/\bpineapples?\b/, '🍍'],
+  [/\bwatermelons?\b/, '🍉'],
+  [/\bmelons?\b/, '🍈'],
+  [/\bkiwis?\b/, '🥝'],
+  [/\bcoconuts?\b/, '🥥'],
+  [/\b(avocados?|avo|guacamole)\b/, '🥑'],
+  [/\bfruit( salad)?\b/, '🍎'],
+  // Vegetables
+  [/\btomato(es)?\b/, '🍅'],
+  [/\bcarrots?\b/, '🥕'],
+  [/\bbroccoli\b/, '🥦'],
+  [/\b(corn|mielies?|sweetcorn)\b/, '🌽'],
+  [/\b(sweet potato(es)?|butternut|pumpkin)\b/, '🍠'],
+  [/\b(potato(es)?|mash|crisps)\b/, '🥔'],
+  [/\bcucumbers?\b/, '🥒'],
+  [/\b(lettuce|spinach|kale|greens|cabbage)\b/, '🥬'],
+  [/\b(peppers?|capsicum)\b/, '🫑'],
+  [/\bmushrooms?\b/, '🍄'],
+  [/\bonions?\b/, '🧅'],
+  [/\bgarlic\b/, '🧄'],
+  [/\b(beans|lentils|chickpeas|hummus|houmous)\b/, '🫘'],
+  [/\b(peas|edamame)\b/, '🫛'],
+  [/\b(salad|veg|vegetables|veggies)\b/, '🥗'],
+  // Meat, fish, eggs and dairy
+  [/\b(fried eggs?|scrambled eggs?|omelett?e|fry[- ]up|shakshuka)\b/, '🍳'],
+  [/\beggs?\b/, '🥚'],
+  [/\bbacon\b/, '🥓'],
+  [/\b(chicken|drumsticks?|wings?|turkey)\b/, '🍗'],
+  [
+    /\b(steak|beef|rump|sirloin|fillet|mince|lamb|pork|chops?|biltong|droewors|ribs)\b/,
+    '🥩',
+  ],
+  [/\b(sushi|sashimi)\b/, '🍣'],
+  [/\b(prawns?|shrimps?|calamari)\b/, '🍤'],
+  [/\b(oysters?|mussels)\b/, '🦪'],
+  [
+    /\b(fish|salmon|tuna|hake|cod|sardines?|trout|snoek|kingklip|haddock)\b/,
+    '🐟',
+  ],
+  [/\b(cheese|cheddar|feta|mozzarella|halloumi|brie)\b/, '🧀'],
+  [/\b(yogh?urt|skyr|cottage cheese)\b/, '🥣'],
+  // Breads, grains and dishes
+  [/\b(toast|bread|slices?|loaf|rolls?)\b/, '🍞'],
+  [/\bbagels?\b/, '🥯'],
+  [/\bcroissants?\b/, '🥐'],
+  [/\b(baguettes?|ciabatta)\b/, '🥖'],
+  [/\b(pancakes?|flapjacks?|crumpets?)\b/, '🥞'],
+  [/\bwaffles?\b/, '🧇'],
+  [/\b(pita|pitta|roti|naan|flatbread|tortilla)s?\b/, '🫓'],
+  [/\b(sandwich(es)?|toastie|sarmie|panini|sub)\b/, '🥪'],
+  [/\b(wraps?|burritos?)\b/, '🌯'],
+  [/\btacos?\b/, '🌮'],
+  [/\bpizzas?\b/, '🍕'],
+  [/\b(burgers?|cheeseburgers?)\b/, '🍔'],
+  [/\b(fries|chips|slap chips)\b/, '🍟'],
+  [/\b(hot ?dogs?|boerewors|sausages?|wors)\b/, '🌭'],
+  [/\b(rice|risotto|pap|couscous|quinoa)\b/, '🍚'],
+  [/\b(pasta|spaghetti|bolognese|lasagne|macaroni|penne|carbonara)\b/, '🍝'],
+  [/\b(noodles|ramen|pho|stir[- ]fry)\b/, '🍜'],
+  [/\b(curry|bunny chow|biryani|dhal|dal)\b/, '🍛'],
+  [/\b(soup|stew|potjie|chilli|chili)\b/, '🍲'],
+  [/\b(dumplings?|gyoza)\b/, '🥟'],
+  [/\bfalafel\b/, '🧆'],
+  [/\b(pie|pies|quiche)\b/, '🥧'],
+  [/\b(oats|porridge|cereal|muesli|granola|weet-?bix|bowl)\b/, '🥣'],
+  // Sweet things and snacks
+  [/\b(chocolate|protein bar|bar)s?\b/, '🍫'],
+  [/\b(ice cream|gelato|frozen yogh?urt)\b/, '🍨'],
+  [/\b(cake|cheesecake|brownies?|tart)\b/, '🍰'],
+  [/\b(muffins?|cupcakes?)\b/, '🧁'],
+  [/\b(cookies?|biscuits?|rusks?)\b/, '🍪'],
+  [/\b(doughnuts?|donuts?|koeksisters?)\b/, '🍩'],
+  [/\b(sweets|candy|jelly babies|gummies)\b/, '🍬'],
+  [/\b(honey|syrup)\b/, '🍯'],
+  [/\bpopcorn\b/, '🍿'],
+  [/\b(nuts|almonds|cashews|peanuts|peanut butter|trail mix)\b/, '🥜'],
+  [/\bpretzels?\b/, '🥨'],
 ]
 
-/** An icon and a colour for a logged food, from the words it was logged as. */
-export function foodIcon(description: string): {
-  icon: IconName
-  hue: ThemeColor
-} {
-  const words = description.toLowerCase()
-  const kind = KINDS.find((one) => one.words.test(words))
-  return kind === undefined
-    ? { icon: 'meal', hue: 'energy' }
-    : { icon: kind.icon, hue: kind.hue }
+const PLATE = '🍽️'
+
+type Found = { emoji: string; end: number; length: number }
+
+function matches(text: string): Found[] {
+  const found: Found[] = []
+  for (const [pattern, emoji] of FOODS) {
+    const match = new RegExp(pattern.source, 'g')
+    for (const one of text.matchAll(match)) {
+      found.push({
+        emoji,
+        end: one.index + one[0].length,
+        length: one[0].length,
+      })
+    }
+  }
+  return found
+}
+
+/**
+ * The emoji for a food. English puts the main thing last in a name
+ * ("chicken salad wrap", "apple juice"), so the match that ends latest in
+ * the name's first phrase wins, and of two ending together the longer
+ * ("fried egg" over "egg"). Without a match there, the first match
+ * anywhere in the description. A plate when nothing is recognised.
+ */
+export function foodEmoji(description: string): string {
+  // A label such as "Dinner:" names the meal, not the food.
+  const text = description.toLowerCase().replace(/^[a-z ]{1,20}:\s*/, '')
+  const head = text.split(/,|\(|\bwith\b|\band\b|\bon\b|\bplus\b/)[0] ?? text
+  const inHead = matches(head)
+  if (inHead.length > 0) {
+    const best = inHead.reduce((one, two) =>
+      two.end > one.end || (two.end === one.end && two.length > one.length)
+        ? two
+        : one,
+    )
+    return best.emoji
+  }
+  const anywhere = matches(text)
+  if (anywhere.length === 0) {
+    return PLATE
+  }
+  return anywhere.reduce((one, two) =>
+    two.end - two.length < one.end - one.length ? two : one,
+  ).emoji
 }

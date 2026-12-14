@@ -32,17 +32,6 @@ export type IconName =
   | 'trash'
   | 'keyboardDown'
   | 'close'
-  | 'coffee'
-  | 'tea'
-  | 'wine'
-  | 'bottle'
-  | 'cake'
-  | 'carrot'
-  | 'leaf'
-  | 'pan'
-  | 'takeaway'
-  | 'snack'
-  | 'drop'
 
 type IconProps = { name: IconName; color: string; size?: number }
 
@@ -78,17 +67,6 @@ const SF_SYMBOLS: Record<IconName, SFSymbol> = {
   trash: 'trash.fill',
   keyboardDown: 'keyboard.chevron.compact.down',
   close: 'xmark',
-  coffee: 'cup.and.saucer.fill',
-  tea: 'mug.fill',
-  wine: 'wineglass.fill',
-  bottle: 'waterbottle.fill',
-  cake: 'birthday.cake.fill',
-  carrot: 'carrot.fill',
-  leaf: 'leaf.fill',
-  pan: 'frying.pan.fill',
-  takeaway: 'takeoutbag.and.cup.and.straw.fill',
-  snack: 'popcorn.fill',
-  drop: 'drop.fill',
 }
 
 /** SF Symbols on iOS. Elsewhere, line icons drawn on a 24 unit grid. */
@@ -294,72 +272,6 @@ function DrawnIcon({ name, color, size = 24 }: IconProps) {
           <Line x1={6} y1={6} x2={18} y2={18} {...line} />
           <Line x1={18} y1={6} x2={6} y2={18} {...line} />
         </>
-      )}
-      {name === 'coffee' && (
-        <>
-          <Path d="M5 8h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" {...line} />
-          <Path d="M16 10h1.5a2 2 0 0 1 0 4H16" {...line} />
-          <Line x1={3} y1={21} x2={19} y2={21} {...line} />
-        </>
-      )}
-      {name === 'tea' && (
-        <>
-          <Path d="M5 7h11v10a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z" {...line} />
-          <Path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16" {...line} />
-        </>
-      )}
-      {name === 'wine' && (
-        <>
-          <Path d="M7 3h10l-1 6a4 4 0 0 1-8 0z" {...line} />
-          <Line x1={12} y1={13} x2={12} y2={20} {...line} />
-          <Line x1={8} y1={21} x2={16} y2={21} {...line} />
-        </>
-      )}
-      {name === 'bottle' && (
-        <>
-          <Rect x={10} y={2} width={4} height={3} {...line} />
-          <Path d="M9 7h6v13a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2z" {...line} />
-        </>
-      )}
-      {name === 'cake' && (
-        <>
-          <Rect x={4} y={11} width={16} height={9} rx={2} {...line} />
-          <Line x1={4} y1={15} x2={20} y2={15} {...line} />
-          <Line x1={12} y1={6} x2={12} y2={11} {...line} />
-        </>
-      )}
-      {name === 'carrot' && (
-        <>
-          <Path d="M15 9 4 20l2-8 6-6z" {...line} />
-          <Path d="M15 9l4-4M15 9l5 1M15 9l-1-5" {...line} />
-        </>
-      )}
-      {name === 'leaf' && (
-        <>
-          <Path d="M5 19C5 9 11 4 20 4c0 9-5 15-15 15z" {...line} />
-          <Line x1={5} y1={19} x2={13} y2={11} {...line} />
-        </>
-      )}
-      {name === 'pan' && (
-        <>
-          <Circle cx={10} cy={13} r={7} {...line} />
-          <Line x1={16} y1={9} x2={22} y2={4} {...line} />
-        </>
-      )}
-      {name === 'takeaway' && (
-        <>
-          <Path d="M5 9h14l-1 12H6z" {...line} />
-          <Path d="M9 9V6a3 3 0 0 1 6 0v3" {...line} />
-        </>
-      )}
-      {name === 'snack' && (
-        <>
-          <Path d="M6 10h12l-2 11H8z" {...line} />
-          <Path d="M7 10a2.5 2.5 0 0 1 5-3 2.5 2.5 0 0 1 5 3" {...line} />
-        </>
-      )}
-      {name === 'drop' && (
-        <Path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z" {...line} />
       )}
     </Svg>
   )

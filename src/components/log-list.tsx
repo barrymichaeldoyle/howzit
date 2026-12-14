@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Card } from '@/components/card'
 import { Icon, type IconName } from '@/components/icon'
 import { ThemedText } from '@/components/themed-text'
@@ -14,9 +14,9 @@ export type LogRow = {
   hue?: string
   // A short figure set on the right in the row's colour, such as "167 kcal".
   figure?: string
-  // The icon's own colour, when it differs from the figure's: a coffee
-  // keeps its warm brown while its energy stays orange.
-  tint?: string
+  // Drawn in place of the icon, for a food: the emoji says what it is in
+  // its own colours, on a plain tile.
+  emoji?: string
   // What a tap does, read out as a hint. Rows without one are not buttons.
   hint?: string
   onPress?: () => void
@@ -41,17 +41,28 @@ export function LogList({ rows }: { rows: LogRow[] }) {
               styles.badge,
               {
                 backgroundColor:
-                  (row.tint ?? row.hue) === undefined
+                  row.emoji !== undefined || row.hue === undefined
                     ? theme.raised
-                    : `${row.tint ?? row.hue}2E`,
+                    : `${row.hue}2E`,
               },
             ]}
           >
-            <Icon
-              name={row.icon}
-              color={row.tint ?? row.hue ?? theme.textSecondary}
-              size={18}
-            />
+            {row.emoji === undefined ? (
+              <Icon
+                name={row.icon}
+                color={row.hue ?? theme.textSecondary}
+                size={18}
+              />
+            ) : (
+              <Text
+                style={styles.emoji}
+                allowFontScaling={false}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              >
+                {row.emoji}
+              </Text>
+            )}
           </View>
           <View
             style={[
@@ -109,5 +120,6 @@ const styles = StyleSheet.create({
     paddingRight: Spacing.three,
   },
   words: { flex: 1, gap: 2 },
+  emoji: { fontSize: 20, lineHeight: 24 },
   figure: { fontWeight: 600 },
 })

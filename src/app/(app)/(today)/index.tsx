@@ -56,7 +56,7 @@ import {
 import { useTheme } from '@/hooks/use-theme'
 import { useHour, useToday } from '@/hooks/use-today'
 import { dayLabel, longDay, oneDecimal } from '@/lib/format'
-import { foodIcon } from '@/lib/food-icon'
+import { foodEmoji } from '@/lib/food-icon'
 import { problemText } from '@/lib/problem'
 
 type GaugeProps = {
@@ -668,9 +668,9 @@ export default function TodayScreen() {
               <LogList
                 rows={day.entries.map((entry) => ({
                   key: entry._id,
-                  icon: foodIcon(entry.description).icon,
+                  icon: 'meal' as const,
+                  emoji: foodEmoji(entry.description),
                   hue: theme.energy,
-                  tint: theme[foodIcon(entry.description).hue],
                   title: entry.description,
                   figure: formatEnergy(entry.energyKj, unit),
                   detail: `${Math.round(entry.proteinG)} g protein${entry.source === 'estimate' ? ', estimated' : ', from the label'}`,

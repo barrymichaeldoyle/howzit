@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics'
-import { Alert, Pressable, StyleSheet, View } from 'react-native'
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Card } from '@/components/card'
 import { Icon } from '@/components/icon'
 import { ThemedText } from '@/components/themed-text'
@@ -8,6 +8,7 @@ import type { Id } from '@/convex/_generated/dataModel'
 import { formatEnergy, type EnergyUnit } from '@/convex/lib/energy'
 import { useCompletePlan, useRemovePlan } from '@/hooks/use-plans'
 import { useTheme } from '@/hooks/use-theme'
+import { foodEmoji } from '@/lib/food-icon'
 import { problemText } from '@/lib/problem'
 
 export type PlanItem = {
@@ -104,11 +105,18 @@ export function PlanList({ plans, unit, today, future }: PlanListProps) {
             style={styles.text}
           >
             <View style={styles.title}>
-              <Icon
-                name={plan.kind === 'workout' ? 'dumbbell' : 'meal'}
-                color={theme.textSecondary}
-                size={18}
-              />
+              {plan.kind === 'workout' ? (
+                <Icon name="dumbbell" color={theme.textSecondary} size={18} />
+              ) : (
+                <Text
+                  style={styles.emoji}
+                  allowFontScaling={false}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                >
+                  {foodEmoji(plan.title)}
+                </Text>
+              )}
               <ThemedText
                 style={[styles.grow, plan.done && styles.struck]}
                 themeColor={plan.done ? 'textSecondary' : 'text'}
@@ -132,6 +140,7 @@ export function PlanList({ plans, unit, today, future }: PlanListProps) {
 }
 
 const styles = StyleSheet.create({
+  emoji: { fontSize: 16, lineHeight: 20 },
   item: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
   tick: {
     width: 30,

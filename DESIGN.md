@@ -424,11 +424,14 @@ Log rows sit in one card with no vertical padding. Each row has a 32pt
 detail. Rows are at least 56pt tall. Hairline separators start at the text,
 as in a system list. Each row's 34pt icon tile is a wash of its kind's
 colour at 18% with the icon in full colour: training
-`training`, weigh-ins `weighed`, events `planned`. A food gets an icon
-from its own words (`lib/food-icon.ts`): coffee and tea in `gold`, wine
-and beer in `planned`, fruit and veg in `protein`, dairy and drinks in
-`weighed`, anything unrecognised a knife and fork in `energy`. Its kcal
-figure stays `energy` whatever the icon, so energy always reads orange.
+`training`, weigh-ins `weighed`, events `planned`. A food gets an emoji on
+a plain `raised` tile, picked from its own words (`lib/food-icon.ts`): 🍌
+for a banana, ☕ for a flat white, 🌯 for a chicken salad wrap. The main
+thing in an English food name comes last, so the match ending latest in
+its first phrase wins. Unrecognised food gets 🍽️. SF Symbols has about a
+dozen food glyphs, the emoji set has over a hundred, so new foods are a
+line in that list. Planned meals take the same emoji. The kcal figure
+stays `energy`, so energy always reads orange.
 
 Plans for today sit inside the section they belong to: open planned meals
 under the food as "Planned meals", open sessions under training. A done
