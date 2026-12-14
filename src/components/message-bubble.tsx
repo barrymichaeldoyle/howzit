@@ -134,13 +134,23 @@ export function MessageBubble({
 
 /** A line's label and words, with the bold parts drawn bold. */
 function LineWords({ line }: { line: ReplyLine }) {
+  const theme = useTheme()
   return (
     <>
       {line.lead !== null && <Text style={styles.lead}>{line.lead}</Text>}
       {line.spans.map((span, place) =>
-        span.bold ? (
+        span.bold || span.tone !== undefined ? (
           // oxlint-disable-next-line react/no-array-index-key
-          <Text key={place} style={styles.lead}>
+          <Text
+            key={place}
+            style={[
+              span.bold && styles.lead,
+              span.tone !== undefined && {
+                color: theme[`${span.tone}Ink`],
+                fontWeight: 600,
+              },
+            ]}
+          >
             {span.text}
           </Text>
         ) : (

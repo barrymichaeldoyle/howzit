@@ -56,7 +56,11 @@ describe('steps and tips', () => {
   it('reads a line opening with > as a tip', () => {
     const [lines] = replyParagraphs('> Have **40 g protein** at dinner')
     expect(lines?.[0]).toMatchObject({ tip: true, bullet: false, step: null })
-    expect(lines?.[0]?.spans[1]).toEqual({ text: '40 g protein', bold: true })
+    expect(lines?.[0]?.spans[1]).toEqual({
+      text: '40 g protein',
+      bold: true,
+      tone: 'protein',
+    })
   })
 
   it('leaves a year or a decimal at the start of a line alone', () => {
@@ -90,6 +94,26 @@ describe('previewSpans', () => {
       { text: 'You have ', bold: false },
       { text: '84 g', bold: true },
       { text: ' to go. Now: yoghurt Eat soon', bold: false },
+    ])
+  })
+})
+
+describe('figure tones', () => {
+  it('marks energy and protein figures, bold or not', () => {
+    expect(
+      replySpans('About 550 kcal and **84 g of protein** to go, 200 g yoghurt'),
+    ).toEqual([
+      { text: 'About ', bold: false },
+      { text: '550 kcal', bold: false, tone: 'energy' },
+      { text: ' and ', bold: false },
+      { text: '84 g of protein', bold: true, tone: 'protein' },
+      { text: ' to go, 200 g yoghurt', bold: false },
+    ])
+  })
+
+  it('takes a range as one figure', () => {
+    expect(replySpans('2150 to 2600 kJ')).toEqual([
+      { text: '2150 to 2600 kJ', bold: false, tone: 'energy' },
     ])
   })
 })

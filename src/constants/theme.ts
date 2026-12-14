@@ -16,6 +16,10 @@ export const Colors = {
     onAccent: '#FFFFFF',
     energy: '#FF5A0A',
     protein: '#1E9E3A',
+    // The same two hues dark enough for body text, for energy and protein
+    // figures in the coach's words. They clear 4.5:1 on every surface.
+    energyInk: '#C73E06',
+    proteinInk: '#136B27',
     track: '#E5E5EA',
     gold: '#946000',
     goldSoft: '#FFF1CC',
@@ -46,6 +50,8 @@ export const Colors = {
     onAccent: '#1A0A00',
     energy: '#FF6A1A',
     protein: '#A8F000',
+    energyInk: '#FF6A1A',
+    proteinInk: '#A8F000',
     track: '#2C2C2E',
     gold: '#FFD60A',
     goldSoft: '#332B00',

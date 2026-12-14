@@ -56,6 +56,7 @@ import {
 import { useTheme } from '@/hooks/use-theme'
 import { useHour, useToday } from '@/hooks/use-today'
 import { dayLabel, longDay, oneDecimal } from '@/lib/format'
+import { foodIcon } from '@/lib/food-icon'
 import { problemText } from '@/lib/problem'
 
 type GaugeProps = {
@@ -342,6 +343,28 @@ function TomorrowCard({
   )
 }
 
+/** What is planned and not done yet, under the things already logged. */
+function PlannedGroup({
+  title,
+  plans,
+  unit,
+  today,
+}: {
+  title: string
+  plans: PlanItem[]
+  unit: EnergyUnit
+  today: string
+}) {
+  return (
+    <View style={styles.planned}>
+      <ThemedText type="label" themeColor="textSecondary">
+        {title}
+      </ThemedText>
+      <PlanList plans={plans} unit={unit} today={today} future={false} />
+    </View>
+  )
+}
+
 /** Asked once, on the dashboard, until the person answers either way. */
 function ReminderPrompt() {
   const setReminders = useSetReminders()
@@ -443,6 +466,11 @@ export default function TodayScreen() {
   // Meals planned for today and not eaten yet. Past days show none, since
   // a plan left open there was never eaten.
   const still = back === 0 ? openMeals(planned ?? []) : NO_MEALS
+  // Plans for this day not done yet, shown under what is logged. A done
+  // plan is already in the log above it.
+  const open = future ? [] : (planned ?? []).filter((plan) => !plan.done)
+  const mealsAhead = open.filter((plan) => plan.kind === 'meal')
+  const trainingAhead = open.filter((plan) => plan.kind === 'workout')
 
   const wins =
     day === undefined || day === null
@@ -627,7 +655,8 @@ export default function TodayScreen() {
             <ThemedText type="heading" accessibilityRole="header">
               Food
             </ThemedText>
-            {day.entries.length === 0 ? (
+            {day.entries.length === 0 && mealsAhead.length > 0 ? null : day
+                .entries.length === 0 ? (
               <ThemedText themeColor="textSecondary">
                 {lookAhead
                   ? 'Anything you ate today can still go in. Tell the coach below.'
@@ -639,8 +668,9 @@ export default function TodayScreen() {
               <LogList
                 rows={day.entries.map((entry) => ({
                   key: entry._id,
-                  icon: 'meal' as const,
+                  icon: foodIcon(entry.description).icon,
                   hue: theme.energy,
+                  tint: theme[foodIcon(entry.description).hue],
                   title: entry.description,
                   figure: formatEnergy(entry.energyKj, unit),
                   detail: `${Math.round(entry.proteinG)} g protein${entry.source === 'estimate' ? ', estimated' : ', from the label'}`,
@@ -657,58 +687,79 @@ export default function TodayScreen() {
                 {`About ${Math.round(day.satFatG)} g saturated fat and ${Math.round(day.fibreG)} g fibre so far`}
               </ThemedText>
             )}
+            {mealsAhead.length > 0 && (
+              <PlannedGroup
+                title="Planned meals"
+                plans={mealsAhead}
+                unit={unit}
+                today={today}
+              />
+            )}
           </View>
 
           {(day.workouts.length > 0 ||
             day.lifts.length > 0 ||
-            day.weightKg !== null) && (
+            day.weightKg !== null ||
+            trainingAhead.length > 0) && (
             <View style={styles.section}>
               <ThemedText type="heading" accessibilityRole="header">
-                Training and weight
+                {day.weightKg === null ? 'Training' : 'Training and weight'}
               </ThemedText>
-              <LogList
-                rows={[
-                  ...day.workouts.map((workout) => ({
-                    key: workout._id,
-                    icon: 'dumbbell' as const,
-                    hue: theme.training,
-                    title: workout.description,
-                    ...(workout.minutes > 0
-                      ? { figure: `${Math.round(workout.minutes)} min` }
-                      : {}),
-                    detail: workoutDetail(workout, unit),
-                    hint: 'Removes this workout after asking',
-                    onPress: () =>
-                      confirmRemove(workout.description, () =>
-                        removeWorkout({ workoutId: workout._id }),
-                      ),
-                  })),
-                  ...day.lifts.map((lift) => ({
-                    key: lift._id,
-                    icon: 'dumbbell' as const,
-                    hue: theme.training,
-                    title: lift.exercise,
-                    detail: liftText(lift),
-                    hint: 'Removes this exercise after asking',
-                    onPress: () =>
-                      confirmRemove(lift.exercise, () =>
-                        removeLift({ liftId: lift._id }),
-                      ),
-                  })),
-                  ...(day.weightKg === null
-                    ? []
-                    : [
-                        {
-                          key: 'weight',
-                          icon: 'scale' as const,
-                          hue: theme.weighed,
-                          title: 'Weighed in',
-                          figure: `${oneDecimal(day.weightKg)} kg`,
-                          detail: '',
-                        },
-                      ]),
-                ]}
-              />
+              {(day.workouts.length > 0 ||
+                day.lifts.length > 0 ||
+                day.weightKg !== null) && (
+                <LogList
+                  rows={[
+                    ...day.workouts.map((workout) => ({
+                      key: workout._id,
+                      icon: 'dumbbell' as const,
+                      hue: theme.training,
+                      title: workout.description,
+                      ...(workout.minutes > 0
+                        ? { figure: `${Math.round(workout.minutes)} min` }
+                        : {}),
+                      detail: workoutDetail(workout, unit),
+                      hint: 'Removes this workout after asking',
+                      onPress: () =>
+                        confirmRemove(workout.description, () =>
+                          removeWorkout({ workoutId: workout._id }),
+                        ),
+                    })),
+                    ...day.lifts.map((lift) => ({
+                      key: lift._id,
+                      icon: 'dumbbell' as const,
+                      hue: theme.training,
+                      title: lift.exercise,
+                      detail: liftText(lift),
+                      hint: 'Removes this exercise after asking',
+                      onPress: () =>
+                        confirmRemove(lift.exercise, () =>
+                          removeLift({ liftId: lift._id }),
+                        ),
+                    })),
+                    ...(day.weightKg === null
+                      ? []
+                      : [
+                          {
+                            key: 'weight',
+                            icon: 'scale' as const,
+                            hue: theme.weighed,
+                            title: 'Weighed in',
+                            figure: `${oneDecimal(day.weightKg)} kg`,
+                            detail: '',
+                          },
+                        ]),
+                  ]}
+                />
+              )}
+              {trainingAhead.length > 0 && (
+                <PlannedGroup
+                  title="Planned training"
+                  plans={trainingAhead}
+                  unit={unit}
+                  today={today}
+                />
+              )}
             </View>
           )}
         </>
@@ -740,7 +791,10 @@ export default function TodayScreen() {
       )}
 
       {planned !== undefined &&
-        (back <= 0 || planned.length > 0) &&
+        // A plan for today or a past day sits in the Food and Training
+        // sections. This section is for a later day, or for the offer to
+        // plan when nothing is planned today.
+        (future || (back === 0 && planned.length === 0)) &&
         // The Tomorrow card stands in for an empty plan late in the day.
         !(lookAhead && planned.length === 0) && (
           <View style={styles.section}>
@@ -817,6 +871,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   section: { gap: Spacing.two },
+  planned: { gap: Spacing.two, marginTop: Spacing.two },
   prompt: { gap: Spacing.two },
   promptRow: {
     flexDirection: 'row',

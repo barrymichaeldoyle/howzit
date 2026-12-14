@@ -1,4 +1,49 @@
-export type ReplySpan = { text: string; bold: boolean }
+import { undash } from '@/convex/lib/voice'
+
+// `tone` marks an energy or protein figure, drawn in the ring's colour so
+// "84 g protein" in a reply reads as the green on the Today screen.
+export type ReplySpan = {
+  text: string
+  bold: boolean
+  tone?: 'energy' | 'protein'
+}
+
+// "about 550 kcal", "2150 to 2600 kJ", "1,200kcal".
+const ENERGY = /\d[\d,.]*(?:\s?(?:to|-)\s?\d[\d,.]*)?\s?(?:kcal|kJ)\b/g
+// "84 g protein", "84 g of protein", "20 to 30 g protein". A weight of food
+// ("200 g yoghurt") is not protein, so the word has to follow.
+const PROTEIN =
+  /\d[\d.]*(?:\s?(?:to|-)\s?\d[\d.]*)?\s?g(?:\s+of)?\s+protein\b/gi
+
+/** Splits one piece of text on the energy and protein figures in it. */
+function toned(text: string, bold: boolean): ReplySpan[] {
+  const found = [
+    ...[...text.matchAll(ENERGY)].map((match) => ({
+      match,
+      tone: 'energy' as const,
+    })),
+    ...[...text.matchAll(PROTEIN)].map((match) => ({
+      match,
+      tone: 'protein' as const,
+    })),
+  ].sort((one, two) => one.match.index - two.match.index)
+  const spans: ReplySpan[] = []
+  let from = 0
+  for (const { match, tone } of found) {
+    if (match.index < from) {
+      continue
+    }
+    if (match.index > from) {
+      spans.push({ text: text.slice(from, match.index), bold })
+    }
+    spans.push({ text: match[0], bold, tone })
+    from = match.index + match[0].length
+  }
+  if (from < text.length) {
+    spans.push({ text: text.slice(from), bold })
+  }
+  return spans
+}
 export type ReplyLine = {
   lead: string | null
   // What follows the label, as written.
@@ -19,19 +64,22 @@ const BULLET = /^[-•]\s+/
 const STEP = /^(\d{1,2})[.)]\s+/
 const TIP = /^>\s*/
 
-/** Splits text on `**bold**`, the one piece of markdown the coach uses. */
+/**
+ * Splits text on `**bold**`, the one piece of markdown the coach uses, and
+ * on energy and protein figures.
+ */
 export function replySpans(text: string): ReplySpan[] {
   const spans: ReplySpan[] = []
   let from = 0
   for (const found of text.matchAll(BOLD)) {
     if (found.index > from) {
-      spans.push({ text: text.slice(from, found.index), bold: false })
+      spans.push(...toned(text.slice(from, found.index), false))
     }
-    spans.push({ text: found[1] ?? '', bold: true })
+    spans.push(...toned(found[1] ?? '', true))
     from = found.index + found[0].length
   }
   if (from < text.length) {
-    spans.push({ text: text.slice(from), bold: false })
+    spans.push(...toned(text.slice(from), false))
   }
   return spans
 }
@@ -54,7 +102,9 @@ export function standsAlone(line: ReplyLine): boolean {
 }
 
 export function replyParagraphs(text: string): ReplyLine[][] {
-  return text
+  // Dashes are cleaned when a reply is saved. This catches them while it
+  // is still being written.
+  return undash(text)
     .trim()
     .split(/\n\s*\n/)
     .map((paragraph) =>

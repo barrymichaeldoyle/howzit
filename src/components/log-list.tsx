@@ -14,6 +14,9 @@ export type LogRow = {
   hue?: string
   // A short figure set on the right in the row's colour, such as "167 kcal".
   figure?: string
+  // The icon's own colour, when it differs from the figure's: a coffee
+  // keeps its warm brown while its energy stays orange.
+  tint?: string
   // What a tap does, read out as a hint. Rows without one are not buttons.
   hint?: string
   onPress?: () => void
@@ -38,13 +41,15 @@ export function LogList({ rows }: { rows: LogRow[] }) {
               styles.badge,
               {
                 backgroundColor:
-                  row.hue === undefined ? theme.raised : `${row.hue}2E`,
+                  (row.tint ?? row.hue) === undefined
+                    ? theme.raised
+                    : `${row.tint ?? row.hue}2E`,
               },
             ]}
           >
             <Icon
               name={row.icon}
-              color={row.hue ?? theme.textSecondary}
+              color={row.tint ?? row.hue ?? theme.textSecondary}
               size={18}
             />
           </View>

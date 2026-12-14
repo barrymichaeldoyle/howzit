@@ -94,10 +94,19 @@ export function CoachNote({
                   }),
                 )
               : previewSpans(reply.text).map((span, index) =>
-                  span.bold ? (
+                  span.bold || span.tone !== undefined ? (
                     // Pieces of one fixed string, so the index is stable.
                     // oxlint-disable-next-line react/no-array-index-key
-                    <ThemedText key={index} style={styles.bold}>
+                    <ThemedText
+                      key={index}
+                      style={[
+                        span.bold && styles.bold,
+                        span.tone !== undefined && {
+                          color: theme[`${span.tone}Ink`],
+                          fontWeight: 600,
+                        },
+                      ]}
+                    >
                       {span.text}
                     </ThemedText>
                   ) : (

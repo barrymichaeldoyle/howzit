@@ -423,8 +423,22 @@ Log rows sit in one card with no vertical padding. Each row has a 32pt
 `raised` circle holding a `textSecondary` glyph, then a title and a small
 detail. Rows are at least 56pt tall. Hairline separators start at the text,
 as in a system list. Each row's 34pt icon tile is a wash of its kind's
-colour at 18% with the icon in full colour: food `energy`, training
-`training`, weigh-ins `weighed`, events `planned`. The row's figure ("167
+colour at 18% with the icon in full colour: training
+`training`, weigh-ins `weighed`, events `planned`. A food gets an icon
+from its own words (`lib/food-icon.ts`): coffee and tea in `gold`, wine
+and beer in `planned`, fruit and veg in `protein`, dairy and drinks in
+`weighed`, anything unrecognised a knife and fork in `energy`. Its kcal
+figure stays `energy` whatever the icon, so energy always reads orange.
+
+Plans for today sit inside the section they belong to: open planned meals
+under the food as "Planned meals", open sessions under training. A done
+plan is already in the log, so it drops out. The separate Plan section
+is only for a later day, or for the offer to plan when today has none.
+
+In the coach's words, energy figures ("550 kcal") and protein figures
+("84 g protein", not "200 g yoghurt") take `energyInk` and `proteinInk`
+at 600 weight, so a figure in a reply matches its ring. The ink colours
+are the ring hues darkened in light mode to clear 4.5:1 as body text. The row's figure ("167
 kcal", "30 min", "85.1 kg") sits on the right in that colour, and the
 detail line under the title carries the rest. Apple Health figures are
 three tiles, each a 14% wash of its own colour (sleep `planned`, steps
