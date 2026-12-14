@@ -2,6 +2,17 @@ import { describe, expect, it } from 'vitest'
 import { previewSpans, replyParagraphs, replySpans, standsAlone } from './reply'
 
 describe('replyParagraphs', () => {
+  it('labels a long exercise name in a step, not a long intro line', () => {
+    const [intro, steps] = replyParagraphs(
+      "Here's a 60 minute session at your gym:\n\n1. Squat or leg press: 4 x 8\n4. Seated row or lat pulldown: 3 x 10",
+    )
+    expect(intro?.[0]?.lead).toBeNull()
+    expect(steps?.map((line) => line.lead)).toEqual([
+      'Squat or leg press:',
+      'Seated row or lat pulldown:',
+    ])
+  })
+
   it('keeps a plain reply as one paragraph of one line', () => {
     expect(
       replyParagraphs('Water has no energy, so nothing to log.'),

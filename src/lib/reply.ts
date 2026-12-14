@@ -88,6 +88,9 @@ export function replySpans(text: string): ReplySpan[] {
 // "Protein: about 128 g a day". No sentence punctuation, so an ordinary
 // sentence with a colon in it is left alone.
 const LEAD = /^([^:.!?]{1,24}):(?=\s|$)/
+// In a list item or a step the label is an exercise or a dish, and those
+// run longer: "Seated row or lat pulldown: 3 x 10".
+const ITEM_LEAD = /^([^:.!?]{1,40}):(?=\s|$)/
 
 /**
  * Splits a coach reply into paragraphs of lines, picking out the label a
@@ -123,7 +126,9 @@ export function replyParagraphs(text: string): ReplyLine[][] {
               : tip
                 ? written.replace(TIP, '')
                 : written
-          const lead = LEAD.exec(line)?.[0] ?? null
+          const lead =
+            (bullet || stepped !== null ? ITEM_LEAD : LEAD).exec(line)?.[0] ??
+            null
           const rest = lead === null ? line : line.slice(lead.length)
           return {
             lead,

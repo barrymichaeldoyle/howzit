@@ -474,12 +474,12 @@ the fill, so the ring says where the day is heading. Past days show no
 planned arc.
 
 Past the target, the excess goes round again as a second lap on top of
-the first, up to two full laps. The lap starts in the ring's own colour,
-so crossing the target is not a sudden change, and shades smoothly
-towards 45% black as it goes round. A soft dark tip marks where it ends.
-How far over reads from both the length and the depth of colour, the way
-an activity ring overflows. react-native-svg has no conic gradient, so
-the shade is 48 fixed segments masked by the animated arc.
+the first, up to two full laps. The lap starts 40% towards black and
+brightens smoothly to the ring's own colour at its end, however long it
+is, so the vivid end leads the eye to how far over the day went. A soft
+dark tip marks where it ends. react-native-svg has no conic gradient, so
+the shade is 48 segments masked by the animated arc. Their colours follow
+the value, not each frame, and settle as the arc finishes sweeping.
 
 Energy is a range, not one number. The ring fills towards the day's
 figure. Inside the range the quiet line reads "On target". "Over" is counted from the top of the range. The kind of day

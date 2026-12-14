@@ -163,7 +163,7 @@ export function Ring({
               stroke={mixHex(
                 color,
                 '#000000',
-                (DEEPEST * (index + 0.5)) / SEGMENTS,
+                shadeAt((index + 0.5) / SEGMENTS, target - 1),
               )}
               strokeWidth={stroke}
               fill="none"
@@ -174,13 +174,13 @@ export function Ring({
             />
           ))}
           {/* The lap's round start cap reaches back past twelve o'clock,
-              over the deepest shade. Keep that sliver the ring's own
-              colour, so the start of the lap blends into the first. */}
+              where the brightest segment sits. Give that sliver the
+              lap's starting shade, so the cap matches the lap. */}
           <Circle
             cx={size / 2}
             cy={size / 2}
             r={radius}
-            stroke={color}
+            stroke={mixHex(color, '#000000', DEEPEST)}
             strokeWidth={stroke}
             fill="none"
             strokeDasharray={[stroke, circumference]}
@@ -201,10 +201,21 @@ const PLANNED_OPACITY = 0.5
 // The second lap is cut into this many steps of shade, few enough to
 // draw cheaply and too many to see apart at ring sizes.
 const SEGMENTS = 48
-// How far towards black the second lap is by the time it closes.
-const DEEPEST = 0.45
+// How far towards black the second lap starts. It brightens as it goes
+// round, so the further over, the more vivid its end.
+const DEEPEST = 0.4
 const TIP_OPACITY = 0.35
 const TIP_LEAD = 2.5
+
+/**
+ * How deep the second lap is at a point round it, 0 to 1 of the circle,
+ * when the lap is `lap` long. The shade spans the lap as it stands, so its
+ * end is always the ring's own colour. Fixed per value rather than per
+ * animation frame: the colours settle as the arc finishes sweeping.
+ */
+function shadeAt(at: number, lap: number): number {
+  return lap <= 0 ? DEEPEST : DEEPEST * (1 - Math.min(at / lap, 1))
+}
 
 function clamp(value: number): number {
   return Math.min(Math.max(value, 0), 1)

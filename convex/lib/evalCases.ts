@@ -1400,4 +1400,18 @@ export const EVAL_CASES: EvalCase[] = [
     message: 'what should I have for dinner to hit my protein?',
     check: (run) => none(run, 'report_gap'),
   },
+  {
+    id: 'plan-gym-weights',
+    message:
+      "Plan me a 60 minute gym session for tomorrow. I'm pretty new to weights",
+    check: (run) => [
+      ...count(run, 'add_plan', 0, 1),
+      ...says(run, /\d+(\.\d+)? ?kg/, 'give a weight to use'),
+      ...says(
+        run,
+        /comfortable|know (what|your|which)|used before/i,
+        'ask what weights they know',
+      ),
+    ],
+  },
 ]
