@@ -18,12 +18,12 @@ type BubbleProps = {
 }
 
 /**
- * A chat message: the person's on the right in the accent colour, the
+ * A chat message: the person's on the right in a wash of the accent, the
  * coach's on the left, each with a tail on its own side.
  */
 export function Bubble({ mine, children, style }: BubbleProps) {
   const theme = useTheme()
-  const color = mine ? theme.accent : theme.backgroundElement
+  const color = mine ? theme.mine : theme.backgroundElement
   return (
     <View
       style={[
@@ -50,7 +50,7 @@ export function BubbleText({ children }: { children: string }) {
   const snug = useSnug(children, 1)
   return (
     <ThemedText
-      themeColor="onAccent"
+      themeColor="onMine"
       style={snug.width === null ? undefined : { width: snug.width }}
       onTextLayout={snug.onTextLayout(0)}
     >

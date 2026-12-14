@@ -1,9 +1,5 @@
 import { useRouter } from 'expo-router'
-import { StyleSheet, View } from 'react-native'
-import { Button } from '@/components/button'
-import { Card } from '@/components/card'
-import { ThemedText } from '@/components/themed-text'
-import { Spacing } from '@/constants/theme'
+import { SettingsGroup, SettingsRow } from '@/components/settings'
 import { MESSAGES_PER_DAY } from '@/convex/lib/access'
 import { usePlan } from '@/hooks/use-plan'
 
@@ -13,12 +9,15 @@ const daysText = (count: number) => (count === 1 ? '1 day' : `${count} days`)
 
 function summary(status: Status): { name: string; detail: string } {
   if (status.plan === 'plus') {
-    return { name: 'Plus', detail: 'The full coach, with no weekly limit.' }
+    return {
+      name: 'Howzit Plus',
+      detail: 'The full coach, with no weekly limit.',
+    }
   }
   if (status.plan === 'trial') {
     return {
       name: 'Free trial',
-      detail: `${daysText(status.trialDaysLeft)} left with everything in Plus. After that, logging stays free.`,
+      detail: `${daysText(status.trialDaysLeft)} left with everything in Plus. Logging stays free after.`,
     }
   }
   return {
@@ -28,7 +27,7 @@ function summary(status: Status): { name: string; detail: string } {
 }
 
 /** The plan the person is on, and the way to Plus. */
-export function PlanCard() {
+export function PlanGroup() {
   const router = useRouter()
   const status = usePlan()
   if (status === undefined || status === null) {
@@ -36,23 +35,16 @@ export function PlanCard() {
   }
   const { name, detail } = summary(status)
   return (
-    <Card style={styles.card}>
-      <ThemedText type="heading">{name}</ThemedText>
-      <ThemedText>{detail}</ThemedText>
-      {status.plan !== 'plus' && (
-        <View style={styles.row}>
-          <Button
-            kind="quiet"
-            label="See Plus"
-            onPress={() => router.push('/plus')}
-          />
-        </View>
-      )}
-    </Card>
+    <SettingsGroup title="Plan">
+      <SettingsRow
+        icon="star"
+        hue="gold"
+        label={name}
+        detail={detail}
+        {...(status.plan === 'plus'
+          ? {}
+          : { onPress: () => router.push('/plus') })}
+      />
+    </SettingsGroup>
   )
 }
-
-const styles = StyleSheet.create({
-  card: { gap: Spacing.two },
-  row: { flexDirection: 'row' },
-})

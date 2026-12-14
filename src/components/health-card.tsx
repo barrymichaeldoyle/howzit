@@ -1,10 +1,8 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Alert, StyleSheet, View } from 'react-native'
-import { Button } from '@/components/button'
-import { Card } from '@/components/card'
+import { Alert } from 'react-native'
+import { SettingsGroup, SettingsRow } from '@/components/settings'
 import { ThemedText } from '@/components/themed-text'
-import { Spacing } from '@/constants/theme'
 import { useConnectHealth, useDisconnectHealth } from '@/hooks/use-health'
 import { healthAvailable } from '@/lib/health'
 import { problemText } from '@/lib/problem'
@@ -13,7 +11,7 @@ import { problemText } from '@/lib/problem'
  * Connects Apple Health. The copy says where the figures go before the
  * person agrees, because they leave the phone and reach the coach's model.
  */
-export function HealthCard({ connected }: { connected: boolean }) {
+export function HealthGroup({ connected }: { connected: boolean }) {
   const router = useRouter()
   const connect = useConnectHealth()
   const disconnect = useDisconnectHealth()
@@ -46,45 +44,55 @@ export function HealthCard({ connected }: { connected: boolean }) {
   }
 
   return (
-    <Card style={styles.card}>
-      <ThemedText type="heading">Apple Health</ThemedText>
-      <ThemedText themeColor="textSecondary">
-        {connected
-          ? 'Connected. The coach sees your sleep, steps, active energy, resting heart rate and HRV. Workouts and weigh-ins are added to your log.'
-          : 'Let the coach see your sleep, steps, active energy, resting heart rate and HRV, and add your workouts and weigh-ins to your log. These are sent to our server and to the AI model that writes the coach’s replies. Howzit never writes to Apple Health.'}
-      </ThemedText>
-      <View style={styles.row}>
-        {connected ? (
-          <>
-            <Button
-              kind="quiet"
-              label="What is shared"
-              onPress={() => router.push('/profile/health')}
-            />
-            <Button
-              kind="quiet"
-              label="Disconnect"
-              onPress={confirmDisconnect}
-            />
-          </>
-        ) : (
-          <Button
-            kind="quiet"
-            label="Connect Apple Health"
-            onPress={() => void run(connect)}
-          />
-        )}
-      </View>
-      {error !== null && (
-        <ThemedText type="label" themeColor="accent" accessibilityRole="alert">
-          {error}
-        </ThemedText>
+    <SettingsGroup
+      title="Apple Health"
+      footer={
+        <>
+          {!connected && (
+            <ThemedText type="small" themeColor="textSecondary">
+              Lets the coach see your sleep, steps, active energy, resting heart
+              rate and HRV, and adds your workouts and weigh-ins to your log.
+              These go to our server and to the AI model that writes the coach’s
+              replies. Howzit never writes to Apple Health.
+            </ThemedText>
+          )}
+          {error !== null && (
+            <ThemedText
+              type="small"
+              themeColor="danger"
+              accessibilityRole="alert"
+            >
+              {error}
+            </ThemedText>
+          )}
+        </>
+      }
+    >
+      {connected ? (
+        <SettingsRow
+          icon="heart"
+          hue="danger"
+          label="What is shared"
+          value="Connected"
+          onPress={() => router.push('/profile/health')}
+        />
+      ) : (
+        <SettingsRow
+          icon="heart"
+          hue="danger"
+          label="Connect Apple Health"
+          tone="accent"
+          onPress={() => void run(connect)}
+        />
       )}
-    </Card>
+      {connected && (
+        <SettingsRow
+          icon="exit"
+          label="Disconnect"
+          tone="danger"
+          onPress={confirmDisconnect}
+        />
+      )}
+    </SettingsGroup>
   )
 }
-
-const styles = StyleSheet.create({
-  card: { gap: Spacing.two },
-  row: { flexDirection: 'row', gap: Spacing.three },
-})

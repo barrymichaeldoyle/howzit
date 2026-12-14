@@ -25,6 +25,12 @@ export type IconName =
   | 'flame'
   | 'heart'
   | 'pulse'
+  | 'person'
+  | 'bell'
+  | 'key'
+  | 'exit'
+  | 'trash'
+  | 'keyboardDown'
 
 type IconProps = { name: IconName; color: string; size?: number }
 
@@ -53,6 +59,12 @@ const SF_SYMBOLS: Record<IconName, SFSymbol> = {
   flame: 'flame.fill',
   heart: 'heart.fill',
   pulse: 'waveform.path.ecg',
+  person: 'person.fill',
+  bell: 'bell.fill',
+  key: 'key.fill',
+  exit: 'rectangle.portrait.and.arrow.right',
+  trash: 'trash.fill',
+  keyboardDown: 'keyboard.chevron.compact.down',
 }
 
 /** SF Symbols on iOS. Elsewhere, line icons drawn on a 24 unit grid. */
@@ -215,6 +227,43 @@ function DrawnIcon({ name, color, size = 24 }: IconProps) {
       )}
       {name === 'pulse' && (
         <Polyline points="3,12 8,12 10,6 13.5,18 16,12 21,12" {...line} />
+      )}
+      {name === 'person' && (
+        <>
+          <Circle cx={12} cy={8} r={4} {...line} />
+          <Path d="M4 21a8 8 0 0 1 16 0" {...line} />
+        </>
+      )}
+      {name === 'bell' && (
+        <>
+          <Path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4z" {...line} />
+          <Path d="M10 21a2 2 0 0 0 4 0" {...line} />
+        </>
+      )}
+      {name === 'key' && (
+        <>
+          <Circle cx={8} cy={14} r={4} {...line} />
+          <Path d="M11 11l9-9 2 2M17 5l2 2" {...line} />
+        </>
+      )}
+      {name === 'exit' && (
+        <>
+          <Path d="M14 4H5v16h9" {...line} />
+          <Line x1={10} y1={12} x2={21} y2={12} {...line} />
+          <Polyline points="17,8 21,12 17,16" {...line} />
+        </>
+      )}
+      {name === 'trash' && (
+        <>
+          <Line x1={4} y1={6} x2={20} y2={6} {...line} />
+          <Path d="M6 6l1 15h10l1-15M9 6V3h6v3" {...line} />
+        </>
+      )}
+      {name === 'keyboardDown' && (
+        <>
+          <Rect x={2} y={3} width={20} height={12} rx={2} {...line} />
+          <Polyline points="8,18 12,21 16,18" {...line} />
+        </>
       )}
     </Svg>
   )

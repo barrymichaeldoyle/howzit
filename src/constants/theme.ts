@@ -27,6 +27,13 @@ export const Colors = {
     training: '#0B62D1',
     planned: '#6A3FD0',
     weighed: '#0A7D71',
+    // Destructive actions, such as deleting an account. Clears 4.5:1 on
+    // the card.
+    danger: '#D70015',
+    // The person's own messages: a pale wash of the accent with ordinary
+    // text, so the bubble reads as theirs without shouting.
+    mine: '#FFE1CF',
+    onMine: '#000000',
   },
   dark: {
     text: '#FFFFFF',
@@ -47,6 +54,9 @@ export const Colors = {
     training: '#4DA3FF',
     planned: '#B48CFF',
     weighed: '#3DD6C4',
+    danger: '#FF453A',
+    mine: '#8A3A0E',
+    onMine: '#FFFFFF',
   },
 } as const
 

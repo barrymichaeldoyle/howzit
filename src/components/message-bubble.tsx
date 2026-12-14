@@ -67,7 +67,7 @@ export function MessageBubble({
         text !== '' &&
         (mine ? (
           <ThemedText
-            themeColor="onAccent"
+            themeColor="onMine"
             style={fitted}
             onTextLayout={snug.onTextLayout(0)}
           >

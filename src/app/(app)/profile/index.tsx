@@ -5,11 +5,15 @@ import { Stack, useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native'
 import { Button } from '@/components/button'
-import { Card } from '@/components/card'
-import { HealthCard } from '@/components/health-card'
 import { Field } from '@/components/field'
-import { PlanCard } from '@/components/plan-card'
-import { RemindersCard } from '@/components/reminders-card'
+import { HealthGroup } from '@/components/health-card'
+import { PlanGroup } from '@/components/plan-card'
+import { RemindersGroup } from '@/components/reminders-card'
+import {
+  SettingsBlock,
+  SettingsGroup,
+  SettingsRow,
+} from '@/components/settings'
 import { useForgetPhone } from '@/hooks/use-reminders'
 import { Screen } from '@/components/screen'
 import { Segmented } from '@/components/segmented'
@@ -42,9 +46,10 @@ const UNITS: { unit: EnergyUnit; label: string }[] = [
 
 type Profile = NonNullable<ReturnType<typeof useProfile>>
 
-function TargetsCard({ profile }: { profile: Profile }) {
+function TargetsGroup({ profile }: { profile: Profile }) {
   const setTargets = useSetTargets()
   const resetTargets = useResetTargets()
+  const setEnergyUnit = useSetEnergyUnit()
   const range = useEnergyRange()
   const unit = profile.energyUnit
   const [editing, setEditing] = useState(false)
@@ -90,11 +95,17 @@ function TargetsCard({ profile }: { profile: Profile }) {
       ? formatEnergy(targetEnergyKj, unit)
       : rangeText(range, unit)
   return (
-    <Card style={styles.card}>
-      <ThemedText type="heading">Daily targets</ThemedText>
+    <SettingsGroup
+      title="Daily targets"
+      footer={`Energy is an average across the week. Training days get most of what the session burned added, and rest days sit lower. ${
+        profile.targetsCustom === true
+          ? 'Set by you or the coach.'
+          : 'Worked out from your details. A starting point, not medical advice.'
+      }`}
+    >
       {editing ? (
-        <>
-          <View style={styles.row}>
+        <SettingsBlock>
+          <View style={styles.fields}>
             <Field
               onCard
               label="Average energy"
@@ -117,13 +128,13 @@ function TargetsCard({ profile }: { profile: Profile }) {
           {error !== null && (
             <ThemedText
               type="label"
-              themeColor="accent"
+              themeColor="danger"
               accessibilityRole="alert"
             >
               {error}
             </ThemedText>
           )}
-          <View style={styles.row}>
+          <View style={styles.fields}>
             <Button
               kind="quiet"
               label="Cancel"
@@ -131,75 +142,103 @@ function TargetsCard({ profile }: { profile: Profile }) {
             />
             <Button label="Save" onPress={() => void save()} />
           </View>
-        </>
+        </SettingsBlock>
       ) : (
         <>
-          <ThemedText>
-            {energyText} and {band.min} to {band.max} g protein
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            Energy is an average across the week. A day you train gets most of
-            what the session burned added to it, and rest days sit lower to make
-            up for it.
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {profile.targetsCustom === true
-              ? 'Set by you or the coach.'
-              : 'Worked out from your details. A starting point, not medical advice.'}
-          </ThemedText>
-          <View style={styles.row}>
-            <Button kind="quiet" label="Change" onPress={open} />
-            {profile.targetsCustom === true && (
-              <Button
-                kind="quiet"
-                label="Use suggested"
-                onPress={() => void run(() => resetTargets())}
-              />
-            )}
-          </View>
+          <SettingsRow
+            icon="flame"
+            hue="energy"
+            label="Energy"
+            value={energyText}
+            onPress={open}
+            accessibilityHint="Change your targets"
+          />
+          <SettingsRow
+            icon="protein"
+            hue="protein"
+            label="Protein"
+            value={`${band.min} to ${band.max} g`}
+            onPress={open}
+            accessibilityHint="Change your targets"
+          />
         </>
       )}
-    </Card>
+      <SettingsRow
+        label="Show energy in"
+        accessory={
+          <View style={styles.units}>
+            <Segmented
+              onCard
+              options={UNITS.map(({ unit: value, label }) => ({
+                value,
+                label,
+              }))}
+              value={unit}
+              onChange={(energyUnit) => void setEnergyUnit({ energyUnit })}
+            />
+          </View>
+        }
+      />
+      {profile.targetsCustom === true && !editing && (
+        <SettingsRow
+          label="Use suggested targets"
+          tone="accent"
+          onPress={() => void run(() => resetTargets())}
+        />
+      )}
+    </SettingsGroup>
   )
 }
 
-function MemoriesCard() {
+function MemoriesGroup() {
   const memories = useMemories()
   const removeMemory = useRemoveMemory()
+  if (memories === undefined) {
+    return null
+  }
   return (
-    <Card style={styles.card}>
-      <ThemedText type="heading">What the coach remembers</ThemedText>
-      {memories?.length === 0 && (
-        <ThemedText type="small" themeColor="textSecondary">
-          Nothing yet. Tell the coach about allergies, goals or foods you avoid
-          and it keeps them here.
-        </ThemedText>
-      )}
-      {memories?.map((memory) => (
-        <View key={memory._id} style={styles.memory}>
-          <ThemedText style={styles.memoryText}>{memory.text}</ThemedText>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Forget: ${memory.text}`}
-            hitSlop={8}
-            onPress={() =>
-              Alert.alert('Forget this?', memory.text, [
-                {
-                  text: 'Forget',
-                  style: 'destructive',
-                  onPress: () => void removeMemory({ memoryId: memory._id }),
-                },
-                { text: 'Cancel', style: 'cancel' },
-              ])
+    <SettingsGroup
+      title="What the coach remembers"
+      {...(memories.length === 0
+        ? {
+            footer:
+              'Tell the coach about allergies, goals or foods you avoid and it keeps them here.',
+          }
+        : {})}
+    >
+      {memories.length === 0 ? (
+        <SettingsRow icon="sparkles" hue="planned" label="No notes yet" />
+      ) : (
+        memories.map((memory) => (
+          <SettingsRow
+            key={memory._id}
+            label={memory.text}
+            accessory={
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Forget: ${memory.text}`}
+                hitSlop={8}
+                onPress={() =>
+                  Alert.alert('Forget this?', memory.text, [
+                    {
+                      text: 'Forget',
+                      style: 'destructive',
+                      onPress: () =>
+                        void removeMemory({ memoryId: memory._id }),
+                    },
+                    { text: 'Cancel', style: 'cancel' },
+                  ])
+                }
+              >
+                <ThemedText type="label" themeColor="accent">
+                  Forget
+                </ThemedText>
+              </Pressable>
             }
-          >
-            <ThemedText type="label" themeColor="accent">
-              Forget
-            </ThemedText>
-          </Pressable>
-        </View>
-      ))}
-    </Card>
+          />
+        ))
+      )}
+    </SettingsGroup>
   )
 }
 
@@ -213,7 +252,6 @@ export default function ProfileScreen() {
   }
   const router = useRouter()
   const profile = useProfile()
-  const setEnergyUnit = useSetEnergyUnit()
   const deleteEverything = useDeleteEverything()
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
@@ -272,101 +310,102 @@ export default function ProfileScreen() {
     <Screen titled>
       <Stack.Screen options={{ title: profile.name ?? 'Profile' }} />
 
-      <Card style={styles.card}>
-        <ThemedText type="heading">About you</ThemedText>
-        <ThemedText>{facts.join(', ')}</ThemedText>
-        <View style={styles.row}>
-          <Button
-            kind="quiet"
-            label="Edit"
-            onPress={() => router.push('/onboarding?edit=1')}
-          />
-        </View>
-      </Card>
-
-      <PlanCard />
-
-      <TargetsCard profile={profile} />
-
-      <Card style={styles.card}>
-        <ThemedText type="heading">Show energy in</ThemedText>
-        <Segmented
-          onCard
-          options={UNITS.map(({ unit, label }) => ({ value: unit, label }))}
-          value={profile.energyUnit}
-          onChange={(energyUnit) => void setEnergyUnit({ energyUnit })}
+      <SettingsGroup>
+        <SettingsRow
+          icon="person"
+          label="About you"
+          detail={facts.join(' · ')}
+          onPress={() => router.push('/onboarding?edit=1')}
         />
-      </Card>
+      </SettingsGroup>
 
-      <RemindersCard
+      <PlanGroup />
+
+      <TargetsGroup profile={profile} />
+
+      <RemindersGroup
         {...(profile.reminders === undefined
           ? {}
           : { reminders: profile.reminders })}
       />
 
-      <HealthCard connected={profile.appleHealth === true} />
+      <HealthGroup connected={profile.appleHealth === true} />
 
-      <MemoriesCard />
+      <MemoriesGroup />
 
-      <Card style={styles.card}>
-        <ThemedText type="small" themeColor="textSecondary">
-          Signed in as
-        </ThemedText>
-        <ThemedText>
-          {user?.primaryEmailAddress?.emailAddress ?? user?.fullName ?? ''}
-        </ThemedText>
-        <Button
-          kind="quiet"
+      <SettingsGroup
+        title="Account"
+        {...(deleteError === null
+          ? {}
+          : {
+              footer: (
+                <ThemedText
+                  type="small"
+                  themeColor="danger"
+                  accessibilityRole="alert"
+                >
+                  {deleteError}
+                </ThemedText>
+              ),
+            })}
+      >
+        <SettingsRow
+          icon="key"
+          hue="training"
           label="Sign-in and security"
+          detail={
+            user?.primaryEmailAddress?.emailAddress ??
+            user?.fullName ??
+            undefined
+          }
           onPress={() => router.push('/profile/account')}
         />
-        <View style={styles.row}>
-          <Button kind="quiet" label="Sign out" onPress={() => void leave()} />
-          <Button kind="quiet" label="Delete account" onPress={confirmDelete} />
-        </View>
-        {deleteError !== null && (
-          <ThemedText
-            type="label"
-            themeColor="accent"
-            accessibilityRole="alert"
-          >
-            {deleteError}
-          </ThemedText>
-        )}
-      </Card>
+        <SettingsRow
+          icon="exit"
+          hue="textSecondary"
+          label="Sign out"
+          onPress={() => void leave()}
+          chevron={false}
+        />
+        <SettingsRow
+          icon="trash"
+          label="Delete account"
+          tone="danger"
+          onPress={confirmDelete}
+        />
+      </SettingsGroup>
 
-      <ThemedText type="small" themeColor="textSecondary">
-        Howzit gives general guidance on food and training. It is not a doctor.
-        Talk to one about medical conditions, pregnancy or medication.
-      </ThemedText>
-      <View style={styles.row}>
-        <Button
-          kind="quiet"
-          label="Terms"
-          onPress={() => void Linking.openURL(TERMS_URL)}
-        />
-        <Button
-          kind="quiet"
-          label="Privacy"
-          onPress={() => void Linking.openURL(PRIVACY_URL)}
-        />
+      <View style={styles.footer}>
+        <ThemedText type="small" themeColor="textSecondary">
+          Howzit gives general guidance on food and training. It is not a
+          doctor. Talk to one about medical conditions, pregnancy or medication.
+        </ThemedText>
+        <View style={styles.links}>
+          <Button
+            kind="quiet"
+            label="Terms"
+            onPress={() => void Linking.openURL(TERMS_URL)}
+          />
+          <Button
+            kind="quiet"
+            label="Privacy"
+            onPress={() => void Linking.openURL(PRIVACY_URL)}
+          />
+        </View>
       </View>
     </Screen>
   )
 }
 
 const styles = StyleSheet.create({
-  card: { gap: Spacing.two },
-  row: {
+  fields: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.two,
     alignItems: 'center',
   },
-  memory: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-  },
-  memoryText: { flex: 1 },
+  // Wide enough for "Kilojoules" and "Calories" side by side.
+  units: { width: 200 },
+  footer: { paddingHorizontal: Spacing.three, gap: Spacing.one },
+  links: { flexDirection: 'row', gap: Spacing.two },
 })
