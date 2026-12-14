@@ -669,13 +669,35 @@ export const setLifeStage = internalMutation({
 })
 
 export const remember = internalMutation({
-  args: { profileId: v.id('profiles'), text: v.string() },
-  handler: async (ctx, args) => {
-    if (await gone(ctx, args.profileId)) {
+  args: {
+    profileId: v.id('profiles'),
+    text: v.string(),
+    // Memories the new one covers. They go as it is saved, so the person
+    // never sees the same fact twice.
+    replaces: v.optional(v.array(v.string())),
+  },
+  handler: async (ctx, { profileId, text, replaces = [] }) => {
+    if (await gone(ctx, profileId)) {
       return GONE
     }
-    await ctx.db.insert('memories', args)
-    return 'Remembered.'
+    const missing: string[] = []
+    for (const raw of replaces) {
+      const id = ctx.db.normalizeId('memories', raw)
+      const memory = id === null ? null : await ctx.db.get(id)
+      if (memory === null || memory.profileId !== profileId) {
+        missing.push(raw)
+        continue
+      }
+      await ctx.db.delete(memory._id)
+    }
+    await ctx.db.insert('memories', { profileId, text })
+    const merged = replaces.length - missing.length
+    return [
+      merged === 0
+        ? 'Remembered.'
+        : `Remembered, in place of ${merged} older ${merged === 1 ? 'memory' : 'memories'}.`,
+      missing.length === 0 ? '' : ` No memory with id ${missing.join(', ')}.`,
+    ].join('')
   },
 })
 

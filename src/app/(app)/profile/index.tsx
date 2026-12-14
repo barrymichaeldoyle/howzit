@@ -191,6 +191,7 @@ function TargetsGroup({ profile }: { profile: Profile }) {
 }
 
 function MemoriesGroup() {
+  const router = useRouter()
   const memories = useMemories()
   const removeMemory = useRemoveMemory()
   if (memories === undefined) {
@@ -237,6 +238,21 @@ function MemoriesGroup() {
             }
           />
         ))
+      )}
+      {memories.length >= 2 && (
+        <SettingsRow
+          icon="sparkles"
+          hue="planned"
+          label="Tidy these notes"
+          tone="accent"
+          accessibilityHint="Asks the coach to merge notes on the same topic"
+          onPress={() =>
+            router.navigate({
+              pathname: '/coach',
+              params: { ask: 'Tidy up what you remember about me' },
+            })
+          }
+        />
       )}
     </SettingsGroup>
   )

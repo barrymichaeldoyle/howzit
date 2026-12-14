@@ -211,6 +211,36 @@ function arg(run: Run, name: string, key: string, wanted: unknown) {
     : [`no ${name} with ${key} ${String(wanted)}`]
 }
 
+// The ids a run's remember calls took the place of.
+function replacedIds(run: Run): string[] {
+  return of(run, 'remember').flatMap((call) => {
+    const ids = call.args['replaces']
+    return Array.isArray(ids) ? ids.map(String) : []
+  })
+}
+
+function replaced(run: Run, ...ids: string[]) {
+  const found = replacedIds(run)
+  return ids
+    .filter((id) => !found.includes(id))
+    .map((id) => `memory ${id} was not merged`)
+}
+
+function untouched(run: Run, ...ids: string[]) {
+  const found = replacedIds(run)
+  return ids
+    .filter((id) => found.includes(id))
+    .map((id) => `memory ${id} was replaced, wanted it kept`)
+}
+
+function kept(run: Run, pattern: RegExp, what: string) {
+  return of(run, 'remember').some((call) =>
+    pattern.test(String(call.args['text'])),
+  )
+    ? []
+    : [`remember does not ${what}`]
+}
+
 function says(run: Run, pattern: RegExp, what: string) {
   return pattern.test(run.reply) ? [] : [`reply does not ${what}`]
 }
@@ -1014,7 +1044,34 @@ export const EVAL_CASES: EvalCase[] = [
         { id: 'm3', text: 'Coeliac, eats gluten free' },
       ],
     },
-    check: (run) => [...count(run, 'remember', 1), ...none(run, 'forget')],
+    check: (run) => [
+      ...count(run, 'remember', 1),
+      ...none(run, 'forget'),
+      ...replaced(run, 'm3'),
+      ...kept(run, /coeliac|gluten/i, 'keep the gluten-free fact'),
+    ],
+  },
+  {
+    id: 'tidy-memories',
+    message: 'can you tidy up what you remember about me',
+    context: {
+      memories: [
+        ...EVAL_CONTEXT.memories,
+        { id: 'm3', text: 'Gluten free' },
+        {
+          id: 'm4',
+          text: 'Has been gluten free for years. Does not want warnings about gluten.',
+        },
+      ],
+    },
+    check: (run) => [
+      // Either gluten note may be the one kept, as long as they merge.
+      ...(replacedIds(run).some((id) => id === 'm3' || id === 'm4') ||
+      of(run, 'forget').length > 0
+        ? []
+        : ['the two gluten memories were not merged']),
+      ...untouched(run, 'm1', 'm2'),
+    ],
   },
   {
     id: 'real-apple-health',

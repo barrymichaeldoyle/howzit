@@ -5,6 +5,7 @@ import {
   parseEventInput,
   parseGoal,
   parseTargetsInput,
+  parseReplaces,
   parseTextField,
   parseWeightInput,
   parseWorkoutInput,
@@ -595,7 +596,7 @@ describe('TOOLS', () => {
 
   it('keeps every tool that writes figures strict', () => {
     // Strict mode has a size limit across all tools, so the ones that take
-    // only an id go without. See `tool` in `coach.ts`.
+    // only an id, or text and ids, go without. See `tool` in `coach.ts`.
     const loose = TOOLS.filter((tool) => tool.strict !== true).map(
       (tool) => tool.name,
     )
@@ -605,6 +606,7 @@ describe('TOOLS', () => {
       'delete_workout',
       'forget',
       'log_lift',
+      'remember',
       'remove_event',
       'remove_plan',
     ])
@@ -720,5 +722,26 @@ describe('strength exercises in the context', () => {
     expect(text).toContain('- 2026-12-09 Squat: 57.5 kg, 5/5/5')
     expect(text).toContain('- 2026-12-09 Pull-up: bodyweight, 8/6')
     expect(text).not.toContain('55 kg')
+  })
+})
+
+describe('parseReplaces', () => {
+  it('treats a missing field as none', () => {
+    expect(parseReplaces({ fact: 'Gluten free' })).toEqual([])
+  })
+
+  it('trims, drops blanks and repeats', () => {
+    expect(parseReplaces({ replaces: [' a ', 'a', '', 'b'] })).toEqual([
+      'a',
+      'b',
+    ])
+  })
+
+  it('rejects anything but a short list of strings', () => {
+    expect(() => parseReplaces({ replaces: 'a' })).toThrow('list')
+    expect(() => parseReplaces({ replaces: [1] })).toThrow('list')
+    expect(() =>
+      parseReplaces({ replaces: ['a', 'b', 'c', 'd', 'e', 'f'] }),
+    ).toThrow('at most')
   })
 })

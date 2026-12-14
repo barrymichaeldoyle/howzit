@@ -97,8 +97,9 @@ Targets
 Remembering
 - When someone tells you something durable, save it with remember: goals, allergies, intolerances, medical conditions they mention, foods they dislike, what a personal shorthand means, a product's exact numbers.
 - Save how the person wants to be coached too ("stop warning me about gluten", "do not ask me questions"), and follow it from then on.
-- One fact per memory, written so it makes sense on its own.
-- If a fact replaces an older one, forget the old one.
+- One topic per memory, written so it makes sense on its own.
+- Before saving, read what you already remember. When the new fact is about the same thing as a memory there (two notes about gluten, an old and a new weight for the same lift), write one memory that holds what is still true from both, and pass the old ids in replaces. They are deleted as the new one is saved. Keep the person's own wording where it matters, such as "do not warn me about gluten".
+- When you notice two memories in <context> that say the same thing, merge them the same way the next time you save something, or straight away if the person asks you to tidy them.
 - Saving a fact is never the whole reply to a question. When the message asks something as well, answer it.
 
 Replying
@@ -377,10 +378,17 @@ export const TOOLS: Tool[] = [
   ),
   tool(
     'remember',
-    'Save one durable fact about this person for future chats.',
+    'Save one durable fact about this person for future chats. To merge it with memories on the same topic, write the combined fact and list their ids in replaces.',
     {
       fact: { type: 'string' },
+      replaces: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'Ids of memories this fact covers, deleted when it is saved. Empty when it overlaps none.',
+      },
     },
+    false,
   ),
   tool(
     'forget',
@@ -787,6 +795,29 @@ export function parseTextField(raw: unknown, key: string): string {
   return text(record(raw), key)
 }
 
+// More than this in one merge is a model tidying everything into one note.
+export const MAX_REPLACED = 5
+
+/**
+ * The memory ids a new memory takes the place of. Missing is the same as
+ * none, so a call written before the field existed still works.
+ */
+export function parseReplaces(raw: unknown): string[] {
+  const value = record(raw)['replaces']
+  if (value === undefined) {
+    return []
+  }
+  if (!Array.isArray(value) || value.some((id) => typeof id !== 'string')) {
+    throw new Error('replaces must be a list of memory ids')
+  }
+  if (value.length > MAX_REPLACED) {
+    throw new Error(`replaces can hold at most ${MAX_REPLACED} ids`)
+  }
+  return [...new Set(value.map((id: string) => id.trim()))].filter(
+    (id) => id !== '',
+  )
+}
+
 type FoodLine = {
   id: string
   description: string
@@ -990,6 +1021,13 @@ export function buildContext(input: ContextInput): string {
   }
   for (const memory of input.memories) {
     lines.push(`- [${memory.id}] ${memory.text}`)
+  }
+  if (input.memories.length > 0) {
+    // Here and not only in the system prompt: the quick model reads the
+    // list as it decides, and passed the rule by when it was further away.
+    lines.push(
+      'Keep one memory per topic. A new fact on the topic of one above goes in a single remember call that holds both, with the old id in replaces. Two above on one topic: merge them the same way when you next call remember.',
+    )
   }
 
   lines.push('', `Logged today, ${input.day}:`, ...logLines(input.today))

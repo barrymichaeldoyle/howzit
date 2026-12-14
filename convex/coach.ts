@@ -14,6 +14,7 @@ import {
   parsePlanInput,
   parseRoutineInput,
   parseTargetsInput,
+  parseReplaces,
   parseTextField,
   parseWeightInput,
   parseTopic,
@@ -166,6 +167,7 @@ async function runTool(
       return await ctx.runMutation(internal.coachData.remember, {
         profileId,
         text: parseTextField(input, 'fact'),
+        replaces: parseReplaces(input),
       })
     case 'forget':
       return await ctx.runMutation(internal.coachData.forget, {

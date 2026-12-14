@@ -636,6 +636,48 @@ describe('coach data', () => {
     ).toEqual([])
   })
 
+  it('merges a new memory over the ones it covers', async () => {
+    const t = convexTest(schema, modules)
+    const mine = await t.withIdentity(barry).mutation(api.profiles.ensure)
+    const theirs = await t.withIdentity(dad).mutation(api.profiles.ensure)
+    await t.mutation(internal.coachData.remember, {
+      profileId: mine,
+      text: 'Gluten free',
+    })
+    await t.mutation(internal.coachData.remember, {
+      profileId: theirs,
+      text: 'Vegetarian',
+    })
+    const scope = { profileId: mine, day: at.day, now: Date.now() }
+    const before = await t.query(internal.coachData.context, scope)
+    const glutenId = before?.memories[0]?.id ?? ''
+    const theirScope = { profileId: theirs, day: at.day, now: Date.now() }
+    const theirId =
+      (await t.query(internal.coachData.context, theirScope))?.memories[0]
+        ?.id ?? ''
+
+    expect(
+      await t.mutation(internal.coachData.remember, {
+        profileId: mine,
+        text: 'Gluten free for years. Do not warn about gluten.',
+        replaces: [glutenId, theirId],
+      }),
+    ).toBe(
+      `Remembered, in place of 1 older memory. No memory with id ${theirId}.`,
+    )
+    expect(
+      (await t.query(internal.coachData.context, scope))?.memories.map(
+        (memory) => memory.text,
+      ),
+    ).toEqual(['Gluten free for years. Do not warn about gluten.'])
+    // Someone else's memory is never touched.
+    expect(
+      (await t.query(internal.coachData.context, theirScope))?.memories.map(
+        (memory) => memory.text,
+      ),
+    ).toEqual(['Vegetarian'])
+  })
+
   it('gives the model finished messages only, oldest first', async () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)

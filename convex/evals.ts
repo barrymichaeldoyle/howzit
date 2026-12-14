@@ -12,6 +12,7 @@ import {
   parsePlanInput,
   parseRoutineInput,
   parseTargetsInput,
+  parseReplaces,
   parseTextField,
   parseTopic,
   parseWeightInput,
@@ -113,7 +114,10 @@ function standIn(
         'Recorded. Targets worked out again.',
       )
     case 'remember':
-      return done({ text: parseTextField(input, 'fact') }, 'Remembered.')
+      return done(
+        { text: parseTextField(input, 'fact'), replaces: parseReplaces(input) },
+        'Remembered.',
+      )
     case 'forget':
       return done(
         { memoryId: parseTextField(input, 'memory_id') },
