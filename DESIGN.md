@@ -475,8 +475,9 @@ dots stand in while a reply is on its way. In a coach reply, paragraphs sit
 in 600 weight, so a plan or a review scans as a list. Dashes become
 bullets and "1. " becomes an accent step number, each on its own row so
 wrapped lines hang under the words. A line opening "> " becomes one
-highlighted note: an accent wash, a 3pt accent edge and a sparkle, for
-the single next thing to do.
+highlighted note: a 12pt rounded accent wash with a sparkle, for the
+single next thing to do. No coloured stripe down one side: a stripe on a
+rounded panel reads as a template, so the wash carries it alone.
 
 Cards under a reply put their items on a `backgroundElement` panel with
 hairlines between them, so several foods read as several. A food card with

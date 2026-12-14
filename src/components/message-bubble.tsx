@@ -157,12 +157,7 @@ function ReplyRow({ line, faded }: { line: ReplyLine; faded: boolean }) {
   const tone = faded ? 'textSecondary' : 'text'
   if (line.tip) {
     return (
-      <View
-        style={[
-          styles.tip,
-          { backgroundColor: `${theme.accent}1F`, borderColor: theme.accent },
-        ]}
-      >
+      <View style={[styles.tip, { backgroundColor: `${theme.accent}1F` }]}>
         <Icon name="sparkles" color={theme.accent} size={16} />
         <ThemedText themeColor={tone} style={styles.words}>
           <LineWords line={line} />
@@ -204,8 +199,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: Spacing.two,
-    borderLeftWidth: 3,
-    borderRadius: 10,
+    borderRadius: 12,
+    borderCurve: 'continuous',
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.two + 2,
     marginVertical: 2,
