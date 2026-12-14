@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useId, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, {
   Easing,
@@ -6,7 +6,8 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
-import Svg, { Circle } from 'react-native-svg'
+import Svg, { Circle, Defs, G, Mask } from 'react-native-svg'
+import { mixHex } from '@/lib/colour'
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle)
 
@@ -65,11 +66,12 @@ export function Ring({
       circumference * Math.min(shown.value, 1),
       circumference * 2,
     ],
-    strokeOpacity:
-      shown.value > 1.002 ? UNDER_LAP_OPACITY : shown.value > 0.002 ? 1 : 0,
+    strokeOpacity: shown.value > 0.002 ? 1 : 0,
   }))
 
-  // The part past the target, as a second lap over the first.
+  // The part past the target, as a second lap over the first. It masks a
+  // ring of shaded segments, so the lap starts in the ring's own colour
+  // and deepens the further past the target it goes.
   const overArc = useAnimatedProps(() => ({
     strokeDasharray: [
       circumference * Math.max(shown.value - 1, 0),
@@ -89,6 +91,9 @@ export function Ring({
       fillOpacity: shown.value > 1.002 ? TIP_OPACITY : 0,
     }
   })
+
+  const maskId = `over${useId().replaceAll(/[^a-zA-Z0-9]/g, '')}`
+  const segment = circumference / SEGMENTS
 
   return (
     <View style={{ width: size, height: size }}>
@@ -126,17 +131,63 @@ export function Ring({
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
         <AnimatedCircle r={stroke / 2} fill="#000000" animatedProps={tip} />
-        <AnimatedCircle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          stroke={color}
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          fill="none"
-          animatedProps={overArc}
-          transform={`rotate(-90 ${size / 2} ${size / 2})`}
-        />
+        <Defs>
+          <Mask
+            id={maskId}
+            maskUnits="userSpaceOnUse"
+            x={0}
+            y={0}
+            width={size}
+            height={size}
+          >
+            <AnimatedCircle
+              cx={size / 2}
+              cy={size / 2}
+              r={radius}
+              stroke="#FFFFFF"
+              strokeWidth={stroke}
+              strokeLinecap="round"
+              fill="none"
+              animatedProps={overArc}
+              transform={`rotate(-90 ${size / 2} ${size / 2})`}
+            />
+          </Mask>
+        </Defs>
+        <G mask={`url(#${maskId})`}>
+          {Array.from({ length: SEGMENTS }, (_, index) => (
+            <Circle
+              key={index}
+              cx={size / 2}
+              cy={size / 2}
+              r={radius}
+              stroke={mixHex(
+                color,
+                '#000000',
+                (DEEPEST * (index + 0.5)) / SEGMENTS,
+              )}
+              strokeWidth={stroke}
+              fill="none"
+              // A hair longer than its share, so no seam shows between.
+              strokeDasharray={[segment + 1, circumference]}
+              strokeDashoffset={-segment * index}
+              transform={`rotate(-90 ${size / 2} ${size / 2})`}
+            />
+          ))}
+          {/* The lap's round start cap reaches back past twelve o'clock,
+              over the deepest shade. Keep that sliver the ring's own
+              colour, so the start of the lap blends into the first. */}
+          <Circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            stroke={color}
+            strokeWidth={stroke}
+            fill="none"
+            strokeDasharray={[stroke, circumference]}
+            strokeDashoffset={stroke - circumference}
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          />
+        </G>
       </Svg>
       <View style={[StyleSheet.absoluteFill, styles.centre]}>{children}</View>
     </View>
@@ -147,8 +198,11 @@ export function Ring({
 // from the fill, in both themes.
 const TRACK_OPACITY = 0.15
 const PLANNED_OPACITY = 0.5
-// Once over, the first lap steps back so the second stands out from it.
-const UNDER_LAP_OPACITY = 0.55
+// The second lap is cut into this many steps of shade, few enough to
+// draw cheaply and too many to see apart at ring sizes.
+const SEGMENTS = 48
+// How far towards black the second lap is by the time it closes.
+const DEEPEST = 0.45
 const TIP_OPACITY = 0.35
 const TIP_LEAD = 2.5
 
