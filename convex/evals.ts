@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { tellsIn } from './lib/voice'
 import { v } from 'convex/values'
 import { internalAction } from './_generated/server'
 import {
@@ -315,7 +316,11 @@ async function trial(client: Anthropic, model: string | null, item: EvalCase) {
       result = await attempt(client, FULL_MODEL, false, item, spend)
     }
   }
-  const failures = item.check(result)
+  const failures = [
+    ...item.check(result),
+    // Every reply, whatever the case is about, should sound like a person.
+    ...tellsIn(result.reply).map((tell) => `reply has ${tell}`),
+  ]
   const logged = result.calls.filter((call) => call.name === 'log_food')
   return {
     failures,

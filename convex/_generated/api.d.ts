@@ -44,6 +44,7 @@ import type * as lib_rich from "../lib/rich.js";
 import type * as lib_stats from "../lib/stats.js";
 import type * as lib_svix from "../lib/svix.js";
 import type * as lib_targets from "../lib/targets.js";
+import type * as lib_voice from "../lib/voice.js";
 import type * as log from "../log.js";
 import type * as memories from "../memories.js";
 import type * as messages from "../messages.js";
@@ -96,6 +97,7 @@ declare const fullApi: ApiFromModules<{
   "lib/stats": typeof lib_stats;
   "lib/svix": typeof lib_svix;
   "lib/targets": typeof lib_targets;
+  "lib/voice": typeof lib_voice;
   log: typeof log;
   memories: typeof memories;
   messages: typeof messages;

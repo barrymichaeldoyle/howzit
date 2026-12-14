@@ -1,4 +1,5 @@
 import Anthropic, { APIError } from '@anthropic-ai/sdk'
+import { undash } from './lib/voice'
 import { v } from 'convex/values'
 import { internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
@@ -256,7 +257,7 @@ export const reply = internalAction({
       }
       // The quick answers come off the end of the words and are kept
       // beside them.
-      const said = status === 'done' ? splitReplies(text) : null
+      const said = status === 'done' ? splitReplies(undash(text)) : null
       await ctx.runMutation(internal.coachData.finish, {
         replyId: args.replyId,
         status,
