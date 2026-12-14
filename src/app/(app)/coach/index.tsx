@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Fade } from '@/components/fade'
 import { LoggedCard } from '@/components/logged-card'
+import { PlanCard, WeightCard, WorkoutCard } from '@/components/saved-cards'
 import { Composer } from '@/components/composer'
 import { MessageBubble } from '@/components/message-bubble'
 import { ThemedText } from '@/components/themed-text'
@@ -45,6 +46,13 @@ export default function CoachScreen() {
   const [draft, setDraft] = useState<{ text: string; id: number } | null>(null)
   // Only the newest card says where the day stands. On an older one the
   // figures would be today's, beside a meal from another moment.
+  // The coach's own answers to its last question, while it is still the
+  // last thing said.
+  const newest = messages?.at(-1)
+  const answers =
+    newest?.role === 'assistant' && newest.status === 'done'
+      ? newest.replies
+      : []
   const newestCard = messages?.findLast(
     (message) => (message.logged?.entries.length ?? 0) > 0,
   )?._id
@@ -139,6 +147,15 @@ export default function CoachScreen() {
                       }
                     />
                   )}
+                  {item.status === 'done' && item.workouts.length > 0 && (
+                    <WorkoutCard workouts={item.workouts} />
+                  )}
+                  {item.status === 'done' && item.weights.length > 0 && (
+                    <WeightCard weights={item.weights} />
+                  )}
+                  {item.status === 'done' && item.plans.length > 0 && (
+                    <PlanCard plans={item.plans} />
+                  )}
                 </View>
               )}
               contentContainerStyle={styles.messages}
@@ -161,6 +178,7 @@ export default function CoachScreen() {
           disabled={waiting !== null && waiting >= MAX_WAITING}
           suggest={!keyboardVisible}
           {...(draft === null ? {} : { draft })}
+          {...(answers.length === 0 ? {} : { answers })}
           onSend={send}
         />
       </KeyboardAvoidingView>

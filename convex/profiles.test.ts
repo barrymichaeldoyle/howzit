@@ -88,7 +88,7 @@ describe('onboarding', () => {
     expect(await asBarry.query(api.days.weights)).toEqual([
       { day: '2026-12-11', kg: 85 },
     ])
-    const messages = await asBarry.query(api.messages.list)
+    const messages = await asBarry.query(api.messages.list, {})
     expect(messages).toHaveLength(1)
     expect(messages[0]?.role).toBe('assistant')
     expect(messages[0]?.text).toContain('Howzit, Barry.')

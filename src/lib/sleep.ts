@@ -5,9 +5,13 @@ type Span = { start: number; end: number }
  * both record the same night, and adding their spans would count it twice.
  */
 export function minutesCovered(spans: readonly Span[]): number {
+  // Sorted in place: the phone's JavaScript engine has no `toSorted`, and
+  // `filter` has already made a copy. With `toSorted` this threw on the
+  // phone, the read was skipped, and sleep never arrived.
   const sorted = spans
     .filter((span) => span.end > span.start)
-    .toSorted((a, b) => a.start - b.start)
+    // oxlint-disable-next-line unicorn/no-array-sort
+    .sort((a, b) => a.start - b.start)
   let total = 0
   let reached = Number.NEGATIVE_INFINITY
   for (const span of sorted) {

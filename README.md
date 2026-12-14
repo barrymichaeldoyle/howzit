@@ -408,19 +408,34 @@ opens and on each return to the foreground.
   a watch, and the onboarding prefill has not been checked with a new
   account.
 
-## Cards in the chat
+## Cards, quick answers and bold in the chat
 
-A reply that logs or changes food gets a card under it listing those
-entries. The reply keeps the entry ids (`messages.logged`) and
-`messages.list` reads the entries fresh, so the card shows what is in the
-log now and cannot disagree with it. The coach's words are not parsed.
+A reply that saves something gets a card under it. The reply keeps the ids
+of what it saved (`messages.logged`, `workouts`, `plans`, `weights`) and
+`messages.list` reads those rows fresh, so a card shows what is there now
+and cannot disagree with the log. The coach's words are not parsed for it.
 
-- Each entry has "Change", which starts a message about it in the box,
-  and "Remove", which deletes it from the log.
-- The newest card also shows today's energy and protein against the
-  day's targets. Older cards do not, since the figures would be today's.
-- Replies from before this have no card. Workouts, plans and weigh-ins
-  have none yet.
+- Food: each entry with "Change", which starts a message about it in the
+  box, and "Remove". The newest food card also shows today's energy and
+  protein against the day's targets.
+- Training: minutes, energy burned and what the session adds to that
+  day's target, with "Remove".
+- Plans: a row a day, with "Done" and "Remove" when there are four or
+  fewer. A longer plan is listed to read and ticked off on Today.
+- Weigh-in: the figure, the change since the one before, and a small
+  trend line once there are three weigh-ins.
+- Replies from before this have no card.
+
+Quick answers: when a reply ends on a question with a few likely answers,
+the coach adds a last line such as `[[Flat white | Black coffee]]`.
+`splitReplies` in `convex/lib/rich.ts` takes the line off and keeps two
+to four answers in `messages.replies`. The chat shows them as buttons
+while that reply is the last message. A tap sends the answer.
+
+Bold and lists: the coach may wrap a figure in double asterisks and open
+list items with "- ". `replyParagraphs` in `src/lib/reply.ts` draws both.
+App versions from before this get the text with the asterisks removed,
+since `messages.list` only leaves them in when asked with `rich`.
 
 ## Emoji reactions
 

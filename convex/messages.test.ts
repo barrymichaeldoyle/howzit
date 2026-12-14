@@ -24,7 +24,7 @@ describe('messages.send', () => {
     const asBarry = t.withIdentity(barry)
     await asBarry.mutation(api.messages.send, { text: ' Two eggs ', ...at })
 
-    const messages = await asBarry.query(api.messages.list)
+    const messages = await asBarry.query(api.messages.list, {})
     expect(messages.map((m) => [m.role, m.text, m.status])).toEqual([
       ['user', 'Two eggs', 'done'],
       ['assistant', '', 'pending'],
@@ -37,7 +37,7 @@ describe('messages.send', () => {
       text: 'Two eggs',
       ...at,
     })
-    expect(await t.withIdentity(dad).query(api.messages.list)).toEqual([])
+    expect(await t.withIdentity(dad).query(api.messages.list, {})).toEqual([])
   })
 
   it('lets a message wait behind a reply that is being written', async () => {
@@ -46,7 +46,7 @@ describe('messages.send', () => {
     await asBarry.mutation(api.messages.send, { text: 'Two eggs', ...at })
     await asBarry.mutation(api.messages.send, { text: 'And toast', ...at })
 
-    const waiting = await asBarry.query(api.messages.list)
+    const waiting = await asBarry.query(api.messages.list, {})
     expect(waiting.map((m) => [m.role, m.status])).toEqual([
       ['user', 'done'],
       ['assistant', 'pending'],
@@ -87,7 +87,7 @@ describe('messages.send', () => {
       model: 'test',
       localTime: at.localTime,
     })
-    const after = await asBarry.query(api.messages.list)
+    const after = await asBarry.query(api.messages.list, {})
     expect(after.map((m) => [m.role, m.status])).toEqual([
       ['user', 'done'],
       ['assistant', 'done'],
@@ -125,7 +125,7 @@ describe('messages.send', () => {
     vi.setSystemTime(Date.now() + 6 * 60 * 1000)
     await asBarry.mutation(api.messages.send, { text: 'And toast', ...at })
 
-    const messages = await asBarry.query(api.messages.list)
+    const messages = await asBarry.query(api.messages.list, {})
     expect(messages.map((m) => m.status)).toEqual([
       'done',
       'error',
@@ -336,7 +336,7 @@ describe('messages.send', () => {
       model: 'claude-opus-5-5',
       localTime: at.localTime,
     })
-    const messages = await asBarry.query(api.messages.list)
+    const messages = await asBarry.query(api.messages.list, {})
     expect(messages[1]?.status).toBe('error')
   })
 
@@ -686,7 +686,7 @@ describe('what a reply logged', () => {
     })
 
     const logged = async () =>
-      (await asBarry.query(api.messages.list)).map((m) => m.logged)
+      (await asBarry.query(api.messages.list, {})).map((m) => m.logged)
     const [mine, reply] = await logged()
     expect(mine).toBeNull()
     expect(reply?.entries.map((entry) => entry.description)).toEqual([

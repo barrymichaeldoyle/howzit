@@ -35,6 +35,9 @@ type ComposerProps = {
   placeholder?: string
   // Whether to offer one-tap messages above the box.
   suggest: boolean
+  // Short answers to the coach's last question. A tap sends one, and they
+  // take the place of the usual one-tap messages.
+  answers?: string[]
   // Words to put in the box for the person to finish. A new `id` puts
   // them in again, even when the words are the same.
   draft?: { text: string; id: number }
@@ -48,6 +51,7 @@ export function Composer({
   starters,
   placeholder = 'What did you eat?',
   draft,
+  answers,
   onSend,
 }: ComposerProps) {
   const theme = useTheme()
@@ -119,7 +123,7 @@ export function Composer({
           style={styles.bleed}
           contentContainerStyle={[styles.sources, styles.inset]}
         >
-          {starters?.map((starter) => (
+          {(answers === undefined ? starters : undefined)?.map((starter) => (
             <Pressable
               key={starter.label}
               accessibilityRole="button"
@@ -136,7 +140,21 @@ export function Composer({
               <ThemedText type="label">{starter.label}</ThemedText>
             </Pressable>
           ))}
+          {answers?.map((answer) => (
+            <Pressable
+              key={answer}
+              accessibilityRole="button"
+              accessibilityHint="Sends this answer"
+              onPress={() => void submit(answer)}
+              style={[styles.source, { backgroundColor: theme.accent }]}
+            >
+              <ThemedText type="label" themeColor="onAccent">
+                {answer}
+              </ThemedText>
+            </Pressable>
+          ))}
           {starters === undefined &&
+            answers === undefined &&
             SUGGESTIONS.map((suggestion) => (
               <Pressable
                 key={suggestion}

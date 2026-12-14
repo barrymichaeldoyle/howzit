@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { CardAction, CardGone, CardRow, ChatCard } from '@/components/chat-card'
 import { Ring } from '@/components/ring'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
@@ -42,7 +43,6 @@ export function LoggedCard({
   latest,
   onChange,
 }: LoggedCardProps) {
-  const theme = useTheme()
   const today = useToday()
   const unit = useProfile()?.energyUnit ?? 'kJ'
   const removeEntry = useRemoveEntry()
@@ -58,53 +58,28 @@ export function LoggedCard({
   }
 
   if (entries.length === 0) {
-    return (
-      <ThemedText type="small" themeColor="textSecondary" style={styles.gone}>
-        Removed from your log.
-      </ThemedText>
-    )
+    return <CardGone>Removed from your log.</CardGone>
   }
   return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: theme.backgroundElement, borderColor: theme.track },
-      ]}
-    >
-      <ThemedText type="small" themeColor="textSecondary">
-        In your log
-      </ThemedText>
+    <ChatCard heading="In your log">
       {entries.map((entry) => (
-        <View key={entry._id} style={styles.entry}>
-          <ThemedText type="label">{entry.description}</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" numeric>
-            {entry.estimate ? 'About ' : ''}
-            {formatEnergy(entry.energyKj, unit)}, {Math.round(entry.proteinG)} g
-            protein
-          </ThemedText>
-          <View style={styles.actions}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Change ${entry.description}`}
-              hitSlop={8}
-              onPress={() => onChange(entry.description)}
-            >
-              <ThemedText type="label" themeColor="accent">
-                Change
-              </ThemedText>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Remove ${entry.description} from your log`}
-              hitSlop={8}
-              onPress={() => void remove(entry._id)}
-            >
-              <ThemedText type="label" themeColor="textSecondary">
-                Remove
-              </ThemedText>
-            </Pressable>
-          </View>
-        </View>
+        <CardRow
+          key={entry._id}
+          title={entry.description}
+          detail={`${entry.estimate ? 'About ' : ''}${formatEnergy(entry.energyKj, unit)}, ${Math.round(entry.proteinG)} g protein`}
+        >
+          <CardAction
+            label="Change"
+            hint={`Change ${entry.description}`}
+            onPress={() => onChange(entry.description)}
+          />
+          <CardAction
+            quiet
+            label="Remove"
+            hint={`Remove ${entry.description} from your log`}
+            onPress={() => void remove(entry._id)}
+          />
+        </CardRow>
       ))}
       {removed > 0 && (
         <ThemedText type="small" themeColor="textSecondary">
@@ -120,7 +95,7 @@ export function LoggedCard({
       {latest && entries.some((entry) => entry.day === today) && (
         <DaySoFar today={today} unit={unit} />
       )}
-    </View>
+    </ChatCard>
   )
 }
 
@@ -179,24 +154,6 @@ function DaySoFar({ today, unit }: { today: string; unit: EnergyUnit }) {
 }
 
 const styles = StyleSheet.create({
-  card: {
-    alignSelf: 'flex-start',
-    maxWidth: '88%',
-    minWidth: '60%',
-    marginLeft: 6,
-    borderRadius: 18,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: Spacing.three - 2,
-    gap: Spacing.two,
-  },
-  entry: { gap: 2 },
-  actions: {
-    flexDirection: 'row',
-    gap: Spacing.three,
-    paddingTop: Spacing.one,
-  },
-  gone: { marginLeft: Spacing.three },
   day: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: Spacing.two,

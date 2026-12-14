@@ -1,0 +1,286 @@
+import * as Haptics from 'expo-haptics'
+import { useState } from 'react'
+import { StyleSheet, View } from 'react-native'
+import Svg, { Circle, Polyline } from 'react-native-svg'
+import { CardAction, CardGone, CardRow, ChatCard } from '@/components/chat-card'
+import { ThemedText } from '@/components/themed-text'
+import { Spacing } from '@/constants/theme'
+import type { Id } from '@/convex/_generated/dataModel'
+import { dayCreditKj } from '@/convex/lib/dayTarget'
+import { formatEnergy } from '@/convex/lib/energy'
+import { useWeights } from '@/hooks/use-day'
+import { useRemoveWorkout } from '@/hooks/use-log'
+import { useCompletePlan, useRemovePlan } from '@/hooks/use-plans'
+import { useProfile } from '@/hooks/use-profile'
+import { useTheme } from '@/hooks/use-theme'
+import { useToday } from '@/hooks/use-today'
+import { dayLabel } from '@/lib/format'
+import { problemText } from '@/lib/problem'
+
+const FAILED = 'That did not work. Try again.'
+
+/** Runs a change from a card and keeps what went wrong, to show under it. */
+function useCardAction() {
+  const [error, setError] = useState<string | null>(null)
+  const run = async (action: () => Promise<unknown>) => {
+    setError(null)
+    try {
+      await action()
+    } catch (caught) {
+      setError(problemText(caught, FAILED))
+    }
+  }
+  return { error, run }
+}
+
+function CardError({ children }: { children: string | null }) {
+  return children === null ? null : (
+    <ThemedText type="small" themeColor="accent" accessibilityRole="alert">
+      {children}
+    </ThemedText>
+  )
+}
+
+type Workout = {
+  _id: Id<'workouts'>
+  day: string
+  description: string
+  minutes: number
+  energyKj: number
+}
+
+/** The training a reply logged, and what it adds to that day's target. */
+export function WorkoutCard({ workouts }: { workouts: Workout[] }) {
+  const profile = useProfile()
+  const removeWorkout = useRemoveWorkout()
+  const { error, run } = useCardAction()
+  const unit = profile?.energyUnit ?? 'kJ'
+  if (workouts.length === 0) {
+    return <CardGone>Removed from your log.</CardGone>
+  }
+  return (
+    <ChatCard heading="Training logged">
+      {workouts.map((workout) => {
+        const added =
+          profile?.targetEnergyKj === undefined
+            ? 0
+            : dayCreditKj([workout], {
+                averageKj: profile.targetEnergyKj,
+                weightKg: profile.weightKg,
+              })
+        const figures = [
+          ...(workout.minutes > 0 ? [`${workout.minutes} min`] : []),
+          ...(workout.energyKj > 0
+            ? [`about ${formatEnergy(workout.energyKj, unit)} burned`]
+            : []),
+        ].join(', ')
+        const detail = [
+          ...(figures === '' ? [] : [`${figures}.`]),
+          ...(added > 0
+            ? [`Adds about ${formatEnergy(added, unit)} to that day.`]
+            : []),
+        ].join(' ')
+        return (
+          <CardRow
+            key={workout._id}
+            title={workout.description}
+            detail={detail}
+          >
+            <CardAction
+              quiet
+              label="Remove"
+              hint={`Remove ${workout.description} from your log`}
+              onPress={() =>
+                void run(() => removeWorkout({ workoutId: workout._id }))
+              }
+            />
+          </CardRow>
+        )
+      })}
+      <CardError>{error}</CardError>
+    </ChatCard>
+  )
+}
+
+type Plan = {
+  _id: Id<'plans'>
+  day: string
+  kind: 'workout' | 'meal'
+  title: string
+  minutes: number
+  energyKj: number
+  proteinG: number
+  done: boolean
+}
+
+// With more than this a card of buttons is a wall, so a long plan is
+// listed to read and Today is where it is ticked off.
+const PLANS_WITH_ACTIONS = 4
+
+/** What a reply planned, a row a day, to tick off or take out. */
+export function PlanCard({ plans }: { plans: Plan[] }) {
+  const today = useToday()
+  const unit = useProfile()?.energyUnit ?? 'kJ'
+  const complete = useCompletePlan()
+  const remove = useRemovePlan()
+  const { error, run } = useCardAction()
+  if (plans.length === 0) {
+    return <CardGone>Taken out of your plan.</CardGone>
+  }
+  const acts = plans.length <= PLANS_WITH_ACTIONS
+  // Copied and sorted in place: the app's JavaScript engine has no
+  // `toSorted`.
+  // oxlint-disable-next-line unicorn/no-array-sort
+  const ordered = [...plans].sort((a, b) => a.day.localeCompare(b.day))
+  return (
+    <ChatCard heading="In your plan">
+      {ordered.map((plan) => {
+        const figures =
+          plan.kind === 'workout'
+            ? plan.minutes > 0
+              ? `${plan.minutes} min`
+              : ''
+            : plan.energyKj > 0
+              ? `About ${formatEnergy(plan.energyKj, unit)}, ${Math.round(plan.proteinG)} g protein`
+              : ''
+        const when = plan.day === today ? 'Today' : dayLabel(plan.day)
+        return (
+          <CardRow
+            key={plan._id}
+            title={`${when}: ${plan.title}`}
+            detail={
+              plan.done ? ['Done', figures].filter(Boolean).join(', ') : figures
+            }
+          >
+            {acts && !plan.done && plan.day <= today && (
+              <CardAction
+                label="Done"
+                hint={`Tick off ${plan.title} and log it`}
+                onPress={() =>
+                  void run(async () => {
+                    await complete({ planId: plan._id, today })
+                    void Haptics.notificationAsync(
+                      Haptics.NotificationFeedbackType.Success,
+                    )
+                  })
+                }
+              />
+            )}
+            {acts && (
+              <CardAction
+                quiet
+                label="Remove"
+                hint={`Remove ${plan.title} from your plan`}
+                onPress={() => void run(() => remove({ planId: plan._id }))}
+              />
+            )}
+          </CardRow>
+        )
+      })}
+      {!acts && (
+        <ThemedText type="small" themeColor="textSecondary">
+          Tick these off or remove them on Today.
+        </ThemedText>
+      )}
+      <CardError>{error}</CardError>
+    </ChatCard>
+  )
+}
+
+type Weight = {
+  _id: Id<'weights'>
+  day: string
+  kg: number
+  before: { day: string; kg: number } | null
+}
+
+const TREND = { width: 132, height: 36, pad: 4, points: 12 }
+
+/** The line of the last weigh-ins up to `day`, with that one marked. */
+function Trend({ day }: { day: string }) {
+  const theme = useTheme()
+  const weights = (useWeights() ?? [])
+    .filter((weight) => weight.day <= day)
+    .slice(-TREND.points)
+  if (weights.length < 3) {
+    return null
+  }
+  const low = Math.min(...weights.map((weight) => weight.kg))
+  const high = Math.max(...weights.map((weight) => weight.kg))
+  const span = high - low
+  const points = weights.map((weight, index) => ({
+    x:
+      TREND.pad +
+      (index / (weights.length - 1)) * (TREND.width - TREND.pad * 2),
+    // A flat run sits in the middle, not on the floor.
+    y:
+      span === 0
+        ? TREND.height / 2
+        : TREND.pad +
+          (1 - (weight.kg - low) / span) * (TREND.height - TREND.pad * 2),
+  }))
+  const last = points.at(-1)
+  return (
+    <Svg width={TREND.width} height={TREND.height}>
+      <Polyline
+        points={points.map(({ x, y }) => `${x},${y}`).join(' ')}
+        stroke={theme.textSecondary}
+        strokeWidth={2}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        fill="none"
+      />
+      {last !== undefined && (
+        <Circle cx={last.x} cy={last.y} r={3.5} fill={theme.accent} />
+      )}
+    </Svg>
+  )
+}
+
+function change(weight: Weight): string {
+  if (weight.before === null) {
+    return 'Your first weigh-in'
+  }
+  const moved = Math.round((weight.kg - weight.before.kg) * 10) / 10
+  const since = `since ${dayLabel(weight.before.day)}`
+  return moved === 0
+    ? `No change ${since}`
+    : `${moved < 0 ? 'Down' : 'Up'} ${Math.abs(moved)} kg ${since}`
+}
+
+/** A weigh-in a reply logged, with how it sits against the ones before. */
+export function WeightCard({ weights }: { weights: Weight[] }) {
+  return (
+    <ChatCard heading="Weigh-in">
+      {weights.map((weight) => (
+        <View
+          key={weight._id}
+          style={styles.weight}
+          accessible
+          accessibilityLabel={`${weight.kg} kilograms on ${dayLabel(weight.day)}. ${change(weight)}`}
+        >
+          <View style={styles.reading}>
+            <ThemedText type="heading" numeric>
+              {weight.kg} kg
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" numeric>
+              {change(weight)}
+            </ThemedText>
+          </View>
+          <Trend day={weight.day} />
+        </View>
+      ))}
+    </ChatCard>
+  )
+}
+
+const styles = StyleSheet.create({
+  weight: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+  reading: { gap: 2, flexShrink: 1 },
+})

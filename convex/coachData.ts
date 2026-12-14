@@ -1,6 +1,6 @@
 import { internal } from './_generated/api'
 import { v } from 'convex/values'
-import type { Id } from './_generated/dataModel'
+import type { Doc, Id } from './_generated/dataModel'
 import {
   internalMutation,
   internalQuery,
@@ -365,25 +365,62 @@ export const context = internalQuery({
   },
 })
 
-// The most entries one reply's card lists. A reply that logs more still
-// logs them all.
+// The most of one kind a reply's card lists. A reply that saves more still
+// saves them all.
 const MAX_CARD_ENTRIES = 20
 
-/** Notes on a reply that it logged or changed an entry, for its card. */
-async function noteLogged(
+type CardField = 'logged' | 'workouts' | 'plans' | 'weights'
+
+/**
+ * Notes on a reply that it saved something, for the card under it. Ids
+ * are kept as written, so one field per table keeps them typed.
+ */
+async function noteSaved(
   ctx: MutationCtx,
   replyId: Id<'messages'> | undefined,
-  entryId: Id<'entries'>,
+  saved:
+    | { field: 'logged'; id: Id<'entries'> }
+    | { field: 'workouts'; id: Id<'workouts'> }
+    | { field: 'plans'; id: Id<'plans'> }
+    | { field: 'weights'; id: Id<'weights'> },
 ): Promise<void> {
   const reply = replyId === undefined ? null : await ctx.db.get(replyId)
   if (reply === null) {
     return
   }
-  const logged = reply.logged ?? []
-  if (logged.includes(entryId) || logged.length >= MAX_CARD_ENTRIES) {
-    return
+  const add = <Table extends 'entries' | 'workouts' | 'plans' | 'weights'>(
+    before: Id<Table>[] | undefined,
+    id: Id<Table>,
+  ): Id<Table>[] | null =>
+    before?.includes(id) === true || (before?.length ?? 0) >= MAX_CARD_ENTRIES
+      ? null
+      : [...(before ?? []), id]
+  let patch: Partial<Pick<Doc<'messages'>, CardField>> | null = null
+  switch (saved.field) {
+    case 'logged': {
+      const logged = add(reply.logged, saved.id)
+      patch = logged === null ? null : { logged }
+      break
+    }
+    case 'workouts': {
+      const workouts = add(reply.workouts, saved.id)
+      patch = workouts === null ? null : { workouts }
+      break
+    }
+    case 'plans': {
+      const plans = add(reply.plans, saved.id)
+      patch = plans === null ? null : { plans }
+      break
+    }
+    case 'weights': {
+      const weights = add(reply.weights, saved.id)
+      patch = weights === null ? null : { weights }
+      break
+    }
   }
-  await ctx.db.patch(reply._id, { logged: [...logged, entryId] })
+  if (patch !== null) {
+    await ctx.db.patch(reply._id, patch)
+  }
 }
 
 export const logFood = internalMutation({
@@ -399,7 +436,7 @@ export const logFood = internalMutation({
       return GONE
     }
     const entryId = await ctx.db.insert('entries', entry)
-    await noteLogged(ctx, replyId, entryId)
+    await noteSaved(ctx, replyId, { field: 'logged', id: entryId })
     await refreshDay(ctx, entry.profileId, entry.day)
     return `Logged. ${await dayTotal(ctx, entry.profileId, entry.day)}`
   },
@@ -419,7 +456,7 @@ export const updateEntry = internalMutation({
       return `No food entry with id ${entryId}.`
     }
     await ctx.db.patch(entry._id, fields)
-    await noteLogged(ctx, replyId, entry._id)
+    await noteSaved(ctx, replyId, { field: 'logged', id: entry._id })
     await refreshDay(ctx, profileId, fields.day)
     if (entry.day !== fields.day) {
       await refreshDay(ctx, profileId, entry.day)
@@ -448,13 +485,15 @@ export const logWorkout = internalMutation({
     description: v.string(),
     minutes: v.number(),
     energyKj: v.number(),
+    replyId: v.optional(v.id('messages')),
   },
-  handler: async (ctx, args) => {
-    if (await gone(ctx, args.profileId)) {
+  handler: async (ctx, { replyId, ...workout }) => {
+    if (await gone(ctx, workout.profileId)) {
       return GONE
     }
-    await ctx.db.insert('workouts', args)
-    await refreshDay(ctx, args.profileId, args.day)
+    const id = await ctx.db.insert('workouts', workout)
+    await noteSaved(ctx, replyId, { field: 'workouts', id })
+    await refreshDay(ctx, workout.profileId, workout.day)
     return 'Workout logged.'
   },
 })
@@ -524,13 +563,19 @@ function targetsLine(energyKj: number, proteinG: number): string {
 }
 
 export const logWeight = internalMutation({
-  args: { profileId: v.id('profiles'), day: v.string(), kg: v.number() },
-  handler: async (ctx, { profileId, day, kg }) => {
+  args: {
+    profileId: v.id('profiles'),
+    day: v.string(),
+    kg: v.number(),
+    replyId: v.optional(v.id('messages')),
+  },
+  handler: async (ctx, { profileId, day, kg, replyId }) => {
     const profile = await ctx.db.get(profileId)
     if (profile === null) {
       return GONE
     }
-    await recordWeight(ctx, profile, day, kg)
+    const id = await recordWeight(ctx, profile, day, kg)
+    await noteSaved(ctx, replyId, { field: 'weights', id })
     const after = await ctx.db.get(profileId)
     const moved =
       after !== null &&
@@ -667,8 +712,9 @@ export const addPlan = internalMutation({
     minutes: v.number(),
     energyKj: v.number(),
     proteinG: v.number(),
+    replyId: v.optional(v.id('messages')),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, { replyId, ...args }) => {
     if (await gone(ctx, args.profileId)) {
       return GONE
     }
@@ -682,6 +728,7 @@ export const addPlan = internalMutation({
       return `Not added. ${args.day} already has ${MAX_PLANS_PER_DAY} planned items.`
     }
     const id = await ctx.db.insert('plans', args)
+    await noteSaved(ctx, replyId, { field: 'plans', id })
     // A planned session changes the day's energy target.
     await refreshDay(ctx, args.profileId, args.day)
     return `Planned for ${args.day}, id ${id}.`
@@ -755,8 +802,9 @@ export const completePlan = internalMutation({
     planId: v.string(),
     log: v.boolean(),
     today: v.string(),
+    replyId: v.optional(v.id('messages')),
   },
-  handler: async (ctx, { profileId, planId, log, today }) => {
+  handler: async (ctx, { profileId, planId, log, today, replyId }) => {
     const plan = await ownPlan(ctx, profileId, planId)
     if (plan === null) {
       return `No planned item with id ${planId}.`
@@ -767,7 +815,12 @@ export const completePlan = internalMutation({
     if (plan.doneAt !== undefined) {
       return 'That was already ticked off. Nothing was logged again.'
     }
-    await finishPlan(ctx, plan, log)
+    const logged = await finishPlan(ctx, plan, log)
+    if (logged?.kind === 'workout') {
+      await noteSaved(ctx, replyId, { field: 'workouts', id: logged.id })
+    } else if (logged?.kind === 'entry') {
+      await noteSaved(ctx, replyId, { field: 'logged', id: logged.id })
+    }
     return log
       ? `Ticked off and logged. ${await dayTotal(ctx, profileId, plan.day)}`
       : 'Ticked off.'
@@ -800,6 +853,7 @@ export const finish = internalMutation({
     costUsd: v.optional(v.number()),
     counted: v.optional(v.boolean()),
     heldBack: v.optional(v.boolean()),
+    replies: v.optional(v.array(v.string())),
     // The clock time on the phone, for a reply to whatever was sent while
     // this one was being written.
     localTime: v.string(),

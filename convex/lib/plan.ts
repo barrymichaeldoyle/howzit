@@ -1,5 +1,5 @@
 import { v, type Infer } from 'convex/values'
-import type { Doc } from '../_generated/dataModel'
+import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
 import { shiftDay, WEEKDAYS, weekdayOf } from './day'
 import { refreshDay } from './stats'
@@ -17,6 +17,11 @@ export const MAX_DAYS_AHEAD = 14
 // Enough for a full day of meals and a session, with room to spare.
 export const MAX_PLANS_PER_DAY = 12
 
+/** What ticking a plan off put in the log. */
+type Logged =
+  | { kind: 'workout'; id: Id<'workouts'> }
+  | { kind: 'entry'; id: Id<'entries'> }
+
 /**
  * Marks a plan done. With `log`, it also goes into the log as planned: a
  * workout with its minutes and energy, a meal with its energy and protein.
@@ -27,23 +32,25 @@ export async function completePlan(
   ctx: MutationCtx,
   plan: Doc<'plans'>,
   log: boolean,
-): Promise<void> {
+): Promise<Logged | null> {
   await ctx.db.patch(plan._id, { doneAt: Date.now() })
   if (!log) {
-    return
+    return null
   }
+  let logged: Logged
   const description =
     plan.details === '' ? plan.title : `${plan.title}: ${plan.details}`
   if (plan.kind === 'workout') {
-    await ctx.db.insert('workouts', {
+    const id = await ctx.db.insert('workouts', {
       profileId: plan.profileId,
       day: plan.day,
       description: plan.title,
       minutes: plan.minutes,
       energyKj: plan.energyKj,
     })
+    logged = { kind: 'workout', id }
   } else {
-    await ctx.db.insert('entries', {
+    const id = await ctx.db.insert('entries', {
       profileId: plan.profileId,
       day: plan.day,
       description: description.slice(0, 200),
@@ -51,8 +58,10 @@ export async function completePlan(
       proteinG: plan.proteinG,
       source: 'estimate',
     })
+    logged = { kind: 'entry', id }
   }
   await refreshDay(ctx, plan.profileId, plan.day)
+  return logged
 }
 
 /**

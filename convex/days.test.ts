@@ -67,7 +67,7 @@ describe('days.get', () => {
     )
     expect(await t.query(api.days.get, { day })).toBeNull()
     expect(await t.query(api.profiles.me)).toBeNull()
-    expect(await t.query(api.messages.list)).toEqual([])
+    expect(await t.query(api.messages.list, {})).toEqual([])
   })
 })
 

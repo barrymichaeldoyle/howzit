@@ -5,6 +5,8 @@ import { MESSAGES_PER_DAY, planOf } from './lib/access'
 import { findProfile, requireProfile } from './lib/auth'
 import { MAX_WAITING, waitingBehind } from './lib/chat'
 import { isCurrentDay, isDay } from './lib/day'
+import { plainText } from './lib/rich'
+import type { Id } from './_generated/dataModel'
 
 const MAX_TEXT = 2000
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -19,8 +21,10 @@ const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const LOCAL_TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 
 export const list = query({
-  args: {},
-  handler: async (ctx) => {
+  // App versions that draw bold text say so. Older ones get the words
+  // without the markers.
+  args: { rich: v.optional(v.boolean()) },
+  handler: async (ctx, { rich }) => {
     const profile = await findProfile(ctx)
     if (profile === null) {
       return []
@@ -30,30 +34,59 @@ export const list = query({
       .withIndex('by_profile', (q) => q.eq('profileId', profile._id))
       .order('desc')
       .take(100)
+    // Everything a reply saved is read fresh, so a card shows the log as
+    // it is now. Something removed since is counted, not listed.
+    const read = async <Table extends 'entries' | 'workouts' | 'plans'>(
+      ids: Id<Table>[] | undefined,
+    ) => {
+      const found = await Promise.all((ids ?? []).map((id) => ctx.db.get(id)))
+      const kept = found.filter((row) => row !== null)
+      return { kept, removed: found.length - kept.length }
+    }
     return await Promise.all(
       recent.toReversed().map(async (message) => {
-        // Read fresh, so an entry changed or removed since shows as it is
-        // now. One that was removed is counted, not listed.
-        const found = await Promise.all(
-          (message.logged ?? []).map((entryId) => ctx.db.get(entryId)),
+        const entries = await read(message.logged)
+        const workouts = await read(message.workouts)
+        const plans = await read(message.plans)
+        const weights = await Promise.all(
+          (message.weights ?? []).map(async (id) => {
+            const weight = await ctx.db.get(id)
+            if (weight === null) {
+              return null
+            }
+            const before = await ctx.db
+              .query('weights')
+              .withIndex('by_profile_and_day', (q) =>
+                q.eq('profileId', profile._id).lt('day', weight.day),
+              )
+              .order('desc')
+              .first()
+            return {
+              _id: weight._id,
+              day: weight.day,
+              kg: weight.kg,
+              before:
+                before === null ? null : { day: before.day, kg: before.kg },
+            }
+          }),
         )
-        const entries = found.filter((entry) => entry !== null)
         return {
           _id: message._id,
           day: message.day,
           role: message.role,
-          text: message.text,
+          text: rich === true ? message.text : plainText(message.text),
           status: message.status,
           heldBack: message.heldBack === true,
           imageUrl:
             message.imageId === undefined
               ? null
               : await ctx.storage.getUrl(message.imageId),
+          replies: message.replies ?? [],
           logged:
             message.logged === undefined
               ? null
               : {
-                  entries: entries.map((entry) => ({
+                  entries: entries.kept.map((entry) => ({
                     _id: entry._id,
                     day: entry.day,
                     description: entry.description,
@@ -61,8 +94,26 @@ export const list = query({
                     proteinG: entry.proteinG,
                     estimate: entry.source === 'estimate',
                   })),
-                  removed: found.length - entries.length,
+                  removed: entries.removed,
                 },
+          workouts: workouts.kept.map((workout) => ({
+            _id: workout._id,
+            day: workout.day,
+            description: workout.description,
+            minutes: workout.minutes,
+            energyKj: workout.energyKj,
+          })),
+          plans: plans.kept.map((plan) => ({
+            _id: plan._id,
+            day: plan.day,
+            kind: plan.kind,
+            title: plan.title,
+            minutes: plan.minutes,
+            energyKj: plan.energyKj,
+            proteinG: plan.proteinG,
+            done: plan.doneAt !== undefined,
+          })),
+          weights: weights.filter((weight) => weight !== null),
         }
       }),
     )

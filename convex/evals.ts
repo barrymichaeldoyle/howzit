@@ -27,6 +27,7 @@ import {
   wholeReply,
 } from './lib/coach'
 import type { Topic } from './lib/access'
+import { splitReplies } from './lib/rich'
 import { costUsd, type Usage } from './lib/cost'
 import {
   EVAL_CASES,
@@ -232,7 +233,8 @@ async function attempt(
     if (response.stop_reason !== 'tool_use') {
       return {
         calls,
-        reply: wholeReply(beforeTools, text),
+        // Graded as the person reads it, without the quick answers.
+        reply: splitReplies(wholeReply(beforeTools, text)).text,
         rejected,
         handedOver: null,
       }

@@ -40,6 +40,7 @@ import type * as lib_purchase from "../lib/purchase.js";
 import type * as lib_push from "../lib/push.js";
 import type * as lib_records from "../lib/records.js";
 import type * as lib_release from "../lib/release.js";
+import type * as lib_rich from "../lib/rich.js";
 import type * as lib_stats from "../lib/stats.js";
 import type * as lib_svix from "../lib/svix.js";
 import type * as lib_targets from "../lib/targets.js";
@@ -91,6 +92,7 @@ declare const fullApi: ApiFromModules<{
   "lib/push": typeof lib_push;
   "lib/records": typeof lib_records;
   "lib/release": typeof lib_release;
+  "lib/rich": typeof lib_rich;
   "lib/stats": typeof lib_stats;
   "lib/svix": typeof lib_svix;
   "lib/targets": typeof lib_targets;

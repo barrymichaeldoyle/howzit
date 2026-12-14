@@ -1,4 +1,4 @@
-import type { Doc } from '../_generated/dataModel'
+import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
 import type { Details, LifeStage } from './person'
 import { refreshDay } from './stats'
@@ -72,16 +72,18 @@ export async function recordWeight(
   profile: Doc<'profiles'>,
   day: string,
   kg: number,
-): Promise<void> {
+): Promise<Id<'weights'>> {
   const sameDay = await ctx.db
     .query('weights')
     .withIndex('by_profile_and_day', (q) =>
       q.eq('profileId', profile._id).eq('day', day),
     )
     .unique()
-  if (sameDay === null) {
-    await ctx.db.insert('weights', { profileId: profile._id, day, kg })
-  } else {
+  const weightId =
+    sameDay === null
+      ? await ctx.db.insert('weights', { profileId: profile._id, day, kg })
+      : sameDay._id
+  if (sameDay !== null) {
     await ctx.db.patch(sameDay._id, { kg })
   }
   await refreshDay(ctx, profile._id, day)
@@ -92,12 +94,12 @@ export async function recordWeight(
     .order('desc')
     .first()
   if (newest === null || newest.day !== day) {
-    return
+    return weightId
   }
   const details = detailsOf({ ...profile, weightKg: kg })
   if (details === null || profile.targetsCustom === true) {
     await ctx.db.patch(profile._id, { weightKg: kg })
-    return
+    return weightId
   }
   const targets = targetsFor(details, profile.energyUnit)
   await ctx.db.patch(profile._id, {
@@ -105,4 +107,5 @@ export async function recordWeight(
     targetEnergyKj: targets.energyKj,
     targetProteinG: targets.proteinG,
   })
+  return weightId
 }

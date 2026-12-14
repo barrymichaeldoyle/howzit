@@ -90,10 +90,20 @@ export function MessageBubble({
                 // oxlint-disable-next-line react/no-array-index-key
                 <Text key={at}>
                   {at > 0 && '\n'}
+                  {line.bullet && '\u2022  '}
                   {line.lead !== null && (
                     <Text style={styles.lead}>{line.lead}</Text>
                   )}
-                  {line.rest}
+                  {line.spans.map((span, place) =>
+                    span.bold ? (
+                      // oxlint-disable-next-line react/no-array-index-key
+                      <Text key={place} style={styles.lead}>
+                        {span.text}
+                      </Text>
+                    ) : (
+                      span.text
+                    ),
+                  )}
                 </Text>
               ))}
             </ThemedText>

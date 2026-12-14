@@ -262,6 +262,13 @@ export default defineSchema({
     // The food entries this reply logged or changed, so the chat can show
     // them as a card under it. An entry deleted since is simply not found.
     logged: v.optional(v.array(v.id('entries'))),
+    // The same for the other things a reply can save.
+    workouts: v.optional(v.array(v.id('workouts'))),
+    plans: v.optional(v.array(v.id('plans'))),
+    weights: v.optional(v.array(v.id('weights'))),
+    // Short answers the coach offered to its own question, shown as
+    // buttons under the newest reply. See `lib/rich.ts`.
+    replies: v.optional(v.array(v.string())),
   })
     .index('by_profile', ['profileId'])
     .index('by_profile_and_day', ['profileId', 'day']),

@@ -7,7 +7,7 @@ export type Photo = { uri: string; mimeType: string }
 
 /** The conversation, oldest first. `undefined` while loading. */
 export function useMessages() {
-  return useQuery(api.messages.list)
+  return useQuery(api.messages.list, { rich: true })
 }
 
 /**

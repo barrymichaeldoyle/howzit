@@ -30,6 +30,7 @@ import {
   TOOLS,
 } from './lib/coach'
 import { reactionOf } from './lib/chat'
+import { hideReplies, splitReplies } from './lib/rich'
 import { gate, heldBack, type Topic } from './lib/access'
 import { costUsd, type Usage } from './lib/cost'
 
@@ -121,6 +122,7 @@ async function runTool(
     case 'log_workout':
       return await ctx.runMutation(internal.coachData.logWorkout, {
         profileId,
+        replyId,
         ...parseWorkoutInput(input, today),
       })
     case 'delete_workout':
@@ -141,6 +143,7 @@ async function runTool(
     case 'log_weight':
       return await ctx.runMutation(internal.coachData.logWeight, {
         profileId,
+        replyId,
         ...parseWeightInput(input, today),
       })
     case 'set_targets':
@@ -172,6 +175,7 @@ async function runTool(
     case 'add_plan':
       return await ctx.runMutation(internal.coachData.addPlan, {
         profileId,
+        replyId,
         ...parsePlanInput(input, today),
       })
     case 'remove_plan':
@@ -206,6 +210,7 @@ async function runTool(
     case 'complete_plan':
       return await ctx.runMutation(internal.coachData.completePlan, {
         profileId,
+        replyId,
         planId: parseTextField(input, 'plan_id'),
         log: parseFlag(input, 'log'),
         today,
@@ -247,10 +252,16 @@ export const reply = internalAction({
         const part = costUsd(model, used)
         cost = cost === null || part === null ? null : cost + part
       }
+      // The quick answers come off the end of the words and are kept
+      // beside them.
+      const said = status === 'done' ? splitReplies(text) : null
       await ctx.runMutation(internal.coachData.finish, {
         replyId: args.replyId,
         status,
-        text,
+        text: said?.text ?? text,
+        ...(said === null || said.replies.length === 0
+          ? {}
+          : { replies: said.replies }),
         ...total,
         model: answeredBy,
         localTime: args.localTime,
@@ -353,7 +364,7 @@ export const reply = internalAction({
         saving = ctx
           .runMutation(internal.coachData.progress, {
             replyId: args.replyId,
-            text,
+            text: hideReplies(text),
           })
           // A missed save only costs smoothness. The final text still lands.
           .catch(() => null)
