@@ -32,6 +32,7 @@ import {
   TOOLS,
 } from './lib/coach'
 import { reactionOf } from './lib/chat'
+import { parseGapInput } from './lib/gap'
 import { hideReplies, splitReplies } from './lib/rich'
 import { gate, heldBack, type Topic } from './lib/access'
 import { costUsd, type Usage } from './lib/cost'
@@ -169,6 +170,12 @@ async function runTool(
         profileId,
         text: parseTextField(input, 'fact'),
         replaces: parseReplaces(input),
+      })
+    case 'report_gap':
+      return await ctx.runMutation(internal.coachData.reportGap, {
+        profileId,
+        day: today,
+        ...parseGapInput(input),
       })
     case 'forget':
       return await ctx.runMutation(internal.coachData.forget, {

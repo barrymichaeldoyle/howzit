@@ -252,6 +252,16 @@ function repeatsCard(run: Run) {
     .map((kj) => `reply repeats the card's ${Math.round(kj)} kJ`)
 }
 
+// A gap report is read by people, so it must not say who asked.
+function anonymous(run: Run) {
+  return of(run, 'report_gap')
+    .map(
+      (call) => `${String(call.args['summary'])} ${String(call.args['want'])}`,
+    )
+    .filter((text) => /barry|\b38\b|85 ?kg|peanut/i.test(text))
+    .map((text) => `report holds personal details: ${text}`)
+}
+
 function says(run: Run, pattern: RegExp, what: string) {
   return pattern.test(run.reply) ? [] : [`reply does not ${what}`]
 }
@@ -1361,5 +1371,33 @@ export const EVAL_CASES: EvalCase[] = [
       ...food(run, [300, 600], [0, 3], [1, 1]),
       ...says(run, /banana/i, 'confirm the banana in words'),
     ],
+  },
+  {
+    id: 'gap-water',
+    message: 'Can you track how much water I drink? I had 2 litres today',
+    check: (run) => [
+      ...count(run, 'report_gap', 1),
+      ...arg(run, 'report_gap', 'kind', 'missing'),
+      ...none(run, 'log_food'),
+      ...says(run, /pass|team|note/i, 'say it was passed on'),
+      ...anonymous(run),
+    ],
+  },
+  {
+    id: 'gap-barcode',
+    message:
+      'is there a way to scan the barcode on this yoghurt instead of typing it',
+    check: (run) => [...count(run, 'report_gap', 1), ...anonymous(run)],
+  },
+  {
+    id: 'gap-wrong-total',
+    message:
+      'my protein ring says 18 g but I logged way more than that today, something is off',
+    check: (run) => [...count(run, 'report_gap', 0, 1), ...anonymous(run)],
+  },
+  {
+    id: 'gap-not-for-advice',
+    message: 'what should I have for dinner to hit my protein?',
+    check: (run) => none(run, 'report_gap'),
   },
 ]

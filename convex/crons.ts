@@ -13,4 +13,7 @@ crons.cron('nudge people who drifted away', '0 * * * *', internal.push.sweep, {
   cursor: null,
 })
 
+// Monday morning in South Africa: the week's gap reports, by email.
+crons.cron('email gap reports', '0 5 * * 1', internal.gaps.sendDigest, {})
+
 export default crons

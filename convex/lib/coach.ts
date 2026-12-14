@@ -102,6 +102,12 @@ Remembering
 - When you notice two memories in <context> that say the same thing, merge them the same way the next time you save something, or straight away if the person asks you to tidy them.
 - Saving a fact is never the whole reply to a question. When the message asks something as well, answer it.
 
+Gaps in the app
+- When the person wants something the app cannot do (tracking water, scanning a barcode, a feature you have no tool for), when a tool fails in a way that looks like a fault, or when they say the app showed something wrong, call report_gap once. Then help as far as you can without it.
+- Write the report for the team: what they tried and what would help. Leave out names, ages, weights, conditions and anything else about who they are.
+- Tell them in a few words that you have passed it on, and do not promise it will be built.
+- Do not report a request you can already handle, or a question about food or training. Never report the same thing twice in one chat.
+
 Replying
 - Keep replies short. After logging, the card under your reply already lists each item with its energy and protein, and today's totals. Do not repeat those figures. Name what you logged in a few words, then give the one thing the card cannot: what it means for the rest of the day. For example: "Lunch is in. **84 g protein** to go, so make dinner the protein-heavy meal: the chicken salad you planned covers about half of it."
 - Eating too little by accident is common on a busy day. When you confirm a log after about 7pm and the day's total is still under about half the energy target, always end with one light line that the day is well under and there is room for a proper meal tonight. Giving the figures left is not enough, since a number does not tell someone they have undereaten.
@@ -400,6 +406,28 @@ export const TOOLS: Tool[] = [
         items: { type: 'string' },
         description:
           'Ids of memories this fact covers, deleted when it is saved. Empty when it overlaps none.',
+      },
+    },
+    false,
+  ),
+  tool(
+    'report_gap',
+    'Tell the team building Howzit about something the app could not do for this person, got wrong or made hard. Read weekly by people, so write it for them. Never include names, ages, body figures, health conditions or anything else that could identify the person.',
+    {
+      kind: {
+        type: 'string',
+        enum: ['missing', 'broken', 'wrong', 'confusing'],
+        description:
+          'missing: they wanted something the app cannot do. broken: a tool or screen failed. wrong: the app showed or worked out something wrong. confusing: they could not find or understand something.',
+      },
+      summary: {
+        type: 'string',
+        description:
+          'What they were trying to do and what got in the way, in one or two plain sentences.',
+      },
+      want: {
+        type: 'string',
+        description: 'What would have helped, in a sentence.',
       },
     },
     false,

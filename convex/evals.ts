@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { tellsIn } from './lib/voice'
+import { parseGapInput } from './lib/gap'
 import { v } from 'convex/values'
 import { internalAction } from './_generated/server'
 import {
@@ -119,6 +120,8 @@ function standIn(
         { text: parseTextField(input, 'fact'), replaces: parseReplaces(input) },
         'Remembered.',
       )
+    case 'report_gap':
+      return done({ ...parseGapInput(input) }, 'Passed on to the team.')
     case 'forget':
       return done(
         { memoryId: parseTextField(input, 'memory_id') },
@@ -320,6 +323,12 @@ async function trial(client: Anthropic, model: string | null, item: EvalCase) {
     ...item.check(result),
     // Every reply, whatever the case is about, should sound like a person.
     ...tellsIn(result.reply).map((tell) => `reply has ${tell}`),
+    // A report is for a real gap. Anywhere else it is noise in the inbox.
+    ...(item.id.startsWith('gap-')
+      ? []
+      : result.calls
+          .filter((call) => call.name === 'report_gap')
+          .map((call) => `reported a gap: ${String(call.args['summary'])}`)),
   ]
   const logged = result.calls.filter((call) => call.name === 'log_food')
   return {

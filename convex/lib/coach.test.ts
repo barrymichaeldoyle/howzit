@@ -609,6 +609,7 @@ describe('TOOLS', () => {
       'remember',
       'remove_event',
       'remove_plan',
+      'report_gap',
     ])
   })
 })

@@ -46,6 +46,17 @@ async function purgeBatch(
     return true
   }
 
+  const gaps = await ctx.db
+    .query('gaps')
+    .withIndex('by_profile', (q) => q.eq('profileId', profileId))
+    .take(BATCH)
+  for (const gap of gaps) {
+    await ctx.db.delete(gap._id)
+  }
+  if (gaps.length > 0) {
+    return true
+  }
+
   const phones = await ctx.db
     .query('pushTokens')
     .withIndex('by_profile', (q) => q.eq('profileId', profileId))

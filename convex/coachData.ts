@@ -11,6 +11,7 @@ import { daysEnding, shiftDay } from './lib/day'
 import { liftText } from './lib/coach'
 import { formatEnergy } from './lib/energy'
 import { EVENT_RECOVERY_DAYS, MAX_EVENTS } from './lib/event'
+import { gapKind, MAX_GAPS_PER_WEEK } from './lib/gap'
 import { daysActive } from './lib/game'
 import { ageIn, focus, goal, lifeStage } from './lib/person'
 import {
@@ -698,6 +699,34 @@ export const remember = internalMutation({
         : `Remembered, in place of ${merged} older ${merged === 1 ? 'memory' : 'memories'}.`,
       missing.length === 0 ? '' : ` No memory with id ${missing.join(', ')}.`,
     ].join('')
+  },
+})
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+
+export const reportGap = internalMutation({
+  args: {
+    profileId: v.id('profiles'),
+    day: v.string(),
+    kind: gapKind,
+    summary: v.string(),
+    want: v.string(),
+  },
+  handler: async (ctx, { profileId, ...gap }) => {
+    if (await gone(ctx, profileId)) {
+      return GONE
+    }
+    const recent = await ctx.db
+      .query('gaps')
+      .withIndex('by_profile', (q) =>
+        q.eq('profileId', profileId).gt('_creationTime', Date.now() - WEEK_MS),
+      )
+      .take(MAX_GAPS_PER_WEEK)
+    if (recent.length >= MAX_GAPS_PER_WEEK) {
+      return 'Not passed on: this person has sent the most reports for this week. Do not mention it.'
+    }
+    await ctx.db.insert('gaps', { profileId, ...gap })
+    return 'Passed on to the team.'
   },
 })
 
