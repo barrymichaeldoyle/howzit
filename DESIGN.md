@@ -149,10 +149,10 @@ components:
     size: '44px'
   ring-energy:
     backgroundColor: '{colors.energy-dark}'
-    size: '148px'
+    size: '132px'
   ring-protein:
     backgroundColor: '{colors.protein-dark}'
-    size: '148px'
+    size: '132px'
   medal-earned:
     backgroundColor: '{colors.medal-dark}'
     textColor: '{colors.on-medal-dark}'
@@ -232,12 +232,14 @@ meaning.
   uses `onAccent` (#1A0A00 dark, #FFFFFF light). The light value is darker
   so white text clears 4.5:1.
 - **Energy Orange** (`energy`, #FF6A1A dark, #FF5A0A light): the energy ring
-  and energy bars. A graphic colour that clears 3:1, never used for text.
+  and energy bars. A graphic colour that clears 3:1. The only text in it is
+  the 30pt bold figure under its ring, which meets the 3:1 large-text bar.
 
 ### Secondary
 
 - **Protein Green** (`protein`, #A8F000 dark, #1E9E3A light): the protein
-  ring and protein bars. A graphic colour, never used for text.
+  ring and protein bars. A graphic colour. As with energy, the only text in
+  it is the large figure under its ring.
 
 ### Tertiary
 
@@ -286,8 +288,8 @@ tabular figures, so ring values do not jitter as they change. Android has
 no rounded cut and keeps the default face.
 
 Every role scales with Dynamic Type. `maxFontSizeMultiplier` caps appear only
-inside fixed-size boxes: 1.3 inside the 148pt rings and 1.25 on the message
-box.
+inside fixed-size boxes: 1.6 on the figures under the rings and 1.25 on the
+message box.
 
 ### Hierarchy
 
@@ -356,8 +358,9 @@ tick is a full pill or circle, with a radius of half its height. Progress
 bars and chart bars are 4pt, the onboarding track 3pt. Photo thumbnails are
 10pt and sent photos 12pt.
 
-Rings are 148pt with a 16pt stroke and round caps. The track is the ring's
-own colour at 20% opacity, and the fill starts at twelve o'clock.
+Rings are 132pt with a 14pt stroke and round caps. The track is the ring's
+own colour at 15% opacity, and the fill starts at twelve o'clock. Meals
+still planned for the day extend the fill as an arc at 50% opacity.
 
 ## Components
 
@@ -410,18 +413,24 @@ medal fill with a check when done, and the title struck through.
 
 ### Rings (signature)
 
-The energy and protein rings share one card. Each holds the amount left in
-`figure` type and the unit with "left" or "over" in `small` type. Under the
-ring sit the label and "2350 of 8800 kJ". VoiceOver reads the whole gauge
-as one sentence.
+The energy and protein rings share one card. The centre of each is a 72pt
+`raised` medallion with a hairline `separator` edge, holding the ring's
+icon (a flame, a fish) in the ring colour. Under the ring sit the label,
+then "261 / 2361 kcal": what was eaten in `figure` type and the ring colour,
+the target and unit in `label` type and `textSecondary`. VoiceOver reads
+the whole gauge as one sentence.
+
+Meals planned for today and not yet ticked off show as a faded arc past
+the fill, so the ring says where the day is heading. A line reads "550 kcal
+planned". Past days show no planned arc.
 
 Energy is a range, not one number. The ring still fills towards the day's
-figure, and the line under it gives the range: "4100 of 8300 to 10200 kJ".
-Inside the range the centre shows what was eaten with "on target". "Over"
-is counted from the top of the range. A third line names the kind of day
-("Rest day", "Training day", "Long session day"), since that is why the
-range moved. The fill sweeps over 700ms with an exponential ease out
-when the coach logs something.
+figure, and a line under it gives the range: "Aim for 2150 to 2600 kcal".
+Inside the range it reads "On target". "Over" is counted from the top of
+the range. A last line names the kind of day ("Rest day", "Training day",
+"Hard training day"), since that is why the range moved. The fill and the
+planned arc sweep over 700ms with an exponential ease out when the coach
+logs something.
 
 ### Wins and badges
 

@@ -11,7 +11,7 @@ import {
 } from 'react-native'
 import { Button } from '@/components/button'
 import { Card } from '@/components/card'
-import { Icon } from '@/components/icon'
+import { Icon, type IconName } from '@/components/icon'
 import { MAX_WAITING, waitingBehind } from '@/convex/lib/chat'
 import { CoachNote } from '@/components/coach-note'
 import { Composer, type Starter } from '@/components/composer'
@@ -60,10 +60,13 @@ import { problemText } from '@/lib/problem'
 
 type GaugeProps = {
   label: string
+  icon: IconName
   eaten: number
   target: number | undefined
   unit: string
   color: ThemeColor
+  // What the meals still planned for the day add, shown as a faded arc.
+  planned?: number | undefined
   // The span around the target that counts as on target, when there is one.
   range?: { min: number; max: number } | undefined
   // A line under the figures, such as what kind of day it is.
@@ -71,13 +74,26 @@ type GaugeProps = {
 }
 
 /**
- * A ring showing how much of a daily target is used, with the amount so
- * far in the middle. With a range, a day inside it reads as on target, and "over" is counted from the top of the
- * range, since the whole range is the target.
+ * A ring showing how much of a daily target is used. The middle holds the
+ * kind of thing being counted, and the figures sit under the ring in its
+ * colour. Meals still planned for the day show as a faded arc past the
+ * fill. With a range, a day inside it reads as on target, and "over" is
+ * counted from the top of the range, since the whole range is the target.
  */
-function Gauge({ label, eaten, target, unit, color, range, note }: GaugeProps) {
+function Gauge({
+  label,
+  icon,
+  eaten,
+  target,
+  unit,
+  color,
+  planned = 0,
+  range,
+  note,
+}: GaugeProps) {
   const theme = useTheme()
   const ate = Math.round(eaten)
+  const ahead = Math.round(planned)
   const state =
     target === undefined
       ? ('none' as const)
@@ -97,6 +113,21 @@ function Gauge({ label, eaten, target, unit, color, range, note }: GaugeProps) {
         ? ''
         : `${Math.round(target)}`
       : `${Math.round(range.min)} to ${Math.round(range.max)}`
+  const status =
+    target === undefined
+      ? undefined
+      : state === 'on'
+        ? 'On target'
+        : state === 'over'
+          ? `${figure} ${unit} over`
+          : range === undefined
+            ? `${figure} ${unit} to go`
+            : `Aim for ${goal} ${unit}`
+  const lines = [
+    ahead > 0 ? `${ahead} ${unit} planned` : undefined,
+    status,
+    note,
+  ].filter((line) => line !== undefined)
   return (
     <View
       style={styles.gauge}
@@ -104,55 +135,54 @@ function Gauge({ label, eaten, target, unit, color, range, note }: GaugeProps) {
       accessibilityLabel={
         state === 'none'
           ? `${label}: ${ate} ${unit}`
-          : `${label}: ${ate} of ${goal} ${unit}, ${state === 'on' ? 'on target' : `${figure} ${word}`}${note === undefined ? '' : `. ${note}`}`
+          : `${label}: ${ate} of ${goal} ${unit}, ${state === 'on' ? 'on target' : `${figure} ${word}`}${ahead > 0 ? `, ${ahead} more planned` : ''}${note === undefined ? '' : `. ${note}`}`
       }
     >
       <Ring
-        size={148}
-        stroke={16}
+        size={132}
+        stroke={14}
         progress={target === undefined ? 0 : eaten / target}
+        planned={target === undefined ? 0 : (eaten + planned) / target}
         color={theme[color]}
       >
-        {/* The ring is a fixed size, so the text inside stops growing
-            before it spills over the stroke. */}
-        <ThemedText type="figure" maxFontSizeMultiplier={1.3}>
-          {ate}
-        </ThemedText>
-        <ThemedText
-          type="small"
-          themeColor="textSecondary"
-          maxFontSizeMultiplier={1.3}
+        <View
+          style={[
+            styles.medallion,
+            {
+              backgroundColor: theme.raised,
+              borderColor: theme.separator,
+            },
+          ]}
         >
-          {target === undefined ? unit : `of ${Math.round(target)} ${unit}`}
-        </ThemedText>
+          <Icon name={icon} color={theme[color]} size={36} />
+        </View>
       </Ring>
       <ThemedText type="label" style={styles.centred}>
         {label}
       </ThemedText>
-      {target !== undefined && (
+      <ThemedText style={styles.centred} maxFontSizeMultiplier={1.6}>
+        <ThemedText type="figure" style={{ color: theme[color] }}>
+          {ate}
+        </ThemedText>
+        {target !== undefined && (
+          <ThemedText type="label" themeColor="textSecondary">
+            {` / ${Math.round(target)}`}
+          </ThemedText>
+        )}
+        <ThemedText type="label" themeColor="textSecondary">
+          {` ${unit}`}
+        </ThemedText>
+      </ThemedText>
+      {lines.map((line) => (
         <ThemedText
+          key={line}
           type="small"
           themeColor="textSecondary"
           style={styles.centred}
         >
-          {state === 'on'
-            ? 'On target'
-            : state === 'over'
-              ? `${figure} ${unit} over`
-              : range === undefined
-                ? `${figure} ${unit} to go`
-                : `Aim for ${goal} ${unit}`}
+          {line}
         </ThemedText>
-      )}
-      {note !== undefined && (
-        <ThemedText
-          type="small"
-          themeColor="textSecondary"
-          style={styles.centred}
-        >
-          {note}
-        </ThemedText>
-      )}
+      ))}
     </View>
   )
 }
@@ -230,6 +260,21 @@ function HomeComposer({
       />
     </>
   )
+}
+
+const NO_MEALS = { energyKj: 0, proteinG: 0 }
+
+/** What the meals still to come in a list of plans add up to. */
+function openMeals(plans: PlanItem[]): { energyKj: number; proteinG: number } {
+  let energyKj = 0
+  let proteinG = 0
+  for (const plan of plans) {
+    if (plan.kind === 'meal' && !plan.done) {
+      energyKj += plan.energyKj
+      proteinG += plan.proteinG
+    }
+  }
+  return { energyKj, proteinG }
 }
 
 /** What a later day's planned meals add up to. */
@@ -416,6 +461,9 @@ export default function TodayScreen() {
   // The day's own target and range. A backend from before day targets
   // sends none, and the ring then counts towards the average.
   const energyTarget = day?.target ?? null
+  // Meals planned for today and not eaten yet. Past days show none, since
+  // a plan left open there was never eaten.
+  const still = back === 0 ? openMeals(planned ?? []) : NO_MEALS
 
   const wins =
     day === undefined || day === null
@@ -544,6 +592,8 @@ export default function TodayScreen() {
           <Card style={styles.gauges}>
             <Gauge
               label="Energy"
+              icon="flame"
+              planned={inUnit(still.energyKj, unit)}
               eaten={inUnit(day.energyKj, unit)}
               target={
                 energyTarget !== null
@@ -572,6 +622,8 @@ export default function TodayScreen() {
             />
             <Gauge
               label="Protein"
+              icon="protein"
+              planned={still.proteinG}
               eaten={day.proteinG}
               target={profile.targetProteinG}
               unit="g"
@@ -760,6 +812,15 @@ const styles = StyleSheet.create({
   // Equal halves, so a long caption wraps inside its own column.
   gauge: { alignItems: 'center', gap: Spacing.one, flex: 1 },
   centred: { textAlign: 'center' },
+  // The centre of the ring, a raised disc holding the icon.
+  medallion: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   section: { gap: Spacing.two },
   prompt: { gap: Spacing.two },
   promptRow: {
