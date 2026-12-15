@@ -63,6 +63,7 @@ import type * as lib_records from "../lib/records.js";
 import type * as lib_release from "../lib/release.js";
 import type * as lib_rich from "../lib/rich.js";
 import type * as lib_sendMessage from "../lib/sendMessage.js";
+import type * as lib_spend from "../lib/spend.js";
 import type * as lib_stats from "../lib/stats.js";
 import type * as lib_svix from "../lib/svix.js";
 import type * as lib_targets from "../lib/targets.js";
@@ -81,6 +82,7 @@ import type * as profiles from "../profiles.js";
 import type * as push from "../push.js";
 import type * as release from "../release.js";
 import type * as routines from "../routines.js";
+import type * as spend from "../spend.js";
 import type * as water from "../water.js";
 
 import type {
@@ -145,6 +147,7 @@ declare const fullApi: ApiFromModules<{
   "lib/release": typeof lib_release;
   "lib/rich": typeof lib_rich;
   "lib/sendMessage": typeof lib_sendMessage;
+  "lib/spend": typeof lib_spend;
   "lib/stats": typeof lib_stats;
   "lib/svix": typeof lib_svix;
   "lib/targets": typeof lib_targets;
@@ -163,6 +166,7 @@ declare const fullApi: ApiFromModules<{
   push: typeof push;
   release: typeof release;
   routines: typeof routines;
+  spend: typeof spend;
   water: typeof water;
 }>;
 

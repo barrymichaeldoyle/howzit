@@ -16,4 +16,8 @@ crons.cron('nudge people who drifted away', '0 * * * *', internal.push.sweep, {
 // Monday morning in South Africa: the week's gap reports, by email.
 crons.cron('email gap reports', '0 5 * * 1', internal.gaps.sendDigest, {})
 
+// Early morning in South Africa: a warning if yesterday's AI spend, or one
+// person's, was out of line.
+crons.cron('check AI spend', '0 4 * * *', internal.spend.check, {})
+
 export default crons
