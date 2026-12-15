@@ -639,19 +639,23 @@ export default function TodayScreen() {
               color="protein"
             />
           </Card>
-          {energyTarget !== null && (
+          {energyTarget !== null &&
             // Why today's energy target differs from yesterday's, said once
-            // under both rings instead of squeezed under one.
-            <ThemedText
-              type="small"
-              themeColor="textSecondary"
-              style={styles.dayKind}
-            >
-              {(energyTarget.creditKj ?? 0) > 0
-                ? `${LOAD_TEXT[energyTarget.load]}: ${Math.round(inUnit(energyTarget.creditKj ?? 0, unit))} ${unit} added to today's target`
-                : LOAD_TEXT[energyTarget.load]}
-            </ThemedText>
-          )}
+            // under both rings instead of squeezed under one. A day with no
+            // training is not called a rest day: the person may still be
+            // going to train, so today and the days ahead say how to count
+            // it, and a past day says nothing.
+            ((energyTarget.creditKj ?? 0) > 0 || back <= 0) && (
+              <ThemedText
+                type="small"
+                themeColor="textSecondary"
+                style={styles.dayKind}
+              >
+                {(energyTarget.creditKj ?? 0) > 0
+                  ? `${LOAD_TEXT[energyTarget.load]}: ${Math.round(inUnit(energyTarget.creditKj ?? 0, unit))} ${unit} added to ${back === 0 ? "today's" : 'the'} target`
+                  : `Training you plan or log adds to ${back === 0 ? "today's" : 'the'} target`}
+              </ThemedText>
+            )}
 
           {day.health !== null && (
             <HealthTiles

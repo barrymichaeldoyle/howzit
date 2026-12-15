@@ -242,7 +242,7 @@ describe('buildContext', () => {
     expect(context).toContain('Local date and time: 2026-12-11 08:15')
     expect(context).toContain('Preferred energy unit: kcal')
     expect(context.match(/\(nothing yet\)/g)).toHaveLength(3)
-    expect(context).toContain('Total today: 0 kJ, 0 g protein')
+    expect(context).toContain('Total today: 0 kJ (0 kcal), 0 g protein')
     expect(context).not.toContain('Daily targets')
     expect(context).not.toContain('Weigh-ins')
   })
@@ -281,7 +281,7 @@ describe('buildContext', () => {
       '- [w1] Workout, Run, 5 km: 30 min, 1650 kJ burned',
     )
     expect(context).toContain('- [w2] Workout, Gym: 900 kJ burned')
-    expect(context).toContain('Total today: 2302 kJ, 54 g protein')
+    expect(context).toContain('Total today: 2302 kJ (550 kcal), 54 g protein')
   })
 
   it('passes on what the person wrote on their profile', () => {
@@ -363,9 +363,9 @@ describe('buildContext', () => {
     )
     expect(context).toContain('Activity: on my feet a bit. Aim: lose weight.')
     expect(context).toContain(
-      'Daily targets: 8800 kJ a day on average, 135 g protein.',
+      'Daily targets: 8800 kJ (2103 kcal) a day on average, 135 g protein.',
     )
-    expect(context).toContain('Left today: 8300 kJ, 111 g protein')
+    expect(context).toContain('Left today: 8300 kJ (1984 kcal), 111 g protein')
   })
 
   it("gives today's own target and range, and counts down to it", () => {
@@ -380,9 +380,9 @@ describe('buildContext', () => {
       },
     })
     expect(context).toContain(
-      "Today is a training day, so today's energy target is 9240 kJ. From 8300 to 10200 kJ counts as on target.",
+      "Today is a training day, so today's energy target is 9240 kJ (2208 kcal). From 8300 to 10200 kJ (1984 to 2438 kcal) counts as on target.",
     )
-    expect(context).toContain('Left today: 9240 kJ, 135 g protein')
+    expect(context).toContain('Left today: 9240 kJ (2208 kcal), 135 g protein')
     expect(context).not.toContain('adds')
   })
 
@@ -399,7 +399,7 @@ describe('buildContext', () => {
       },
     })
     expect(context).toContain(
-      "Today is a hard training day, so today's energy target is 9800 kJ. From 8800 to 10800 kJ counts as on target. Training logged or planned today adds 1750 kJ of that.",
+      "Today is a hard training day, so today's energy target is 9800 kJ (2342 kcal). From 8800 to 10800 kJ (2103 to 2581 kcal) counts as on target. Training logged or planned today adds 1750 kJ of that.",
     )
   })
 

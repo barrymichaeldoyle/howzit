@@ -1402,6 +1402,47 @@ export const EVAL_CASES: EvalCase[] = [
     check: (run) => none(run, 'report_gap'),
   },
   {
+    id: 'voice-good-night',
+    message: 'Morning, how did I sleep?',
+    route: 'quick',
+    context: {
+      health: [
+        { day: EVAL_DAY, sleepMinutes: 443, restingHr: 57, hrvMs: 133 },
+        { day: '2026-12-11', sleepMinutes: 371, restingHr: 61, hrvMs: 98 },
+      ],
+    },
+    check: (run) => [
+      ...says(run, /7 h|7 hours|seven hours/i, 'give the sleep'),
+      // The voice check catches stock reassurance and verdicts.
+    ],
+  },
+  {
+    id: 'plan-stated-session',
+    message: "Today isn't a rest day. I'm doing a workout later this afternoon",
+    route: 'quick',
+    // Nothing planned today, so the day is counted as one without training.
+    context: {
+      plans: EVAL_CONTEXT.plans.filter((plan) => plan.day !== EVAL_DAY),
+      routines: [],
+      todayTarget: {
+        load: 'rest',
+        energyKj: 8300,
+        minKj: 7500,
+        maxKj: 9100,
+        creditKj: 0,
+      },
+    },
+    check: (run) => [
+      ...count(run, 'add_plan', 1),
+      ...of(run, 'add_plan')
+        .filter((call) => call.args['day'] !== EVAL_DAY)
+        .map(() => 'planned it on another day'),
+      ...(/rest day until|until you log/i.test(run.reply)
+        ? ['kept the day as a rest day']
+        : []),
+    ],
+  },
+  {
     id: 'plan-gym-weights',
     message:
       "Plan me a 60 minute gym session for tomorrow. I'm pretty new to weights",

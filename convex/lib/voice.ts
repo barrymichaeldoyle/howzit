@@ -36,6 +36,23 @@ const TELLS: { pattern: RegExp; what: string }[] = [
   { pattern: /\bnot just\b[^.]*\bbut\b/i, what: 'not just X but Y' },
   { pattern: /\bit'?s not about\b/i, what: "it's not about X" },
   { pattern: /![^!]*!/, what: 'more than one exclamation mark' },
+  {
+    pattern:
+      /\b(is|are|that'?s|it'?s) (completely |totally |perfectly |very )?normal\b/i,
+    what: 'a reassurance',
+  },
+  {
+    pattern: /\b(nothing to worry about|completely fine|totally fine)\b/i,
+    what: 'a reassurance',
+  },
+  {
+    pattern: /\b(you'?re|you are) (well recovered|on track|doing great)\b/i,
+    what: 'a verdict',
+  },
+  {
+    pattern: /\b(held up|came through|did its job)\b/i,
+    what: 'a figure described as if it acted',
+  },
 ]
 
 /** The tells in a reply, one entry for each kind found. */
