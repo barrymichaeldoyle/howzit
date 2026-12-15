@@ -10,7 +10,7 @@ const today = '2026-12-15'
 async function setUp() {
   const t = convexTest(schema, modules)
   const asBarry = t.withIdentity(barry)
-  const profileId = await asBarry.mutation(api.profiles.ensure)
+  const profileId = await asBarry.mutation(api.profiles.ensure, {})
   await t.run(async (ctx) => {
     await ctx.db.patch(profileId, {
       energyUnit: 'kcal',
