@@ -6,10 +6,11 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
-import Svg, { Circle, Defs, G, Mask } from 'react-native-svg'
+import Svg, { Circle, Defs, G, Mask, Rect } from 'react-native-svg'
 import { mixHex } from '@/lib/colour'
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle)
+const AnimatedRect = Animated.createAnimatedComponent(Rect)
 
 type RingProps = {
   // 0 to 1 for a ring part filled. Past 1, the excess goes round again
@@ -18,8 +19,9 @@ type RingProps = {
   size: number
   stroke: number
   color: string
-  // 0 to 1, how far the ring will reach once what is planned is eaten.
-  // Drawn greyed and faded under the fill, so it shows past the end of it.
+  // How far the ring will reach once what is planned is eaten, on the same
+  // scale as progress. Drawn greyed and faded past the end of the fill.
+  // Past 1 it goes round again, darker, as planned food over the target.
   planned?: number | undefined
   children?: ReactNode
 }
@@ -40,7 +42,10 @@ export function Ring({
   const radius = (size - stroke) / 2
   const circumference = 2 * Math.PI * radius
   const target = Math.min(Math.max(progress, 0), 2)
-  const ahead = Math.max(clamp(planned ?? 0), Math.min(target, 1))
+  const ahead = Math.max(
+    Math.min(Math.max(planned ?? 0, 0), 2),
+    Math.min(target, 1),
+  )
   const shown = useSharedValue(target)
   const reach = useSharedValue(ahead)
 
@@ -56,9 +61,38 @@ export function Ring({
   }, [shown, target, reach, ahead])
 
   const plannedArc = useAnimatedProps(() => ({
-    strokeDasharray: [circumference * reach.value, circumference * 2],
-    strokeOpacity: reach.value > shown.value + 0.002 ? PLANNED_OPACITY : 0,
+    strokeDasharray: [
+      circumference * Math.min(reach.value, 1),
+      circumference * 2,
+    ],
+    strokeOpacity:
+      Math.min(reach.value, 1) > shown.value + 0.002 ? PLANNED_OPACITY : 0,
   }))
+
+  // What is planned past the target: a second lap on top, from where the
+  // eaten food ends, so a plan that would go over shows as going over.
+  const plannedOver = useAnimatedProps(() => {
+    const from = Math.max(shown.value - 1, 0)
+    const length = Math.max(reach.value - 1 - from, 0)
+    return {
+      strokeDasharray: [circumference * length, circumference * 2],
+      strokeDashoffset: -circumference * from,
+      strokeOpacity: length > 0.002 ? 1 : 0,
+    }
+  })
+
+  const plannedTip = useAnimatedProps(() => {
+    const angle =
+      (Math.max(reach.value - 1, 0) * 2 - 0.5) * Math.PI + TIP_LEAD / radius
+    return {
+      cx: size / 2 + radius * Math.cos(angle),
+      cy: size / 2 + radius * Math.sin(angle),
+      fillOpacity:
+        reach.value - 1 > Math.max(shown.value - 1, 0) + 0.002
+          ? TIP_OPACITY
+          : 0,
+    }
+  })
 
   const fill = useAnimatedProps(() => ({
     // The gap is longer than the ring, so a round cap never shows at zero.
@@ -91,6 +125,12 @@ export function Ring({
       fillOpacity: shown.value > 1.002 ? TIP_OPACITY : 0,
     }
   })
+
+  // A notch at twelve o'clock marks the target once anything, eaten or
+  // planned, goes past it, so the second lap reads as over.
+  const notch = useAnimatedProps(() => ({
+    fillOpacity: Math.max(shown.value, reach.value) > 1.002 ? NOTCH_OPACITY : 0,
+  }))
 
   const maskId = `over${useId().replaceAll(/[^a-zA-Z0-9]/g, '')}`
   const segment = circumference / SEGMENTS
@@ -188,6 +228,34 @@ export function Ring({
             transform={`rotate(-90 ${size / 2} ${size / 2})`}
           />
         </G>
+        <AnimatedCircle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          stroke={mixHex(
+            mixHex(color, '#808080', PLANNED_GREY),
+            '#000000',
+            PLANNED_OVER_DARK,
+          )}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          fill="none"
+          animatedProps={plannedOver}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+        <AnimatedCircle
+          r={stroke / 2}
+          fill="#000000"
+          animatedProps={plannedTip}
+        />
+        <AnimatedRect
+          x={size / 2 - NOTCH_WIDTH / 2}
+          y={0}
+          width={NOTCH_WIDTH}
+          height={stroke}
+          fill="#000000"
+          animatedProps={notch}
+        />
       </Svg>
       <View style={[StyleSheet.absoluteFill, styles.centre]}>{children}</View>
     </View>
@@ -201,6 +269,9 @@ export function Ring({
 const TRACK_OPACITY = 0.15
 const PLANNED_OPACITY = 0.5
 const PLANNED_GREY = 0.4
+// Planned food past the target lies on top of the bright fill, where
+// fading would barely show, so it is greyed and darkened instead.
+const PLANNED_OVER_DARK = 0.35
 // The second lap is cut into this many steps of shade, few enough to
 // draw cheaply and too many to see apart at ring sizes.
 const SEGMENTS = 48
@@ -208,6 +279,8 @@ const SEGMENTS = 48
 // round, so the further over, the more vivid its end.
 const DEEPEST = 0.4
 const TIP_OPACITY = 0.35
+const NOTCH_WIDTH = 2.5
+const NOTCH_OPACITY = 0.6
 const TIP_LEAD = 2.5
 
 /**
@@ -218,10 +291,6 @@ const TIP_LEAD = 2.5
  */
 function shadeAt(at: number, lap: number): number {
   return lap <= 0 ? DEEPEST : DEEPEST * (1 - Math.min(at / lap, 1))
-}
-
-function clamp(value: number): number {
-  return Math.min(Math.max(value, 0), 1)
 }
 
 const styles = StyleSheet.create({

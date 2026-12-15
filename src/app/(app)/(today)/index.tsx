@@ -107,11 +107,12 @@ function Gauge({
   // far along the day is. The quiet line under it only adds what the
   // figure cannot: meals planned, being on target, or being over.
   const status =
-    state === 'on' ? 'On target' : state === 'over' ? `${over} over` : undefined
-  const quiet = [
+    state === 'on' ? 'on target' : state === 'over' ? `${over} over` : undefined
+  const line = [
     ...(ahead > 0 ? [`${ahead} planned`] : []),
     ...(status === undefined ? [] : [status]),
   ].join(', ')
+  const quiet = line.charAt(0).toUpperCase() + line.slice(1)
   return (
     <View
       style={styles.gauge}
@@ -119,7 +120,7 @@ function Gauge({
       accessibilityLabel={[
         `${label}: ${ate}${target === undefined ? '' : ` of ${Math.round(target)}`} ${unit}`,
         ...(state === 'under' ? [`${left} left`] : []),
-        ...(status === undefined ? [] : [status.toLowerCase()]),
+        ...(status === undefined ? [] : [status]),
         ...(ahead > 0 ? [`${ahead} more planned`] : []),
       ].join(', ')}
     >
