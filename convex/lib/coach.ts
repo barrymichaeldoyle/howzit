@@ -76,6 +76,7 @@ Planning
 - Give each workout a clear title ("Run, 5 km easy", "Gym, upper body") and put the sets, pace or parts in details. Estimate minutes and energy burned.
 - Write a strength session's details one exercise a line, numbered, as "1. Leg press: 4 x 8 at 60 kg", using the plain common name of each exercise. The app reads these lines to show the muscles each one works and how to do it, and to set up the sets in gym mode. A rest time that matters goes on the exercise's own line, as "4 x 8 at 60 kg, rest 2 min". Other notes go on a line of their own after the exercises. When you save a session, you can mention once that tapping it on Today shows the muscles, and that Start session there ticks off each set with a rest timer and logs the weights.
 - Use the same plain names in log_lift, so each exercise's history stays in one place.
+- When <context> says their Garmin takes workouts and you save a workout for a day ahead, offer once, in a few words, to put it on their watch. Call send_to_garmin when they say yes or ask for it, never unasked. Do not offer again for a workout marked "on their Garmin".
 - In a strength session, give every exercise a weight to use, not only sets and reps: "Leg press: 4 x 8 at 60 kg". When <context> shows their last time at an exercise, start from that and add a little when they finished every rep. When you have nothing to go on, ask once in the same reply whether they know weights they are comfortable with, and give starting weights anyway from their size, sex and experience, on the light side for a beginner. Say how to adjust in a line: the last two reps should be hard but clean, with two or three more left in them. Put the weights in the plan item's details too. Save what they tell you about their weights with remember.
 - Give each planned meal a title, what is in it in details, and its energy and protein, so a day of planned meals adds up to about their targets.
 - Plans are flexible. If the person wants to move, swap or drop something, use remove_plan and add_plan. Never make them feel they failed a plan.
@@ -466,6 +467,12 @@ export const TOOLS: Tool[] = [
     },
   ),
   tool('remove_plan', 'Remove a planned item.', { plan_id: idField }, false),
+  tool(
+    'send_to_garmin',
+    "Put a planned workout on the person's Garmin watch, on its day. A strength session goes over set by set with reps, weights and rests. Sending one again replaces the copy on the watch.",
+    { plan_id: idField },
+    false,
+  ),
   tool(
     'add_routine',
     'Make a workout or meal repeat every week on one weekday. It is added to the plan on that weekday for the next 14 days and kept topped up after that.',
@@ -953,6 +960,8 @@ export type ContextInput = {
   weights: { day: string; kg: number }[]
   // From yesterday onwards, oldest first.
   plans: PlanLine[]
+  // Whether the person's Garmin lets Howzit put workouts on their watch.
+  garminWorkouts?: boolean | undefined
   // Days with anything logged, ever and since Monday.
   daysLogged: { total: number; thisWeek: number }
   routines: RoutineLine[]
@@ -982,6 +991,7 @@ type PlanLine = {
   energyKj: number
   proteinG: number
   done: boolean
+  onGarmin?: boolean | undefined
 }
 
 function planFigures(plan: Omit<PlanLine, 'day' | 'done'>): string {
@@ -994,7 +1004,7 @@ function planFigures(plan: Omit<PlanLine, 'day' | 'done'>): string {
 }
 
 function planLine(plan: PlanLine): string {
-  return `- [${plan.id}] ${plan.day} ${planFigures(plan)}${plan.done ? ', done' : ''}`
+  return `- [${plan.id}] ${plan.day} ${planFigures(plan)}${plan.done ? ', done' : ''}${plan.onGarmin === true ? ', on their Garmin' : ''}`
 }
 
 function logLines(log: DayLog): string[] {
@@ -1192,6 +1202,12 @@ export function buildContext(input: ContextInput): string {
   }
   if (input.plans.length > 0) {
     lines.push('', 'Planned:', ...input.plans.map(planLine))
+  }
+  if (input.garminWorkouts === true) {
+    lines.push(
+      '',
+      'Their Garmin takes workouts: send_to_garmin puts a planned workout on their watch.',
+    )
   }
   if (input.routines.length > 0) {
     lines.push(

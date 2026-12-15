@@ -85,7 +85,8 @@ export function GarminGroup() {
             <ThemedText type="small" themeColor="textSecondary">
               Lets the coach see your sleep, steps, active energy, resting heart
               rate and HRV from your Garmin watch, and adds your workouts and
-              weigh-ins to your log. Howzit never writes to Garmin.
+              weigh-ins to your log. Howzit only writes to Garmin when you send
+              a planned workout to your watch.
             </ThemedText>
           )}
           {limited && (
@@ -93,6 +94,12 @@ export function GarminGroup() {
               {status.sharesHealth
                 ? 'You are not sharing activities, so workouts do not arrive. Change this in Garmin Connect, under Connected Apps.'
                 : 'You are not sharing health data, so sleep, steps and heart rate do not arrive. Change this in Garmin Connect, under Connected Apps.'}
+            </ThemedText>
+          )}
+          {status.connected && !limited && !status.takesWorkouts && (
+            <ThemedText type="small" themeColor="textSecondary">
+              To send planned workouts to your watch, allow workout import for
+              Howzit in Garmin Connect, under Connected Apps.
             </ThemedText>
           )}
           {note !== null && (

@@ -24,6 +24,7 @@ import {
 } from './lib/records'
 import {
   completePlan as finishPlan,
+  dropPlan,
   fillRoutine,
   MAX_DAYS_AHEAD,
   MAX_PLANS_PER_DAY,
@@ -256,6 +257,11 @@ export const context = internalQuery({
       )
       .take(MAX_EVENTS * 2)
 
+    const garmin = await ctx.db
+      .query('garminConnections')
+      .withIndex('by_profile', (q) => q.eq('profileId', profileId))
+      .first()
+
     const details = detailsOf(profile)
     return {
       access: {
@@ -289,7 +295,9 @@ export const context = internalQuery({
         energyKj: plan.energyKj,
         proteinG: plan.proteinG,
         done: plan.doneAt !== undefined,
+        onGarmin: plan.garminWorkoutId !== undefined,
       })),
+      garminWorkouts: garmin?.permissions.includes('WORKOUT_IMPORT') ?? false,
       energyUnit: profile.energyUnit,
       person:
         details === null
@@ -784,7 +792,7 @@ export const removePlan = internalMutation({
     if (plan === null) {
       return `No planned item with id ${planId}.`
     }
-    await ctx.db.delete(plan._id)
+    await dropPlan(ctx, plan)
     await refreshDay(ctx, profileId, plan.day)
     return 'Removed from the plan.'
   },
@@ -1011,7 +1019,7 @@ export const removeRoutine = internalMutation({
     let removed = 0
     for (const plan of upcoming) {
       if (plan.routineId === routine._id && plan.doneAt === undefined) {
-        await ctx.db.delete(plan._id)
+        await dropPlan(ctx, plan)
         removed += 1
       }
     }

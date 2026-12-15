@@ -2,7 +2,7 @@ import { ConvexError, v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import { findProfile, requireProfile } from './lib/auth'
 import { daysEnding, isCurrentDay, isDay, shiftDay } from './lib/day'
-import { completePlan, MAX_DAYS_AHEAD } from './lib/plan'
+import { completePlan, dropPlan, MAX_DAYS_AHEAD } from './lib/plan'
 import { refreshDay } from './lib/stats'
 
 /**
@@ -71,6 +71,7 @@ export const get = query({
       energyKj: plan.energyKj,
       done: plan.doneAt !== undefined,
       repeats: plan.routineId !== undefined,
+      onGarmin: plan.garminWorkoutId !== undefined,
     }
   },
 })
@@ -110,7 +111,7 @@ export const remove = mutation({
   args: { planId: v.id('plans') },
   handler: async (ctx, args) => {
     const plan = await ownPlan(ctx, args.planId)
-    await ctx.db.delete(plan._id)
+    await dropPlan(ctx, plan)
     // A planned session changes the day's energy target.
     await refreshDay(ctx, plan.profileId, plan.day)
     return null

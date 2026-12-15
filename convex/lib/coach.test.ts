@@ -621,6 +621,7 @@ describe('TOOLS', () => {
       'remove_event',
       'remove_plan',
       'report_gap',
+      'send_to_garmin',
     ])
   })
 })

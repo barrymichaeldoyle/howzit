@@ -32,6 +32,7 @@ import {
   TOOLS,
 } from './lib/coach'
 import { pleasantryReaction, reactionOf } from './lib/chat'
+import { sendPlan } from './garminWorkouts'
 import { parseGapInput } from './lib/gap'
 import { hideReplies, splitReplies } from './lib/rich'
 import { gate, heldBack, type Topic } from './lib/access'
@@ -193,6 +194,13 @@ async function runTool(
         profileId,
         planId: parseTextField(input, 'plan_id'),
       })
+    case 'send_to_garmin':
+      return await sendPlan(
+        ctx,
+        profileId,
+        parseTextField(input, 'plan_id'),
+        today,
+      )
     case 'add_routine':
       return await ctx.runMutation(internal.coachData.addRoutine, {
         profileId,

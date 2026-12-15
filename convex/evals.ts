@@ -145,6 +145,11 @@ function standIn(
       const plan = parsePlanInput(input, EVAL_DAY)
       return done({ ...plan }, `Planned for ${plan.day}.`)
     }
+    case 'send_to_garmin':
+      return done(
+        { planId: parseTextField(input, 'plan_id') },
+        'Easy run is on their Garmin for the day it is planned.',
+      )
     case 'remove_plan':
       return done(
         { planId: parseTextField(input, 'plan_id') },

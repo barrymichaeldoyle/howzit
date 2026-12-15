@@ -32,3 +32,8 @@ export function useConnectGarmin() {
 export function useDisconnectGarmin() {
   return useAction(api.garmin.disconnect)
 }
+
+/** Puts a planned workout on the person's Garmin watch, on its day. */
+export function useSendToGarmin() {
+  return useAction(api.garminWorkouts.send)
+}

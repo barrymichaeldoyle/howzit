@@ -13,10 +13,12 @@ import {
   sessionLines,
   type SessionLine,
 } from '@/convex/lib/exercises'
+import { useGarminStatus, useSendToGarmin } from '@/hooks/use-garmin'
 import { usePlan, useRemovePlan } from '@/hooks/use-plans'
 import { useToday } from '@/hooks/use-today'
 import { useTheme } from '@/hooks/use-theme'
 import { dayLabel } from '@/lib/format'
+import { problemText } from '@/lib/problem'
 import { loadOf, plannedSets } from '@/lib/strength'
 
 /**
@@ -31,6 +33,9 @@ export default function SessionScreen() {
   const remove = useRemovePlan()
   const [picked, setPicked] = useState<number | null>(null)
   const today = useToday()
+  const garmin = useGarminStatus()
+  const sendToGarmin = useSendToGarmin()
+  const [sending, setSending] = useState(false)
 
   if (plan === undefined) {
     return null
@@ -64,6 +69,27 @@ export default function SessionScreen() {
     .join(' · ')
 
   const canStart = !plan.done && known.length > 0 && plan.day <= today
+
+  const canSend =
+    garmin?.connected === true &&
+    garmin.takesWorkouts &&
+    plan.kind === 'workout' &&
+    !plan.done &&
+    plan.day >= today
+
+  const send = async () => {
+    setSending(true)
+    try {
+      await sendToGarmin({ planId: plan._id, today })
+    } catch (caught) {
+      Alert.alert(
+        'Could not send it to Garmin',
+        problemText(caught, 'Check your connection and try again.'),
+      )
+    } finally {
+      setSending(false)
+    }
+  }
 
   const confirmRemove = () => {
     Alert.alert(
@@ -133,6 +159,29 @@ export default function SessionScreen() {
             router.push({ pathname: '/gym', params: { planId: plan._id } })
           }
         />
+      )}
+
+      {canSend && (
+        <View style={styles.garmin}>
+          {plan.onGarmin && (
+            <ThemedText type="label" themeColor="textSecondary">
+              On your Garmin for {dayLabel(plan.day)}
+            </ThemedText>
+          )}
+          <Button
+            kind={canStart ? 'quiet' : 'primary'}
+            label={
+              sending
+                ? 'Sending to Garmin…'
+                : plan.onGarmin
+                  ? 'Send to Garmin again'
+                  : 'Send to Garmin'
+            }
+            accessibilityHint="Puts this workout on your Garmin watch, on its day"
+            disabled={sending}
+            onPress={() => void send()}
+          />
+        </View>
       )}
 
       {known.length > 0 && (
@@ -223,6 +272,7 @@ const styles = StyleSheet.create({
     gap: Spacing.four,
   },
   gone: { flex: 1, padding: Spacing.five },
+  garmin: { gap: Spacing.two },
   words: { gap: Spacing.one },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   chip: {

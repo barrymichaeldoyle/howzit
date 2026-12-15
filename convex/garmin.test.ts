@@ -192,6 +192,7 @@ describe('garmin.ingest', () => {
       connected: true,
       sharesHealth: false,
       sharesActivities: true,
+      takesWorkouts: false,
     })
   })
 })

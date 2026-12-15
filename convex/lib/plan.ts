@@ -1,4 +1,5 @@
 import { v, type Infer } from 'convex/values'
+import { internal } from '../_generated/api'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
 import { shiftDay, WEEKDAYS, weekdayOf } from './day'
@@ -122,4 +123,21 @@ export async function fillRoutine(
     await ctx.db.patch(routine._id, { plannedThrough: through })
   }
   return days
+}
+
+/**
+ * Deletes a planned item, and takes it off the person's Garmin when it was
+ * sent there, so the watch does not offer a workout that is gone.
+ */
+export async function dropPlan(
+  ctx: MutationCtx,
+  plan: Doc<'plans'>,
+): Promise<void> {
+  await ctx.db.delete(plan._id)
+  if (plan.garminWorkoutId !== undefined) {
+    await ctx.scheduler.runAfter(0, internal.garminWorkouts.unsend, {
+      profileId: plan.profileId,
+      garminWorkoutId: plan.garminWorkoutId,
+    })
+  }
 }

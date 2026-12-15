@@ -26,7 +26,8 @@ import { storeWeights, storeWorkouts } from './lib/healthStore'
 
 // Garmin Connect, once the person connects it. Garmin pushes their daily
 // figures, sleep, workouts and weigh-ins to `http.ts`, which hands them to
-// `ingest` here. Howzit only reads. Nothing is ever written to Garmin.
+// `ingest` here. The only thing Howzit writes to Garmin is a planned
+// workout the person sends to their watch, see `garminWorkouts.ts`.
 
 // A connection not finished at Garmin within this long is dropped.
 const START_TTL_MS = 15 * 60 * 1000
@@ -73,6 +74,7 @@ export const status = query({
       connected: true as const,
       sharesHealth: connection.permissions.includes('HEALTH_EXPORT'),
       sharesActivities: connection.permissions.includes('ACTIVITY_EXPORT'),
+      takesWorkouts: connection.permissions.includes('WORKOUT_IMPORT'),
     }
   },
 })
@@ -300,16 +302,18 @@ export const takeConnection = internalMutation({
   },
 })
 
-/** A usable access token, refreshed first when it has run out. */
-async function freshAccessToken(held: {
+type Tokens = {
   accessToken: string
   refreshToken: string
   accessExpiresAt: number
   refreshExpiresAt: number
-}): Promise<string | null> {
+}
+
+/** Tokens with a usable access token, refreshed first when it has run out. */
+async function freshTokens(held: Tokens): Promise<Tokens | null> {
   const now = Date.now()
   if (held.accessExpiresAt > now) {
-    return held.accessToken
+    return held
   }
   if (held.refreshExpiresAt <= now) {
     return null
@@ -327,13 +331,61 @@ async function freshAccessToken(held: {
   if (!response.ok) {
     return null
   }
-  return parseTokens(await response.json(), now)?.accessToken ?? null
+  return parseTokens(await response.json(), now)
+}
+
+async function freshAccessToken(held: Tokens): Promise<string | null> {
+  return (await freshTokens(held))?.accessToken ?? null
+}
+
+export const connectionOf = internalQuery({
+  args: { profileId: v.id('profiles') },
+  handler: async (ctx, { profileId }) =>
+    await ctx.db
+      .query('garminConnections')
+      .withIndex('by_profile', (q) => q.eq('profileId', profileId))
+      .first(),
+})
+
+export const storeTokens = internalMutation({
+  args: { connectionId: v.id('garminConnections'), ...tokens },
+  handler: async (ctx, { connectionId, ...fresh }) => {
+    if ((await ctx.db.get(connectionId)) !== null) {
+      await ctx.db.patch(connectionId, fresh)
+    }
+  },
+})
+
+/**
+ * A usable access token for the person's Garmin and what they let Howzit
+ * do, or null when Garmin is not connected or the connection has lapsed.
+ * A refreshed token is saved, since Garmin may replace the refresh token.
+ */
+export async function garminAccess(
+  ctx: ActionCtx,
+  profileId: Id<'profiles'>,
+): Promise<{ token: string; permissions: string[] } | null> {
+  const connection = await ctx.runQuery(internal.garmin.connectionOf, {
+    profileId,
+  })
+  if (connection === null) {
+    return null
+  }
+  const fresh = await freshTokens(connection)
+  if (fresh === null) {
+    return null
+  }
+  if (fresh.accessToken !== connection.accessToken) {
+    await ctx.runMutation(internal.garmin.storeTokens, {
+      connectionId: connection._id,
+      ...fresh,
+    })
+  }
+  return { token: fresh.accessToken, permissions: connection.permissions }
 }
 
 /** Tells Garmin to stop sending this person's data. */
-async function deregister(
-  held: Parameters<typeof freshAccessToken>[0] | null,
-): Promise<void> {
+async function deregister(held: Tokens | null): Promise<void> {
   if (held === null) {
     return
   }

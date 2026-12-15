@@ -211,6 +211,8 @@ export default defineSchema({
     doneAt: v.optional(v.number()),
     // Set when a routine put it there.
     routineId: v.optional(v.id('routines')),
+    // Set once the person sent it to their Garmin, see `garminWorkouts.ts`.
+    garminWorkoutId: v.optional(v.number()),
   }).index('by_profile_and_day', ['profileId', 'day']),
 
   // Something that repeats every week on one weekday. Each routine keeps
