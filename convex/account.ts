@@ -57,6 +57,17 @@ async function purgeBatch(
     return true
   }
 
+  const feedback = await ctx.db
+    .query('feedback')
+    .withIndex('by_profile', (q) => q.eq('profileId', profileId))
+    .take(BATCH)
+  for (const row of feedback) {
+    await ctx.db.delete(row._id)
+  }
+  if (feedback.length > 0) {
+    return true
+  }
+
   const phones = await ctx.db
     .query('pushTokens')
     .withIndex('by_profile', (q) => q.eq('profileId', profileId))

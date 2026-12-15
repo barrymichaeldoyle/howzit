@@ -352,6 +352,16 @@ export default function ProfileScreen() {
 
       <MemoriesGroup />
 
+      <SettingsGroup>
+        <SettingsRow
+          icon="envelope"
+          hue="planned"
+          label="Send feedback"
+          detail="Ideas, problems, anything"
+          onPress={() => router.push('/profile/feedback')}
+        />
+      </SettingsGroup>
+
       <SettingsGroup
         title="Account"
         {...(deleteError === null

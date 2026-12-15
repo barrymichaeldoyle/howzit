@@ -1,6 +1,7 @@
 import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
 import { energyUnit } from './lib/energy'
+import { feedbackKind } from './lib/feedback'
 import { gapKind } from './lib/gap'
 import { healthFigures } from './lib/health'
 import {
@@ -276,6 +277,17 @@ export default defineSchema({
   // What the coach could not do for someone, filed with report_gap and
   // sent to the team in a weekly email. The text holds no personal
   // details. The profile is kept only so deleting an account removes them.
+  // What people send from Profile's feedback form, see `feedback.ts`.
+  feedback: defineTable({
+    profileId: v.id('profiles'),
+    kind: feedbackKind,
+    text: v.string(),
+    // Their email, when they chose to let us reply.
+    replyTo: v.optional(v.string()),
+    app: v.optional(v.string()),
+    sentAt: v.optional(v.number()),
+  }).index('by_profile', ['profileId']),
+
   gaps: defineTable({
     profileId: v.id('profiles'),
     day: v.string(),
