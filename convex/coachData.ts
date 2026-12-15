@@ -38,7 +38,7 @@ import { saveLift } from './lib/lift'
 import { targetsProblem } from './lib/targets'
 import { glassesOf, trackingOf } from './lib/tracking'
 import { addDrink, removeLastDrink, waterOn } from './lib/water'
-import { countedReplies } from './access'
+import { replyCounts } from './access'
 import { allowance, planOf } from './lib/access'
 
 // Everything here is called by the coach action on behalf of one profile.
@@ -265,10 +265,12 @@ export const context = internalQuery({
       .first()
 
     const details = detailsOf(profile)
+    const replies = await replyCounts(ctx, profileId, now)
     return {
       access: {
         plan: planOf(profile, now),
-        ...allowance(await countedReplies(ctx, profileId, now), now),
+        ...allowance(replies.counted, now),
+        fullToday: replies.fullToday,
       },
       events: events.map((event) => ({
         id: event._id,

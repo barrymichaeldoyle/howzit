@@ -238,7 +238,7 @@ describe('messages.send', () => {
     })
     expect(await asBarry.query(api.access.status)).toMatchObject({
       plan: 'free',
-      coachLeft: 3,
+      coachLeft: 1,
     })
     await t.mutation(internal.access.set, {
       profileId,

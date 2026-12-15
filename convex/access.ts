@@ -10,26 +10,42 @@ import {
   WEEK_MS,
 } from './lib/access'
 import { findProfile } from './lib/auth'
+import { QUICK_MODEL } from './lib/coach'
 
 // A free person sends at most 20 messages a day, so a week is 280 of
 // theirs and as many replies.
 const WEEK_OF_MESSAGES = 600
 
-/** When each counted full-coach reply of the last week was written. */
-export async function countedReplies(
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * When each counted full-coach reply of the last week was written, and how
+ * many full-coach replies there were in the last 24 hours.
+ */
+export async function replyCounts(
   ctx: QueryCtx,
   profileId: Id<'profiles'>,
   now: number,
-): Promise<number[]> {
+): Promise<{ counted: number[]; fullToday: number }> {
   const week = await ctx.db
     .query('messages')
     .withIndex('by_profile', (q) =>
       q.eq('profileId', profileId).gt('_creationTime', now - WEEK_MS),
     )
     .take(WEEK_OF_MESSAGES)
-  return week
-    .filter((message) => message.counted === true)
-    .map((message) => message._creationTime)
+  return {
+    counted: week
+      .filter((message) => message.counted === true)
+      .map((message) => message._creationTime),
+    fullToday: week.filter(
+      (message) =>
+        message._creationTime > now - DAY_MS &&
+        message.role === 'assistant' &&
+        message.heldBack !== true &&
+        message.model !== undefined &&
+        !message.model.startsWith(QUICK_MODEL),
+    ).length,
+  }
 }
 
 /** The signed-in person's plan and what is left of it. */
@@ -48,7 +64,8 @@ export const status = query({
       coachPerWeek: FREE_COACH_REPLIES_PER_WEEK,
       coachLeft:
         plan === 'free'
-          ? allowance(await countedReplies(ctx, profile._id, now), now).left
+          ? allowance((await replyCounts(ctx, profile._id, now)).counted, now)
+              .left
           : null,
     }
   },

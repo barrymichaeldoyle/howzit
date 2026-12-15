@@ -576,9 +576,13 @@ export const reply = internalAction({
         }
         about = first.handedOver
       }
-      const { plan, left, nextInDays } = state.access
-      const allowed = gate(plan, about, left)
-      if (allowed === 'plus-only' || allowed === 'used-up') {
+      const { plan, left, nextInDays, fullToday } = state.access
+      const allowed = gate(plan, about, left, fullToday)
+      if (
+        allowed === 'plus-only' ||
+        allowed === 'used-up' ||
+        allowed === 'day-full'
+      ) {
         await finish('done', heldBack(allowed, about, nextInDays), {
           heldBack: true,
         })

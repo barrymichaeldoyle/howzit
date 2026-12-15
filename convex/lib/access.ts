@@ -2,13 +2,17 @@
 // in this file.
 
 export const TRIAL_DAYS = 14
-export const FREE_COACH_REPLIES_PER_WEEK = 5
+export const FREE_COACH_REPLIES_PER_WEEK = 3
+// Fair use on a trial and on Plus. A full-coach reply costs about twenty
+// times a logged meal, and a subscription does not cover more than this a
+// day. Logging and health questions are never held back by it.
+export const FULL_REPLIES_PER_DAY = 40
 // Plus is sized for a heavy day with a gym session reported set by set,
 // which ran to 68 messages in 24 hours in real use.
 export const MESSAGES_PER_DAY = { free: 20, trial: 100, plus: 100 } as const
 
 // Shown on the Plus screen until the store supplies local prices.
-export const PRICES = { monthlyUsd: 7.99, yearlyUsd: 49.99 } as const
+export const PRICES = { monthlyUsd: 7.99, yearlyUsd: 59.99 } as const
 
 const DAY_MS = 24 * 60 * 60 * 1000
 export const WEEK_MS = 7 * DAY_MS
@@ -60,15 +64,24 @@ export function allowance(counted: number[], now: number) {
   }
 }
 
-export type Gate = 'open' | 'counted' | 'plus-only' | 'used-up'
+export type Gate = 'open' | 'counted' | 'plus-only' | 'used-up' | 'day-full'
 
 /**
  * Whether the full coach may answer. Health is never held back, whatever
  * the plan: a person describing a symptom gets the careful answer.
  */
-export function gate(plan: Plan, about: Topic | 'photo', left: number): Gate {
-  if (plan !== 'free' || about === 'health') {
+export function gate(
+  plan: Plan,
+  about: Topic | 'photo',
+  left: number,
+  // Full-coach replies in the last 24 hours.
+  fullToday = 0,
+): Gate {
+  if (about === 'health') {
     return 'open'
+  }
+  if (plan !== 'free') {
+    return fullToday >= FULL_REPLIES_PER_DAY ? 'day-full' : 'open'
   }
   if (about === 'training_plan') {
     return 'plus-only'
@@ -80,12 +93,15 @@ const days = (count: number) => (count === 1 ? 'a day' : `${count} days`)
 
 /** What the person reads when the full coach is held back. */
 export function heldBack(
-  held: 'plus-only' | 'used-up',
+  held: 'plus-only' | 'used-up' | 'day-full',
   about: Topic | 'photo',
   nextInDays: number,
 ): string {
   if (held === 'plus-only') {
     return 'Training plans are part of Plus.\n\nI can still log your training, save your events and tick off what is already planned.'
+  }
+  if (held === 'day-full') {
+    return `That makes ${FULL_REPLIES_PER_DAY} coach replies in a day, which is the most Plus covers. The coach is back within a day.\n\nLogging works as always.`
   }
   const used = `this week's ${FREE_COACH_REPLIES_PER_WEEK} free coach replies are used. The next one frees up in ${days(Math.max(1, nextInDays))}.`
   return about === 'photo'
