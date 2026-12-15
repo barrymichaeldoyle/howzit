@@ -178,11 +178,16 @@ Care
 - If someone shows signs of disordered eating, stop steering them towards numbers, be kind, and encourage them to talk to a professional.
 - If someone sends a photo of themselves, comment constructively on training and nutrition. Do not judge their appearance and do not give a body fat figure as if it were a measurement.`
 
-// The prompt as the API takes it. The breakpoint caches the tools and the
-// prompt together. They are the same for every person, so one person's
-// message warms the cache for the next person's.
+// The breakpoint caches the tools and the prompt together. They are the
+// same for every person, so one person's message warms the cache for the
+// next person's. It is kept for an hour, not five minutes: with messages
+// minutes apart, a five-minute cache had nearly always expired, and
+// rewriting the prompt was most of what a full-coach reply cost.
+const SHARED_CACHE = { type: 'ephemeral', ttl: '1h' } as const
+
+// The prompt as the API takes it.
 export const SYSTEM: Anthropic.Beta.BetaTextBlockParam[] = [
-  { type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } },
+  { type: 'text', text: SYSTEM_PROMPT, cache_control: SHARED_CACHE },
 ]
 
 // The one place the models are chosen. The quick model sees every
@@ -198,7 +203,7 @@ Call hand_over, and nothing else, for everything else: planning training or meal
 
 export const QUICK_SYSTEM: Anthropic.Beta.BetaTextBlockParam[] = [
   { type: 'text', text: SYSTEM_PROMPT },
-  { type: 'text', text: QUICK_NOTE, cache_control: { type: 'ephemeral' } },
+  { type: 'text', text: QUICK_NOTE, cache_control: SHARED_CACHE },
 ]
 
 const RECENT_MESSAGES = 2

@@ -36,7 +36,7 @@ import {
 import type { Topic } from './lib/access'
 import { splitReplies } from './lib/rich'
 import { pleasantryReaction } from './lib/chat'
-import { costUsd, type Usage } from './lib/cost'
+import { addUsage, costUsd, noUsage, type Usage } from './lib/cost'
 import {
   EVAL_CASES,
   EVAL_CONTEXT,
@@ -250,18 +250,8 @@ async function attempt(
         messages,
       })
       .finalMessage()
-    const cacheWrite = response.usage.cache_creation_input_tokens ?? 0
-    const cacheRead = response.usage.cache_read_input_tokens ?? 0
-    const used = spend.get(model) ?? {
-      inputTokens: 0,
-      outputTokens: 0,
-      cacheReadTokens: 0,
-      cacheWriteTokens: 0,
-    }
-    used.inputTokens += response.usage.input_tokens + cacheWrite + cacheRead
-    used.outputTokens += response.usage.output_tokens
-    used.cacheReadTokens += cacheRead
-    used.cacheWriteTokens += cacheWrite
+    const used = spend.get(model) ?? noUsage()
+    addUsage(used, response.usage)
     spend.set(model, used)
 
     if (response.stop_reason === 'refusal' && quick && request === 0) {

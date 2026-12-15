@@ -42,7 +42,7 @@ import { sendPlan } from './garminWorkouts'
 import { parseGapInput } from './lib/gap'
 import { hideReplies, splitReplies } from './lib/rich'
 import { gate, heldBack, type Topic } from './lib/access'
-import { costUsd, type Usage } from './lib/cost'
+import { addUsage, costUsd, noUsage, type Usage } from './lib/cost'
 
 type MessageParam = Anthropic.Beta.BetaMessageParam
 type ContentBlockParam = Anthropic.Beta.BetaContentBlockParam
@@ -477,19 +477,8 @@ export const reply = internalAction({
           })
           const response = await stream.finalMessage()
           await saving
-          const cacheWrite = response.usage.cache_creation_input_tokens ?? 0
-          const cacheRead = response.usage.cache_read_input_tokens ?? 0
-          const used = spent.get(response.model) ?? {
-            inputTokens: 0,
-            outputTokens: 0,
-            cacheReadTokens: 0,
-            cacheWriteTokens: 0,
-          }
-          used.inputTokens +=
-            response.usage.input_tokens + cacheWrite + cacheRead
-          used.outputTokens += response.usage.output_tokens
-          used.cacheReadTokens += cacheRead
-          used.cacheWriteTokens += cacheWrite
+          const used = spent.get(response.model) ?? noUsage()
+          addUsage(used, response.usage)
           spent.set(response.model, used)
           answeredBy = response.model
 
