@@ -274,9 +274,21 @@ export default defineSchema({
     text: v.string(),
   }).index('by_profile', ['profileId']),
 
-  // What the coach could not do for someone, filed with report_gap and
-  // sent to the team in a weekly email. The text holds no personal
-  // details. The profile is kept only so deleting an account removes them.
+  // Personal access tokens, which let an AI assistant act for one person
+  // through the MCP endpoint, see `mcp.ts`. Only a hash is stored: the
+  // token itself is shown once, when it is made.
+  accessTokens: defineTable({
+    profileId: v.id('profiles'),
+    name: v.string(),
+    // SHA-256 of the token, hex. What a request is matched on.
+    hash: v.string(),
+    // The last few characters, so a list of tokens can be told apart.
+    hint: v.string(),
+    lastUsedAt: v.optional(v.number()),
+  })
+    .index('by_profile', ['profileId'])
+    .index('by_hash', ['hash']),
+
   // What people send from Profile's feedback form, see `feedback.ts`.
   feedback: defineTable({
     profileId: v.id('profiles'),
@@ -288,6 +300,9 @@ export default defineSchema({
     sentAt: v.optional(v.number()),
   }).index('by_profile', ['profileId']),
 
+  // What the coach could not do for someone, filed with report_gap and
+  // sent to the team in a weekly email. The text holds no personal
+  // details. The profile is kept only so deleting an account removes them.
   gaps: defineTable({
     profileId: v.id('profiles'),
     day: v.string(),

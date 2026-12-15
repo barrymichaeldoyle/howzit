@@ -21,6 +21,18 @@ async function purgeBatch(
   ctx: MutationCtx,
   profileId: Id<'profiles'>,
 ): Promise<boolean> {
+  // First, so an assistant loses access before anything else goes.
+  const tokens = await ctx.db
+    .query('accessTokens')
+    .withIndex('by_profile', (q) => q.eq('profileId', profileId))
+    .take(BATCH)
+  for (const token of tokens) {
+    await ctx.db.delete(token._id)
+  }
+  if (tokens.length > 0) {
+    return true
+  }
+
   const messages = await ctx.db
     .query('messages')
     .withIndex('by_profile', (q) => q.eq('profileId', profileId))

@@ -9,7 +9,9 @@
  */
 
 import type * as access from "../access.js";
+import type * as accessTokens from "../accessTokens.js";
 import type * as account from "../account.js";
+import type * as assistant from "../assistant.js";
 import type * as coach from "../coach.js";
 import type * as coachData from "../coachData.js";
 import type * as crons from "../crons.js";
@@ -25,6 +27,7 @@ import type * as health from "../health.js";
 import type * as http from "../http.js";
 import type * as lib_access from "../lib/access.js";
 import type * as lib_appIcon from "../lib/appIcon.js";
+import type * as lib_assistant from "../lib/assistant.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_chat from "../lib/chat.js";
 import type * as lib_coach from "../lib/coach.js";
@@ -47,6 +50,8 @@ import type * as lib_healthDay from "../lib/healthDay.js";
 import type * as lib_healthImport from "../lib/healthImport.js";
 import type * as lib_healthStore from "../lib/healthStore.js";
 import type * as lib_lift from "../lib/lift.js";
+import type * as lib_mcp from "../lib/mcp.js";
+import type * as lib_oauth from "../lib/oauth.js";
 import type * as lib_person from "../lib/person.js";
 import type * as lib_plan from "../lib/plan.js";
 import type * as lib_purchase from "../lib/purchase.js";
@@ -57,9 +62,11 @@ import type * as lib_rich from "../lib/rich.js";
 import type * as lib_stats from "../lib/stats.js";
 import type * as lib_svix from "../lib/svix.js";
 import type * as lib_targets from "../lib/targets.js";
+import type * as lib_tokens from "../lib/tokens.js";
 import type * as lib_voice from "../lib/voice.js";
 import type * as lifts from "../lifts.js";
 import type * as log from "../log.js";
+import type * as mcp from "../mcp.js";
 import type * as memories from "../memories.js";
 import type * as messages from "../messages.js";
 import type * as plans from "../plans.js";
@@ -76,7 +83,9 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   access: typeof access;
+  accessTokens: typeof accessTokens;
   account: typeof account;
+  assistant: typeof assistant;
   coach: typeof coach;
   coachData: typeof coachData;
   crons: typeof crons;
@@ -92,6 +101,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   "lib/access": typeof lib_access;
   "lib/appIcon": typeof lib_appIcon;
+  "lib/assistant": typeof lib_assistant;
   "lib/auth": typeof lib_auth;
   "lib/chat": typeof lib_chat;
   "lib/coach": typeof lib_coach;
@@ -114,6 +124,8 @@ declare const fullApi: ApiFromModules<{
   "lib/healthImport": typeof lib_healthImport;
   "lib/healthStore": typeof lib_healthStore;
   "lib/lift": typeof lib_lift;
+  "lib/mcp": typeof lib_mcp;
+  "lib/oauth": typeof lib_oauth;
   "lib/person": typeof lib_person;
   "lib/plan": typeof lib_plan;
   "lib/purchase": typeof lib_purchase;
@@ -124,9 +136,11 @@ declare const fullApi: ApiFromModules<{
   "lib/stats": typeof lib_stats;
   "lib/svix": typeof lib_svix;
   "lib/targets": typeof lib_targets;
+  "lib/tokens": typeof lib_tokens;
   "lib/voice": typeof lib_voice;
   lifts: typeof lifts;
   log: typeof log;
+  mcp: typeof mcp;
   memories: typeof memories;
   messages: typeof messages;
   plans: typeof plans;

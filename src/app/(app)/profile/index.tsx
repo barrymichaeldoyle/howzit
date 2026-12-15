@@ -362,6 +362,16 @@ export default function ProfileScreen() {
         />
       </SettingsGroup>
 
+      <SettingsGroup>
+        <SettingsRow
+          icon="sparkles"
+          hue="training"
+          label="AI assistants"
+          detail="Use Howzit from Claude or Grok"
+          onPress={() => router.push('/profile/assistants')}
+        />
+      </SettingsGroup>
+
       <SettingsGroup
         title="Account"
         {...(deleteError === null

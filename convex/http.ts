@@ -2,6 +2,13 @@ import { httpRouter } from 'convex/server'
 import { internal } from './_generated/api'
 import { httpAction } from './_generated/server'
 import { finishConnecting } from './garmin'
+import {
+  authorizationServer,
+  handleGet,
+  handleOptions,
+  handlePost,
+  protectedResource,
+} from './mcp'
 import { APP_ICON_PNG } from './lib/appIcon'
 import { purchaseChange } from './lib/purchase'
 import { readSvixHeaders, verifySvixSignature } from './lib/svix'
@@ -159,5 +166,26 @@ function deletedUserId(body: string): string | null {
   const { id } = data as { id?: unknown }
   return typeof id === 'string' ? id : null
 }
+
+// The MCP endpoint, which lets an AI assistant read and change someone's
+// log and plan. See "AI assistants" in the README.
+http.route({ path: '/mcp', method: 'POST', handler: handlePost })
+http.route({ path: '/mcp', method: 'GET', handler: handleGet })
+http.route({ path: '/mcp', method: 'OPTIONS', handler: handleOptions })
+
+// OAuth discovery. RFC 9728 puts the resource's own path after the
+// well-known prefix, and some clients only try the bare form, so both.
+for (const path of [
+  '/.well-known/oauth-protected-resource',
+  '/.well-known/oauth-protected-resource/mcp',
+]) {
+  http.route({ path, method: 'GET', handler: protectedResource })
+  http.route({ path, method: 'OPTIONS', handler: handleOptions })
+}
+http.route({
+  path: '/.well-known/oauth-authorization-server',
+  method: 'GET',
+  handler: authorizationServer,
+})
 
 export default http

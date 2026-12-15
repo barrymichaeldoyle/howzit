@@ -98,6 +98,7 @@ native code.
 | `CLERK_JWT_ISSUER_DOMAIN`           | set on Convex, not in `.env.local` |
 | `EXPO_PUBLIC_SENTRY_DSN`            | Sentry, project `howzit`, optional |
 | `ANTHROPIC_API_KEY`                 | set on Convex, not in `.env.local` |
+| `CLERK_SECRET_KEY`                  | set on Convex, for assistants      |
 
 `CLERK_JWT_ISSUER_DOMAIN` is the Clerk Frontend API URL. Set it with
 `npx convex env set CLERK_JWT_ISSUER_DOMAIN https://...`. Clerk also needs
@@ -568,6 +569,54 @@ npx convex env set IOS_UPDATE_URL <store or TestFlight link> --prod
   app carries on.
 - Builds 11 and earlier do not have the gate until they take the update
   that carries it. Builds 9 and earlier never will.
+
+## AI assistants (MCP)
+
+Howzit runs a [Model Context Protocol](https://modelcontextprotocol.io)
+server, so an assistant such as Claude or Grok can read someone's log and
+plan and change them. Profile, AI assistants shows the address, which is the
+deployment's `.convex.site` host with `/mcp` on the end.
+
+An assistant acts for one person. Its write tools are the coach's own:
+`runTool` in `convex/coach.ts` runs them for both, with the same checks, so
+an assistant can do what the coach can and nothing more. `ASSISTANT_TOOLS` in
+`convex/lib/assistant.ts` lists which. `report_gap` and `set_life_stage` are
+left out. Two tools are its own:
+
+- `get_context` returns the text the coach sees each turn: today's local
+  date, the person, their targets, today's log, the plan ahead, and every id
+  the other tools want.
+- `tell_coach` sends a message as if typed in the chat and waits up to 90
+  seconds for the reply. It shows in the chat and counts towards the daily
+  message limit.
+
+There are two ways in:
+
+- **OAuth.** Clients that support MCP's OAuth flow, such as Claude's custom
+  connectors, need only the address. A 401 points them at
+  `/.well-known/oauth-protected-resource/mcp`, which names Clerk as the
+  authorisation server. The endpoint asks Clerk's API whether the token is
+  good on every request, so `CLERK_SECRET_KEY` must be set on Convex. The
+  Clerk instance needs OAuth dynamic client registration turned on, and JWT
+  access tokens off, since the verify API wants opaque `oat_` tokens.
+- **Personal access tokens.** Made on the AI assistants screen and sent as
+  `Authorization: Bearer howzit_pat_...`. A token is shown once. Howzit keeps
+  its SHA-256 hash, its name, and when it was last used. Revoking one, or
+  deleting the account, stops it on the next request.
+
+Limits:
+
+- The server is stateless: no sessions, no server-sent events, no batches,
+  tools only. A `GET` is a 405.
+- The person's day comes from the time zone their phone last gave for
+  reminders. Without reminders on, it is the UTC day, which can be a day out
+  late in the evening.
+- Photos cannot be sent, and the assistant estimates energy and protein
+  itself unless it uses `tell_coach`.
+
+The protocol is in `convex/lib/mcp.ts`, with no Convex imports, and the
+endpoint in `convex/mcp.ts`. `convex/mcp.test.ts` covers sign-in, the tool
+list, logging on the person's own day, plans, revoking and deletion.
 
 ## Production
 

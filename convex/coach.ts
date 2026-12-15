@@ -6,6 +6,7 @@ import type { Id } from './_generated/dataModel'
 import { internalAction, type ActionCtx } from './_generated/server'
 import {
   buildContext,
+  type ContextInput,
   parseEntryInput,
   parseEventInput,
   parseFlag,
@@ -61,11 +62,12 @@ const IMAGE_TYPES = [
 ] as const
 const CHUNK = 0x8000
 
-type Scope = {
+export type Scope = {
   profileId: Id<'profiles'>
   day: string
-  // The reply being written, so what it logs can be shown under it.
-  replyId: Id<'messages'>
+  // The reply being written, so what it logs can be shown under it. An
+  // assistant calling through `mcp.ts` has none.
+  replyId?: Id<'messages'>
 }
 
 function toBase64(bytes: Uint8Array): string {
@@ -97,24 +99,55 @@ async function imageBlock(
   }
 }
 
-async function runTool(
+/**
+ * What the coach is told about the person on every turn. `mcp.ts` gives an
+ * assistant the same, so both see the ids the tools want.
+ */
+export function contextText(
+  state: Omit<ContextInput, 'day' | 'localTime'>,
+  day: string,
+  localTime: string,
+): string {
+  return buildContext({
+    day,
+    localTime,
+    energyUnit: state.energyUnit,
+    person: state.person,
+    targets: state.targets,
+    todayTarget: state.todayTarget,
+    memories: state.memories,
+    today: state.today,
+    yesterday: state.yesterday,
+    week: state.week,
+    weights: state.weights,
+    plans: state.plans,
+    routines: state.routines,
+    events: state.events,
+    lifts: state.lifts,
+    health: state.health,
+    daysLogged: state.daysLogged,
+  })
+}
+
+export async function runTool(
   ctx: ActionCtx,
   scope: Scope,
   name: string,
   input: unknown,
 ): Promise<string> {
-  const { profileId, day: today, replyId } = scope
+  const { profileId, day: today } = scope
+  const reply = scope.replyId === undefined ? {} : { replyId: scope.replyId }
   switch (name) {
     case 'log_food':
       return await ctx.runMutation(internal.coachData.logFood, {
         profileId,
-        replyId,
+        ...reply,
         ...parseEntryInput(input, today),
       })
     case 'update_entry':
       return await ctx.runMutation(internal.coachData.updateEntry, {
         profileId,
-        replyId,
+        ...reply,
         entryId: parseTextField(input, 'entry_id'),
         ...parseEntryInput(input, today),
       })
@@ -126,7 +159,7 @@ async function runTool(
     case 'log_workout':
       return await ctx.runMutation(internal.coachData.logWorkout, {
         profileId,
-        replyId,
+        ...reply,
         ...parseWorkoutInput(input, today),
       })
     case 'delete_workout':
@@ -147,7 +180,7 @@ async function runTool(
     case 'log_weight':
       return await ctx.runMutation(internal.coachData.logWeight, {
         profileId,
-        replyId,
+        ...reply,
         ...parseWeightInput(input, today),
       })
     case 'set_targets':
@@ -186,7 +219,7 @@ async function runTool(
     case 'add_plan':
       return await ctx.runMutation(internal.coachData.addPlan, {
         profileId,
-        replyId,
+        ...reply,
         ...parsePlanInput(input, today),
       })
     case 'remove_plan':
@@ -228,7 +261,7 @@ async function runTool(
     case 'complete_plan':
       return await ctx.runMutation(internal.coachData.completePlan, {
         profileId,
-        replyId,
+        ...reply,
         planId: parseTextField(input, 'plan_id'),
         log: parseFlag(input, 'log'),
         today,
@@ -330,25 +363,7 @@ export const reply = internalAction({
       const content: ContentBlockParam[] = [
         {
           type: 'text',
-          text: buildContext({
-            day: args.day,
-            localTime: args.localTime,
-            energyUnit: state.energyUnit,
-            person: state.person,
-            targets: state.targets,
-            todayTarget: state.todayTarget,
-            memories: state.memories,
-            today: state.today,
-            yesterday: state.yesterday,
-            week: state.week,
-            weights: state.weights,
-            plans: state.plans,
-            routines: state.routines,
-            events: state.events,
-            lifts: state.lifts,
-            health: state.health,
-            daysLogged: state.daysLogged,
-          }),
+          text: contextText(state, args.day, args.localTime),
         },
       ]
       for (const message of unanswered) {
