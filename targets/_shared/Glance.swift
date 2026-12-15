@@ -85,9 +85,9 @@ extension Glance {
   /// "1,240 kcal left", "On target" or "120 kcal over".
   var energyLine: String {
     switch energy {
-    case .left(let value): return "\(value.formatted()) \(unitLabel) left"
+    case .left(let value): return "\(value.formatted(.number.grouping(.never))) \(unitLabel) left"
     case .onTarget: return "On target"
-    case .over(let value): return "\(value.formatted()) \(unitLabel) over"
+    case .over(let value): return "\(value.formatted(.number.grouping(.never))) \(unitLabel) over"
     case nil: return "No target yet"
     }
   }
@@ -95,8 +95,8 @@ extension Glance {
   /// The big figure: what is left, or nothing when the day is on target.
   var energyFigure: String {
     switch energy {
-    case .left(let value): return value.formatted()
-    case .over(let value): return "+\(value.formatted())"
+    case .left(let value): return value.formatted(.number.grouping(.never))
+    case .over(let value): return "+\(value.formatted(.number.grouping(.never)))"
     case .onTarget: return "✓"
     case nil: return "–"
     }

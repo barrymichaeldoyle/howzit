@@ -76,7 +76,7 @@ extension Glance {
   /// Grams of protein left, or a tick once the target is met.
   var proteinFigure: String? {
     guard let left = proteinLeft else { return nil }
-    return left == 0 ? "✓" : left.formatted()
+    return left == 0 ? "✓" : left.formatted(.number.grouping(.never))
   }
 
   var proteinCaption: String {
@@ -92,6 +92,6 @@ extension Glance {
   /// What the energy ring counts towards, in the person's unit.
   var targetLine: String? {
     guard let target else { return nil }
-    return "of \(amount(target.energyKj).formatted()) \(unitLabel)"
+    return "of \(amount(target.energyKj).formatted(.number.grouping(.never))) \(unitLabel)"
   }
 }
