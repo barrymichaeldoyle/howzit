@@ -25,7 +25,7 @@ import { LifestylePrompt } from '@/components/lifestyle-prompt'
 import { offersLifestyle } from '@/convex/lib/person'
 import { HealthTiles } from '@/components/health-tiles'
 import { explainBlocked } from '@/components/reminders-card'
-import { PlannedSwatch, Ring } from '@/components/ring'
+import { Ring } from '@/components/ring'
 import { Screen } from '@/components/screen'
 import { ThemedText } from '@/components/themed-text'
 import { WinsCard } from '@/components/wins'
@@ -69,18 +69,18 @@ type GaugeProps = {
   target: number | undefined
   unit: string
   color: ThemeColor
-  // What the meals still planned for the day add, shown as a faded arc.
+  // What the meals still planned for the day add. Said in words under the
+  // ring, never drawn on it, so the ring only ever shows food eaten.
   planned?: number | undefined
   // The span around the target that counts as on target, when there is one.
   range?: { min: number; max: number } | undefined
 }
 
 /**
- * A ring showing how much of a daily target is used. The one large figure
- * is what is left, since that is what the person acts on. A single quiet
- * line under it says what is eaten and planned. Meals still planned show
- * as a faded arc past the fill. With a range, a day inside it reads as on
- * target, and "over" counts from the top of the range.
+ * A ring showing how much of a daily target is eaten. The large figure is
+ * eaten out of the target. Meals still planned are only ever words under
+ * it: drawn on the ring they read as food already eaten. With a range, a
+ * day inside it reads as on target, and "over" counts from the top of it.
  */
 function Gauge({
   label,
@@ -95,42 +95,25 @@ function Gauge({
   const theme = useTheme()
   const ate = Math.round(eaten)
   const ahead = Math.round(planned)
-  const state =
-    target === undefined
-      ? ('none' as const)
-      : range !== undefined && eaten >= range.min && eaten <= range.max
-        ? ('on' as const)
-        : eaten > (range?.max ?? target)
-          ? ('over' as const)
-          : ('under' as const)
-  const over = Math.round(eaten - (range?.max ?? target ?? 0))
-  const left = Math.round((target ?? 0) - eaten)
-  // The large figure is eaten out of the target, which already says how
-  // far along the day is. The quiet line under it only adds what the
-  // figure cannot: meals planned, being on target, or being over.
-  const status =
-    state === 'on' ? 'on target' : state === 'over' ? `${over} over` : undefined
-  const line = [
-    ...(ahead > 0 ? [`${ahead} planned`] : []),
-    ...(status === undefined ? [] : [status]),
-  ].join(', ')
-  const quiet = line.charAt(0).toUpperCase() + line.slice(1)
+  // The quiet line adds only what the figure cannot: being on target or
+  // over, and where the day ends if the plan is eaten too.
+  const status = standing(eaten, target, range)
+  const withIt = ahead > 0 ? standing(eaten + planned, target, range) : ''
   return (
     <View
       style={styles.gauge}
       accessible
       accessibilityLabel={[
-        `${label}: ${ate}${target === undefined ? '' : ` of ${Math.round(target)}`} ${unit}`,
-        ...(state === 'under' ? [`${left} left`] : []),
-        ...(status === undefined ? [] : [status]),
+        `${label}: ${ate}${target === undefined ? '' : ` of ${Math.round(target)}`} ${unit} eaten`,
+        ...(status === '' ? [] : [status]),
         ...(ahead > 0 ? [`${ahead} more planned`] : []),
+        ...(withIt === '' ? [] : [`with it, ${withIt}`]),
       ].join(', ')}
     >
       <Ring
         size={132}
         stroke={14}
         progress={target === undefined ? 0 : eaten / target}
-        planned={target === undefined ? 0 : (eaten + planned) / target}
         color={theme[color]}
       >
         <View
@@ -158,20 +141,60 @@ function Gauge({
             : ` / ${Math.round(target)} ${unit}`}
         </ThemedText>
       </ThemedText>
-      {quiet !== '' && (
+      {ahead > 0 ? (
         <View style={styles.quiet}>
-          {ahead > 0 && <PlannedSwatch color={theme[color]} />}
+          <View style={[styles.plan, { borderColor: theme.separator }]}>
+            <ThemedText type="small" themeColor="textSecondary" numeric>
+              {`+ ${ahead} planned`}
+            </ThemedText>
+          </View>
+          {withIt !== '' && (
+            <ThemedText
+              type="small"
+              themeColor="textSecondary"
+              style={styles.centred}
+            >
+              {`With it: ${withIt}`}
+            </ThemedText>
+          )}
+        </View>
+      ) : (
+        // Under the target, the figure already says how much is left.
+        status !== '' &&
+        !status.endsWith('left') && (
           <ThemedText
             type="small"
             themeColor="textSecondary"
             style={styles.centred}
           >
-            {quiet}
+            {status.charAt(0).toUpperCase() + status.slice(1)}
           </ThemedText>
-        </View>
+        )
       )}
     </View>
   )
+}
+
+/**
+ * Where an amount leaves the day against its target: "on target", "N
+ * over", or "N left". Empty with no target.
+ */
+function standing(
+  amount: number,
+  target: number | undefined,
+  range: { min: number; max: number } | undefined,
+): string {
+  if (target === undefined) {
+    return ''
+  }
+  const top = range?.max ?? target
+  if (range !== undefined && amount >= range.min && amount <= range.max) {
+    return 'on target'
+  }
+  if (amount > top) {
+    return `${Math.round(amount - top)} over`
+  }
+  return `${Math.round(target - amount)} left`
 }
 
 // How far ahead the screen goes, to show what is planned.
@@ -910,11 +933,12 @@ const styles = StyleSheet.create({
   // Equal halves, so a long caption wraps inside its own column.
   gauge: { alignItems: 'center', gap: Spacing.one, flex: 1 },
   centred: { textAlign: 'center' },
-  quiet: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.one + 2,
+  quiet: { alignItems: 'center', gap: Spacing.one },
+  plan: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 999,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: 1,
   },
   dayKind: { textAlign: 'center', marginTop: -Spacing.one },
   // The centre of the ring, a raised disc holding the icon.

@@ -8,7 +8,7 @@ import {
   CardRow,
   ChatCard,
 } from '@/components/chat-card'
-import { PlannedSwatch, Ring } from '@/components/ring'
+import { Ring } from '@/components/ring'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
 import type { Id } from '@/convex/_generated/dataModel'
@@ -143,8 +143,8 @@ function DaySoFar({ today, unit }: { today: string; unit: EnergyUnit }) {
   const theme = useTheme()
   const day = useDay(today)
   const profile = useProfile()
-  // Meals planned for later today, drawn dashed as on Today, so the two
-  // screens agree about what is eaten and what is only planned.
+  // Meals planned for later today, in words beside the figure as on Today.
+  // The ring shows only what is eaten.
   const still = openMeals(usePlans(today, 1)?.[0]?.plans ?? [])
   const energyTarget = day?.target?.energyKj ?? profile?.targetEnergyKj
   const proteinTarget = profile?.targetProteinG
@@ -160,19 +160,19 @@ function DaySoFar({ today, unit }: { today: string; unit: EnergyUnit }) {
   const protein = `${Math.round(day.proteinG)} of ${Math.round(proteinTarget)} g`
   const energyAhead =
     still.energyKj > 0
-      ? `${formatEnergy(still.energyKj, unit).split(' ')[0] ?? ''} planned`
+      ? `+ ${formatEnergy(still.energyKj, unit).split(' ')[0] ?? ''} planned`
       : null
   const proteinAhead =
-    still.proteinG > 0 ? `${Math.round(still.proteinG)} planned` : null
+    still.proteinG > 0 ? `+ ${Math.round(still.proteinG)} g planned` : null
   return (
     <View
       style={[styles.day, { borderTopColor: theme.separator }]}
       accessible
       accessibilityLabel={[
         `Today so far: ${energy}`,
-        ...(energyAhead === null ? [] : [`${energyAhead} more`]),
+        ...(energyAhead === null ? [] : [`${energyAhead.slice(2)} more`]),
         `${protein} protein`,
-        ...(proteinAhead === null ? [] : [`${proteinAhead} more`]),
+        ...(proteinAhead === null ? [] : [`${proteinAhead.slice(2)} more`]),
       ].join(', ')}
     >
       <ThemedText type="small" themeColor="textSecondary">
@@ -184,20 +184,18 @@ function DaySoFar({ today, unit }: { today: string; unit: EnergyUnit }) {
             size={34}
             stroke={6}
             progress={day.energyKj / energyTarget}
-            planned={(day.energyKj + still.energyKj) / energyTarget}
             color={theme.energy}
           />
-          <Figures text={energy} ahead={energyAhead} color={theme.energy} />
+          <Figures text={energy} ahead={energyAhead} />
         </View>
         <View style={styles.meter}>
           <Ring
             size={34}
             stroke={6}
             progress={day.proteinG / proteinTarget}
-            planned={(day.proteinG + still.proteinG) / proteinTarget}
             color={theme.protein}
           />
-          <Figures text={protein} ahead={proteinAhead} color={theme.protein} />
+          <Figures text={protein} ahead={proteinAhead} />
         </View>
       </View>
     </View>
@@ -205,34 +203,22 @@ function DaySoFar({ today, unit }: { today: string; unit: EnergyUnit }) {
 }
 
 /** A small ring's figure, with what is planned under it when anything is. */
-function Figures({
-  text,
-  ahead,
-  color,
-}: {
-  text: string
-  ahead: string | null
-  color: string
-}) {
+function Figures({ text, ahead }: { text: string; ahead: string | null }) {
   return (
     <View style={styles.figure}>
       <ThemedText type="small" numeric>
         {text}
       </ThemedText>
       {ahead !== null && (
-        <View style={styles.ahead}>
-          <PlannedSwatch color={color} />
-          <ThemedText type="small" themeColor="textSecondary" numeric>
-            {ahead}
-          </ThemedText>
-        </View>
+        <ThemedText type="small" themeColor="textSecondary" numeric>
+          {ahead}
+        </ThemedText>
       )}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  ahead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   day: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: Spacing.two,
