@@ -21,6 +21,7 @@ import type * as gaps from "../gaps.js";
 import type * as health from "../health.js";
 import type * as http from "../http.js";
 import type * as lib_access from "../lib/access.js";
+import type * as lib_appIcon from "../lib/appIcon.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_chat from "../lib/chat.js";
 import type * as lib_coach from "../lib/coach.js";
@@ -79,6 +80,7 @@ declare const fullApi: ApiFromModules<{
   health: typeof health;
   http: typeof http;
   "lib/access": typeof lib_access;
+  "lib/appIcon": typeof lib_appIcon;
   "lib/auth": typeof lib_auth;
   "lib/chat": typeof lib_chat;
   "lib/coach": typeof lib_coach;

@@ -1,10 +1,28 @@
 import { httpRouter } from 'convex/server'
 import { internal } from './_generated/api'
 import { httpAction } from './_generated/server'
+import { APP_ICON_PNG } from './lib/appIcon'
 import { purchaseChange } from './lib/purchase'
 import { readSvixHeaders, verifySvixSignature } from './lib/svix'
 
 const http = httpRouter()
+
+// The icon Garmin shows when someone connects their account to Howzit.
+http.route({
+  path: '/garmin/icon.png',
+  method: 'GET',
+  handler: httpAction(async () => {
+    const bytes = Uint8Array.from(atob(APP_ICON_PNG), (char) =>
+      char.charCodeAt(0),
+    )
+    return new Response(bytes, {
+      headers: {
+        'Content-Type': 'image/png',
+        'Cache-Control': 'public, max-age=86400',
+      },
+    })
+  }),
+})
 
 // RevenueCat calls this when a subscription starts, renews or ends. It
 // sends the secret set in its dashboard as the Authorization header.
