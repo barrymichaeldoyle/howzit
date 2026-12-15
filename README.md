@@ -519,8 +519,11 @@ reaches installed apps without a new build:
 pnpm ship:update "Fix the summary line for kcal users"
 ```
 
-- The app downloads an update in the background on launch and runs it on
-  the next cold start, so a change can take two launches to show.
+- On launch the app waits up to 3 seconds (`fallbackToCacheTimeout` in
+  `app.json`) for a newer update and starts on it. A slower download
+  finishes in the background and runs on the next cold start. Builds 11
+  and earlier do not wait, so a fresh install of one first shows the code
+  it was built with.
 - `runtimeVersion` uses the `fingerprint` policy. An update only reaches
   builds whose native code matches the project it was published from.
   After a native change (a new native package, a plugin, an entitlement,

@@ -36,7 +36,9 @@
       "permissions": ["android.permission.RECORD_AUDIO"]
     },
     "updates": {
-      "url": "https://u.expo.dev/6fec771b-beb1-4e51-b9ae-4c2b3597c8d6"
+      "url": "https://u.expo.dev/6fec771b-beb1-4e51-b9ae-4c2b3597c8d6",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 3000
     },
     "plugins": [
       "expo-router",
