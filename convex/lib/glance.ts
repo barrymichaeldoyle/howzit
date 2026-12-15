@@ -25,6 +25,17 @@ export type Glance = {
   } | null
 }
 
+/**
+ * A reply as plain lines for the watch, which shows text as it is: list
+ * markers become bullets and quote and heading markers go.
+ */
+export function watchText(text: string): string {
+  return plainText(text)
+    .replace(/^#+\s*/gm, '')
+    .replace(/^>\s?/gm, '')
+    .replace(/^[-*]\s+/gm, '• ')
+}
+
 /** Today's figures for the home screen widgets and the watch. */
 export function glanceOf(input: {
   day: string
@@ -47,7 +58,7 @@ export function glanceOf(input: {
         : newest,
     null,
   )
-  const text = input.latest === null ? '' : plainText(input.latest.text)
+  const text = input.latest === null ? '' : watchText(input.latest.text)
   return {
     day: input.day,
     unit: input.unit,

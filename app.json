@@ -9,6 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "health.howzit.app",
+      "appleTeamId": "LBZ6C9H52C",
       "associatedDomains": [
         "webcredentials:clerk.howzit.barrymichaeldoyle.com"
       ],
