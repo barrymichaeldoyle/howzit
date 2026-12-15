@@ -311,7 +311,10 @@ export const protectedResource = httpAction(async (_ctx, request) => {
     resource_name: 'Howzit',
     authorization_servers: issuer ? [issuer] : [],
     bearer_methods_supported: ['header'],
-    scopes_supported: ['profile', 'email'],
+    // offline_access asks Clerk for a refresh token. Without it the
+    // assistant drops the connection when the access token expires and
+    // the person has to connect again.
+    scopes_supported: ['profile', 'email', 'offline_access'],
   })
 })
 
