@@ -7,6 +7,7 @@ export type IconName =
   | 'stop'
   | 'send'
   | 'plus'
+  | 'minus'
   | 'back'
   | 'forward'
   | 'check'
@@ -42,6 +43,7 @@ const SF_SYMBOLS: Record<IconName, SFSymbol> = {
   stop: 'stop.fill',
   send: 'arrow.up',
   plus: 'plus',
+  minus: 'minus',
   back: 'chevron.left',
   forward: 'chevron.right',
   check: 'checkmark',
@@ -123,6 +125,7 @@ function DrawnIcon({ name, color, size = 24 }: IconProps) {
           <Line x1={5} y1={12} x2={19} y2={12} {...line} />
         </>
       )}
+      {name === 'minus' && <Line x1={5} y1={12} x2={19} y2={12} {...line} />}
       {name === 'back' && <Polyline points="15,18 9,12 15,6" {...line} />}
       {name === 'forward' && <Polyline points="9,18 15,12 9,6" {...line} />}
       {name === 'check' && <Polyline points="5,12.5 10,17.5 19,7" {...line} />}

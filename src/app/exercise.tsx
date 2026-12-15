@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router'
 import { Linking, ScrollView, StyleSheet, View } from 'react-native'
 import { BodyMap } from '@/components/body-map'
+import { ExerciseArt } from '@/components/exercise-art'
 import { Button } from '@/components/button'
 import { LineChart } from '@/components/line-chart'
 import { ThemedText } from '@/components/themed-text'
@@ -81,6 +82,7 @@ export default function ExerciseScreen() {
             <ThemedText type="heading" accessibilityRole="header">
               How to do it
             </ThemedText>
+            <ExerciseArt id={exercise.id} name={title} />
             {exercise.cues.map((cue, index) => (
               <View key={cue} style={styles.cue}>
                 <View
@@ -115,8 +117,9 @@ export default function ExerciseScreen() {
         </ThemedText>
         {lifts !== undefined && sessions.length === 0 && (
           <ThemedText themeColor="textSecondary">
-            After a session, tell the coach what you lifted, such as “
-            {title.toLowerCase()} 40 kg, 10, 10, 8”, and it shows here.
+            Tick your sets off when you start a planned session, or tell the
+            coach what you lifted, such as “{title.toLowerCase()} 40 kg, 10, 10,
+            8”, and it shows here.
           </ThemedText>
         )}
         {history !== undefined && (

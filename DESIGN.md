@@ -515,6 +515,21 @@ screen rather than a new tab.
 - **Exercise sheet**: the map for that exercise, "Works" and "Helps",
   numbered cues, a link to videos, then the person's best weight, a line
   of the heaviest set in each session and every session listed.
+- **Gym mode** (`app/gym.tsx`): "Start session" on the session sheet,
+  for a plan due today or earlier. A full-screen view with the elapsed
+  time, a card per exercise with a weight stepper and a row per set
+  (reps stepper and a tick). Weights and reps start from the plan's line
+  ("4 x 8 at 60 kg"), then the last session, then three sets of ten.
+  Ticking a set starts a rest timer pinned to the bottom, from the line's
+  rest or 90 seconds, with "+15 s" and "Skip", a haptic at zero and a
+  notification if the phone is in a pocket. Finish saves the ticked sets
+  as lifts, ticks the plan off and logs the real minutes. Swiping down
+  is off so a session cannot be lost by accident. The in-progress
+  session lives in memory only, so closing the app loses it.
+- **Drawings**: 25 exercises have Everkinetic start and finish drawings
+  (CC BY-SA 3.0, via wger), bundled in `assets/exercises` so they work
+  without signal. They cross-fade on a white card, or sit side by side
+  with Reduce Motion on, with the credit under them.
 - **Strength card** on Progress, after Training: sessions this week, the
   sets and the muscles that got most, this week's map, then each
   exercise with its latest sets. Hidden until something is lifted.

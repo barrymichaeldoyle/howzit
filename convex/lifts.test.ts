@@ -1,0 +1,98 @@
+import { convexTest } from 'convex-test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Id } from './_generated/dataModel'
+import { api, internal } from './_generated/api'
+import schema from './schema'
+import { modules } from './test.setup'
+
+const barry = { tokenIdentifier: 'https://clerk.test|barry' }
+const today = '2026-12-15'
+const gym = {
+  kind: 'workout' as const,
+  title: 'Gym, legs',
+  details: '1. Leg press: 4 x 8 at 60 kg\n2. Romanian deadlift: 3 x 10',
+  minutes: 60,
+  energyKj: 1200,
+  proteinG: 0,
+}
+
+async function setUp() {
+  const t = convexTest(schema, modules)
+  const asBarry = t.withIdentity(barry)
+  const profileId = await asBarry.mutation(api.profiles.ensure)
+  const added = await t.mutation(internal.coachData.addPlan, {
+    profileId,
+    day: today,
+    ...gym,
+  })
+  const planId = added.replace(/^.*id /, '').replace('.', '') as Id<'plans'>
+  return { t, asBarry, planId }
+}
+
+describe('lifts.finishSession', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-15T10:00:00Z'))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('saves the sets, ticks the plan and logs the real minutes', async () => {
+    const { t, asBarry, planId } = await setUp()
+    await asBarry.mutation(api.lifts.finishSession, {
+      today,
+      planId,
+      minutes: 45,
+      lifts: [
+        { exercise: 'Leg press', weightKg: 60, reps: [8, 8, 8, 7] },
+        { exercise: 'Romanian deadlift', weightKg: 30, reps: [10, 10] },
+      ],
+    })
+    const history = await asBarry.query(api.lifts.history, {})
+    expect(history.map((lift) => lift.exercise).toSorted()).toEqual([
+      'Leg press',
+      'Romanian deadlift',
+    ])
+    expect((await asBarry.query(api.plans.get, { planId }))?.done).toBe(true)
+    const workouts = await t.run((ctx) => ctx.db.query('workouts').collect())
+    expect(workouts).toMatchObject([{ day: today, minutes: 45, energyKj: 900 }])
+  })
+
+  it('replaces an exercise already logged that day, not doubling it', async () => {
+    const { asBarry, planId } = await setUp()
+    const finish = (reps: number[]) =>
+      asBarry.mutation(api.lifts.finishSession, {
+        today,
+        planId,
+        minutes: 30,
+        lifts: [{ exercise: 'Leg press', weightKg: 60, reps }],
+      })
+    await finish([8])
+    await finish([8, 8])
+    const history = await asBarry.query(api.lifts.history, {})
+    expect(history).toMatchObject([{ reps: [8, 8] }])
+  })
+
+  it('refuses nonsense sets and another person’s plan', async () => {
+    const { t, asBarry, planId } = await setUp()
+    await expect(
+      asBarry.mutation(api.lifts.finishSession, {
+        today,
+        planId,
+        minutes: 30,
+        lifts: [{ exercise: 'Leg press', weightKg: -5, reps: [8] }],
+      }),
+    ).rejects.toThrow('Check the sets')
+    const someone = t.withIdentity({ tokenIdentifier: 'https://clerk.test|x' })
+    await someone.mutation(api.profiles.ensure)
+    await expect(
+      someone.mutation(api.lifts.finishSession, {
+        today,
+        planId,
+        minutes: 30,
+        lifts: [],
+      }),
+    ).rejects.toThrow('not in your plan')
+  })
+})

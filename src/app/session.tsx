@@ -14,6 +14,7 @@ import {
   type SessionLine,
 } from '@/convex/lib/exercises'
 import { usePlan, useRemovePlan } from '@/hooks/use-plans'
+import { useToday } from '@/hooks/use-today'
 import { useTheme } from '@/hooks/use-theme'
 import { dayLabel } from '@/lib/format'
 import { loadOf, plannedSets } from '@/lib/strength'
@@ -29,6 +30,7 @@ export default function SessionScreen() {
   const plan = usePlan(planId)
   const remove = useRemovePlan()
   const [picked, setPicked] = useState<number | null>(null)
+  const today = useToday()
 
   if (plan === undefined) {
     return null
@@ -60,6 +62,8 @@ export default function SessionScreen() {
   ]
     .filter((part) => part !== null)
     .join(' · ')
+
+  const canStart = !plan.done && known.length > 0 && plan.day <= today
 
   const confirmRemove = () => {
     Alert.alert(
@@ -120,6 +124,16 @@ export default function SessionScreen() {
         </ThemedText>
         <ThemedText themeColor="textSecondary">{when}</ThemedText>
       </View>
+
+      {canStart && (
+        <Button
+          label="Start session"
+          accessibilityHint="Tick off each set as you go, with a rest timer"
+          onPress={() =>
+            router.push({ pathname: '/gym', params: { planId: plan._id } })
+          }
+        />
+      )}
 
       {known.length > 0 && (
         <>

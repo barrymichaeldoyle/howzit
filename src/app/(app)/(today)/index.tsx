@@ -731,11 +731,25 @@ export default function TodayScreen() {
                       hue: theme.training,
                       title: lift.exercise,
                       detail: liftText(lift),
-                      hint: 'Removes this exercise after asking',
+                      hint: 'Shows the exercise, or removes it',
                       onPress: () =>
-                        confirmRemove(lift.exercise, () =>
-                          removeLift({ liftId: lift._id }),
-                        ),
+                        Alert.alert(lift.exercise, liftText(lift), [
+                          {
+                            text: 'How to do it, and your sets',
+                            onPress: () =>
+                              router.push({
+                                pathname: '/exercise',
+                                params: { name: lift.exercise },
+                              }),
+                          },
+                          {
+                            text: 'Remove',
+                            style: 'destructive',
+                            onPress: () =>
+                              void removeLift({ liftId: lift._id }),
+                          },
+                          { text: 'Cancel', style: 'cancel' },
+                        ]),
                     })),
                     ...(day.weightKg === null
                       ? []

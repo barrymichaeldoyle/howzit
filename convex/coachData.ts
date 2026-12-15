@@ -8,7 +8,6 @@ import {
   type QueryCtx,
 } from './_generated/server'
 import { daysEnding, shiftDay } from './lib/day'
-import { liftText } from './lib/coach'
 import { formatEnergy } from './lib/energy'
 import { EVENT_RECOVERY_DAYS, MAX_EVENTS } from './lib/event'
 import { gapKind, MAX_GAPS_PER_WEEK } from './lib/gap'
@@ -32,6 +31,7 @@ import {
 } from './lib/plan'
 import { dayTargetOf, trainingOn } from './lib/dayEnergy'
 import { refreshDay } from './lib/stats'
+import { saveLift } from './lib/lift'
 import { targetsProblem } from './lib/targets'
 import { countedReplies } from './access'
 import { allowance, planOf } from './lib/access'
@@ -66,7 +66,6 @@ const entryFields = {
 
 // How far back the coach sees strength exercises, to say what last time was.
 const LIFT_DAYS = 42
-const MAX_LIFTS_PER_DAY = 40
 
 async function dayEntries(
   ctx: QueryCtx,
@@ -507,28 +506,11 @@ export const logLift = internalMutation({
     weightKg: v.number(),
     reps: v.array(v.number()),
   },
-  handler: async (ctx, { profileId, day, exercise, weightKg, reps }) => {
+  handler: async (ctx, { profileId, day, ...lift }) => {
     if (await gone(ctx, profileId)) {
       return GONE
     }
-    const today = await ctx.db
-      .query('lifts')
-      .withIndex('by_profile_and_day', (q) =>
-        q.eq('profileId', profileId).eq('day', day),
-      )
-      .take(MAX_LIFTS_PER_DAY)
-    const same = today.find(
-      (lift) => lift.exercise.toLowerCase() === exercise.toLowerCase(),
-    )
-    if (same !== undefined) {
-      await ctx.db.patch(same._id, { exercise, weightKg, reps })
-      return `Replaced. ${exercise} now reads ${liftText({ weightKg, reps })}.`
-    }
-    if (today.length >= MAX_LIFTS_PER_DAY) {
-      return `Not saved. ${day} already has ${MAX_LIFTS_PER_DAY} exercises.`
-    }
-    await ctx.db.insert('lifts', { profileId, day, exercise, weightKg, reps })
-    return `Saved: ${exercise}, ${liftText({ weightKg, reps })}.`
+    return await saveLift(ctx, profileId, day, lift)
   },
 })
 
