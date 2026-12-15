@@ -36,7 +36,7 @@ import { Spacing } from '@/constants/theme'
 import { daysBetween, shiftDay } from '@/convex/lib/day'
 import { countdown } from '@/convex/lib/event'
 import { LOAD_TEXT } from '@/convex/lib/dayTarget'
-import { dayWins } from '@/convex/lib/game'
+import { dayWins, WIN_KEYS } from '@/convex/lib/game'
 import { isEvening } from '@/convex/lib/greeting'
 import { liftText } from '@/convex/lib/coach'
 import { bodyWeightText, unitOf } from '@/convex/lib/weight'
@@ -933,7 +933,13 @@ export default function TodayScreen() {
           </View>
         )}
 
-      {wins !== null && !future && <WinsCard wins={wins} live={back === 0} />}
+      {wins !== null &&
+        !future &&
+        // An empty row is something to fill in the morning, and a telling
+        // off once the day is over, so it only shows then with a win in it.
+        (WIN_KEYS.some((key) => wins[key]) || (back === 0 && !lookAhead)) && (
+          <WinsCard wins={wins} live={back === 0} />
+        )}
     </Screen>
   )
 }
