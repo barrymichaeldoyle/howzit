@@ -28,6 +28,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { Button } from '@/components/button'
 import { Card } from '@/components/card'
 import { Field } from '@/components/field'
+import { askGarminConsent } from '@/components/garmin-card'
 import { Icon, type IconName } from '@/components/icon'
 import { Option } from '@/components/option'
 import { ThemedText } from '@/components/themed-text'
@@ -74,6 +75,7 @@ import {
   useProfile,
   useUpdateDetails,
 } from '@/hooks/use-profile'
+import { useConnectGarmin, useGarminStatus } from '@/hooks/use-garmin'
 import { useConnectHealth } from '@/hooks/use-health'
 import { useTheme } from '@/hooks/use-theme'
 import {
@@ -342,14 +344,14 @@ const HEALTH_READS: { icon: IconName; label: string; detail: string }[] = [
     icon: 'pulse',
     label: 'Your details',
     detail:
-      'Weight, height, date of birth and sex, to fill in the next questions',
+      'From Apple Health: weight, height, date of birth and sex, to fill in the next questions',
   },
 ]
 
 const TITLES: Record<Step, string> = {
   welcome: 'Howzit',
   name: 'What should I call you?',
-  health: 'Connect Apple Health?',
+  health: 'Connect your health data?',
   goal: 'Where should your weight go?',
   focus: 'Training for anything?',
   sex: 'What is your sex?',
@@ -535,7 +537,9 @@ function Questions({
   const completeOnboarding = useCompleteOnboarding()
   const updateDetails = useUpdateDetails()
   const connectHealth = useConnectHealth()
-  // Android, or an iPad without Health, is never asked.
+  const garmin = useGarminStatus()
+  const connectGarmin = useConnectGarmin()
+  // Android, or an iPad without Health, is offered Garmin alone.
   const [offersHealth] = useState(() => !editing && healthAvailable())
 
   const [year] = useState(() => new Date().getFullYear())
@@ -611,8 +615,9 @@ function Questions({
   const everyStep: Step[] = [
     ...(editing ? [] : (['welcome'] as const)),
     'name',
-    // Before the questions it can answer.
-    ...(offersHealth ? (['health'] as const) : []),
+    // Every source the phone can connect, before the questions Apple
+    // Health can answer.
+    ...(editing ? [] : (['health'] as const)),
     'sex',
     'age',
     'body',
@@ -765,12 +770,35 @@ function Questions({
       }
       set({ ...change, fromHealth: filled })
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-      go(steps[index + 1] ?? 'summary')
     } catch (caught) {
       setError(
         problemText(
           caught,
           'Apple Health did not connect. You can try again later in Profile.',
+        ),
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const connectWatch = async () => {
+    setSaving(true)
+    setError(null)
+    try {
+      const result = await connectGarmin()
+      if (result === 'connected') {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+      } else if (result === 'failed') {
+        setError(
+          'Garmin did not finish connecting. You can try again later in Profile.',
+        )
+      }
+    } catch (caught) {
+      setError(
+        problemText(
+          caught,
+          'Garmin did not connect. You can try again later in Profile.',
         ),
       )
     } finally {
@@ -1000,6 +1028,32 @@ function Questions({
     case 'health':
       body = (
         <>
+          <Card style={styles.sources}>
+            {offersHealth && (
+              <Source
+                icon="heart"
+                label="Apple Health"
+                detail="Apple Watch, Oura and anything else that writes to Health"
+                connected={profile.appleHealth === true}
+                disabled={saving}
+                onConnect={() => void connect()}
+              />
+            )}
+            {garmin !== null && (
+              <Source
+                icon="walk"
+                label="Garmin Connect"
+                detail="Your Garmin watch, and planned workouts sent to it"
+                connected={garmin?.connected === true}
+                disabled={saving || garmin === undefined}
+                onConnect={() => askGarminConsent(() => void connectWatch())}
+              />
+            )}
+          </Card>
+          <ThemedText type="small" themeColor="textSecondary">
+            Connect either, both or neither. If Apple Health already knows your
+            age, height and weight, I will not ask for them.
+          </ThemedText>
           <Card style={styles.reads}>
             {HEALTH_READS.map(({ icon, label, detail }) => (
               <View key={label} style={styles.read}>
@@ -1014,15 +1068,10 @@ function Questions({
             ))}
           </Card>
           <ThemedText type="small" themeColor="textSecondary">
-            Works with Apple Watch, Garmin, Oura and anything else that writes
-            to Apple Health. If it already knows your age, height and weight, I
-            will not ask for them.
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
             These figures are sent to our server and to the AI model that writes
-            the coach’s replies. Howzit only reads. It never writes to Apple
-            Health. You choose what to share on the next screen, and you can
-            disconnect in Profile at any time.
+            the coach’s replies. Howzit never writes to Apple Health, and writes
+            to Garmin only when you send a planned workout to your watch. You
+            can disconnect either in Profile at any time.
           </ThemedText>
         </>
       )
@@ -1590,7 +1639,7 @@ function Questions({
       ? 'Suggested from your recent steps and workouts in Apple Health. Pick another if it is off.'
       : 'Filled in from Apple Health. Change it if it is wrong.'
     : HINTS[step]
-  const offering = step === 'health' && profile.appleHealth !== true
+  const linked = profile.appleHealth === true || garmin?.connected === true
   return (
     <SafeAreaView
       style={[styles.screen, { backgroundColor: theme.background }]}
@@ -1705,8 +1754,10 @@ function Questions({
                     ? 'Done'
                     : step === 'welcome'
                       ? "Let's go"
-                      : offering
-                        ? 'Connect Apple Health'
+                      : step === 'health'
+                        ? linked
+                          ? 'Continue'
+                          : 'Skip'
                         : (step === 'notes' && answers.notes.trim() === '') ||
                             (step === 'moves' && answers.moves.trim() === '') ||
                             (step === 'sleep' && answers.sleep === null) ||
@@ -1719,22 +1770,11 @@ function Questions({
                             : 'Continue'
             }
             disabled={!ready[step] || saving}
-            onPress={
-              last
-                ? () => void finish()
-                : offering
-                  ? () => void connect()
-                  : next
-            }
+            onPress={last ? () => void finish() : next}
+            {...(step === 'health' && !linked
+              ? { kind: 'quiet' as const }
+              : {})}
           />
-          {offering && (
-            <Button
-              kind="quiet"
-              label="Not now"
-              disabled={saving}
-              onPress={next}
-            />
-          )}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -1769,6 +1809,15 @@ const styles = StyleSheet.create({
   answer: { flexDirection: 'row', alignItems: 'center' },
   filled: { gap: Spacing.two },
   reads: { gap: Spacing.three },
+  sources: { gap: Spacing.three },
+  source: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  connectPill: {
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: 999,
+    borderWidth: 1.5,
+  },
+  linked: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   read: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
   answerText: { flex: 1, gap: 2 },
   point: { fontSize: 17, lineHeight: 22 },
@@ -1799,3 +1848,60 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
 })
+
+/** One place data can come from, with its own button to connect it. */
+function Source({
+  icon,
+  label,
+  detail,
+  connected,
+  disabled,
+  onConnect,
+}: {
+  icon: IconName
+  label: string
+  detail: string
+  connected: boolean
+  disabled: boolean
+  onConnect: () => void
+}) {
+  const theme = useTheme()
+  return (
+    <View style={styles.source}>
+      <Icon name={icon} color={theme.accent} />
+      <View style={styles.answerText}>
+        <ThemedText type="label">{label}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {detail}
+        </ThemedText>
+      </View>
+      {connected ? (
+        <View style={styles.linked} accessibilityLabel={`${label} connected`}>
+          <Icon name="check" color={theme.accent} size={18} />
+          <ThemedText type="label" themeColor="accent">
+            Connected
+          </ThemedText>
+        </View>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Connect ${label}`}
+          disabled={disabled}
+          onPress={onConnect}
+          hitSlop={8}
+          style={({ pressed }) => [
+            styles.connectPill,
+            {
+              borderColor: theme.accent,
+              opacity: pressed || disabled ? 0.5 : 1,
+            },
+          ]}
+        >
+          <ThemedText type="label" themeColor="accent">
+            Connect
+          </ThemedText>
+        </Pressable>
+      )}
+    </View>
+  )
+}

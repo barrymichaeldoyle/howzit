@@ -10,6 +10,21 @@ import {
 import { problemText } from '@/lib/problem'
 
 /**
+ * Garmin's terms ask for the person's explicit agreement before their data
+ * reaches an AI model. Asked the same way wherever Garmin is connected.
+ */
+export function askGarminConsent(onAgree: () => void) {
+  Alert.alert(
+    'Share your Garmin data with the coach?',
+    'Howzit will receive your daily steps, active energy, sleep, resting heart rate, HRV, workouts and weigh-ins from Garmin Connect. They are stored on our server and sent to Anthropic’s Claude, the AI model that writes the coach’s replies, so it can advise you. They are never used to train AI. You can disconnect at any time, which deletes the daily figures.',
+    [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Agree and connect', onPress: onAgree },
+    ],
+  )
+}
+
+/**
  * Connects Garmin Connect. Garmin's terms ask for the person's explicit
  * agreement before their data reaches an AI model, so connecting starts
  * with a question that says so, and disconnecting withdraws it.
@@ -48,16 +63,7 @@ export function GarminGroup() {
         )
       }
     })
-  const askToConnect = () => {
-    Alert.alert(
-      'Share your Garmin data with the coach?',
-      'Howzit will receive your daily steps, active energy, sleep, resting heart rate, HRV, workouts and weigh-ins from Garmin Connect. They are stored on our server and sent to Anthropic’s Claude, the AI model that writes the coach’s replies, so it can advise you. They are never used to train AI. You can disconnect at any time, which deletes the daily figures.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Agree and connect', onPress: () => void connectNow() },
-      ],
-    )
-  }
+  const askToConnect = () => askGarminConsent(() => void connectNow())
   const confirmDisconnect = () => {
     Alert.alert(
       'Disconnect Garmin?',
