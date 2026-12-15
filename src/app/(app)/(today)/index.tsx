@@ -16,6 +16,7 @@ import { MAX_WAITING, waitingBehind } from '@/convex/lib/chat'
 import { CoachNote } from '@/components/coach-note'
 import { Composer, type Starter } from '@/components/composer'
 import { LogList } from '@/components/log-list'
+import { NutrientTiles } from '@/components/nutrient-tiles'
 import { PlanList, type PlanItem } from '@/components/plan-list'
 import { HealthPrompt } from '@/components/health-prompt'
 import { HideKeyboard } from '@/components/hide-keyboard'
@@ -58,11 +59,6 @@ import { useHour, useToday } from '@/hooks/use-today'
 import { dayLabel, longDay, oneDecimal } from '@/lib/format'
 import { foodEmoji } from '@/lib/food-icon'
 import { problemText } from '@/lib/problem'
-
-// General guides for adults, matching the coach's prompt in
-// `convex/lib/coach.ts`.
-const SAT_FAT_LIMIT_G = 20
-const FIBRE_AIM_G = { min: 25, max: 30 }
 
 type GaugeProps = {
   label: string
@@ -701,19 +697,8 @@ export default function TodayScreen() {
                 }))}
               />
             )}
-            {/* Each figure carries its direction: saturated fat is a
-                ceiling and fibre is something to reach, so a bare number
-                cannot be read as good or bad. The same general adult guide
-                the coach uses. */}
             {day.satFatG !== null && day.fibreG !== null && (
-              <View>
-                <ThemedText type="label" themeColor="textSecondary">
-                  {`Saturated fat: about ${Math.round(day.satFatG)} g. Keep it under ${SAT_FAT_LIMIT_G} g a day.`}
-                </ThemedText>
-                <ThemedText type="label" themeColor="textSecondary">
-                  {`Fibre: about ${Math.round(day.fibreG)} g. Aim for ${FIBRE_AIM_G.min} to ${FIBRE_AIM_G.max} g a day.`}
-                </ThemedText>
-              </View>
+              <NutrientTiles satFatG={day.satFatG} fibreG={day.fibreG} />
             )}
             {mealsAhead.length > 0 && (
               <PlannedGroup
