@@ -81,6 +81,17 @@ const SO_FAR: Starter = {
   text: "So far today I've had ",
 }
 
+// Offered once fibre is well short by the afternoon, so seeing a low
+// figure comes with a way to do something about it.
+const MORE_FIBRE: Starter = {
+  label: 'More fibre ideas…',
+  text: 'Give me easy ways to get more fibre in today',
+}
+
+// From this hour, with fibre this far short of the aim, the ideas lead.
+const FIBRE_NUDGE_HOUR = 14
+const FIBRE_NUDGE_GAP_G = 8
+
 const STARTERS: Starter[] = [
   { label: 'I just ate…', text: 'I just ate ' },
   { label: "I'm about to eat…", text: "I'm about to eat " },
@@ -96,12 +107,15 @@ function HomeComposer({
   onSend,
   tomorrowFirst,
   catchUp,
+  fibreShort,
 }: {
   onSend: () => void
   // Late in a day with nothing logged, planning tomorrow is offered first.
   tomorrowFirst: boolean
   // Earlier in a day with nothing logged, catching up on it is.
   catchUp: boolean
+  // An afternoon with fibre well short offers ideas for more.
+  fibreShort: boolean
 }) {
   const messages = useMessages()
   const sendMessage = useSendMessage()
@@ -145,7 +159,9 @@ function HomeComposer({
             ? [PLAN_TOMORROW, ...STARTERS]
             : catchUp
               ? [SO_FAR, ...STARTERS]
-              : STARTERS
+              : fibreShort
+                ? [MORE_FIBRE, ...STARTERS]
+                : STARTERS
         }
         placeholder="Tell the coach"
         onSend={send}
@@ -371,6 +387,13 @@ export default function TodayScreen() {
     !loggedToday &&
     !isEvening(hour)
   const lastActive = game?.days.last ?? null
+  const fibreShort =
+    back === 0 &&
+    hour >= FIBRE_NUDGE_HOUR &&
+    day !== undefined &&
+    day !== null &&
+    day.fibreG !== null &&
+    day.fibreG < FIBRE_AIM_G - FIBRE_NUDGE_GAP_G
   // The day's own target and range. A backend from before day targets
   // sends none, and the ring then counts towards the average.
   const energyTarget = day?.target ?? null
@@ -418,6 +441,7 @@ export default function TodayScreen() {
         <HomeComposer
           tomorrowFirst={lookAhead}
           catchUp={catchUp}
+          fibreShort={fibreShort}
           onSend={() => {
             setBack(0)
             // The page starts under the header, so its top is that far
