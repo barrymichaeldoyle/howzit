@@ -251,6 +251,42 @@ export function parseTopic(raw: unknown): Topic {
   return TOPICS.find((topic) => topic === about) ?? 'other'
 }
 
+/**
+ * Sent back when a reply says something was saved in a turn where no tool
+ * ran. A model now and then writes "Logged" without calling log_food, and
+ * the person believes it.
+ */
+export const UNSAVED_CLAIM =
+  '<system>Your reply says something was logged or saved, but no tool ran in this turn. If it means something saved in an earlier turn, send the same reply again. If something from this message should be saved, call the tool now. Otherwise write the reply again without saying it was saved.</system>'
+
+// A claim of a save made just now: "Logged.", "I've added it", "it is
+// saved", "the burger is in". Past data ("what you logged at lunch",
+// "recorded last year") is not one.
+const SAVED = new RegExp(
+  [
+    String.raw`^(?:logged|added|saved|noted)\b`,
+    String.raw`\bI(?:['\u2019]ve| have)?\s+(?:now\s+|just\s+)?(?:logged|added|saved|noted)\b`,
+    String.raw`\b(?:is|are|['\u2019]s|['\u2019]re)\s+(?:now\s+)?(?:logged|saved|added)\b`,
+    String.raw`\b(?:is|are|['\u2019]s|['\u2019]re)\s+in\s*(?:[,.!]|$)`,
+  ].join('|'),
+  'i',
+)
+// "Not logged", "nothing was saved", "once it is logged": no claim.
+const NOT_SAVED =
+  /\b(?:not|never|nothing|once|when|after|until|if)\b|n['\u2019]t\b/i
+
+/**
+ * Whether a reply tells the person something was saved. Questions and
+ * sentences with a negation or a condition do not count.
+ */
+export function claimsSaved(text: string): boolean {
+  return text
+    .split(/(?<=[.!?\n])/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence !== '' && !sentence.endsWith('?'))
+    .some((sentence) => SAVED.test(sentence) && !NOT_SAVED.test(sentence))
+}
+
 export const TOO_LATE_TO_HAND_OVER =
   'Too late to hand over, something is already saved. Finish the reply yourself.'
 

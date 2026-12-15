@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildContext,
+  claimsSaved,
   parseEntryInput as parseEntry,
   parseEventInput,
   parseGoal,
@@ -825,5 +826,34 @@ describe('parseReplaces', () => {
     expect(() =>
       parseReplaces({ replaces: ['a', 'b', 'c', 'd', 'e', 'f'] }),
     ).toThrow('at most')
+  })
+})
+
+describe('claimsSaved', () => {
+  it.each([
+    'Logged.\n406 kcal and 22 g of protein.',
+    'Burger and chips are in, about 5300 kJ with the chips.',
+    "Done, it's in.",
+    'Added the lasagne to tonight.',
+    'Saved that for next time.',
+    "I've logged the burger.",
+    'Your lunch is logged.',
+  ])('catches a claimed save: %s', (text) => {
+    expect(claimsSaved(text)).toBe(true)
+  })
+
+  it.each([
+    "Water tracking isn't on yet, so I haven't logged the 2 litres.",
+    "I'll count it once you've had it.",
+    'Want me to log it?',
+    "You're in a good spot for the day.",
+    'Nothing was saved.',
+    'That is a good choice. Tell me what you had for lunch.',
+    'It is in range for today.',
+    'Energy: the days with figures logged average 1800 kJ.',
+    "Your profile still says you're pregnant, recorded 14 months ago.",
+    'Most of it came from what you logged at lunch.',
+  ])('leaves alone: %s', (text) => {
+    expect(claimsSaved(text)).toBe(false)
   })
 })

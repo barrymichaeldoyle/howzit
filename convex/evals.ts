@@ -29,6 +29,8 @@ import {
   SYSTEM,
   TOO_LATE_TO_HAND_OVER,
   TOOLS,
+  UNSAVED_CLAIM,
+  claimsSaved,
   wholeReply,
 } from './lib/coach'
 import type { Topic } from './lib/access'
@@ -233,6 +235,9 @@ async function attempt(
     { role: 'user', content },
   ]
   const beforeTools: string[] = []
+  // As the app does, a reply claiming a save without a tool goes back once.
+  let ranTool = false
+  let checkedClaim = false
   for (let request = 0; request < MAX_REQUESTS; request++) {
     const response = await client.beta.messages
       .stream({
@@ -267,6 +272,21 @@ async function attempt(
       .join('\n')
       .trim()
     if (response.stop_reason !== 'tool_use') {
+      if (
+        request < MAX_REQUESTS - 1 &&
+        !ranTool &&
+        !checkedClaim &&
+        claimsSaved(text)
+      ) {
+        checkedClaim = true
+        console.log(`Sent back an unsaved claim: ${text.slice(0, 80)}`)
+        messages.push({ role: 'assistant', content: response.content })
+        messages.push({
+          role: 'user',
+          content: [{ type: 'text', text: UNSAVED_CLAIM }],
+        })
+        continue
+      }
       // As the app does: a bare pleasantry becomes a reaction.
       const reaction = quick && request === 0 ? pleasantryReaction(text) : null
       return {
@@ -289,6 +309,7 @@ async function attempt(
       }
     }
     beforeTools.push(text)
+    ranTool = true
     messages.push({ role: 'assistant', content: response.content })
     const results: Anthropic.Beta.BetaToolResultBlockParam[] = []
     for (const block of response.content) {

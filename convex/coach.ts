@@ -34,6 +34,8 @@ import {
   SYSTEM,
   TOO_LATE_TO_HAND_OVER,
   TOOLS,
+  claimsSaved,
+  UNSAVED_CLAIM,
 } from './lib/coach'
 import { pleasantryReaction, reactionOf } from './lib/chat'
 import { sendPlan } from './garminWorkouts'
@@ -432,6 +434,10 @@ export const reply = internalAction({
         const turn = [...messages]
         // What was written before each tool call, see `wholeReply`.
         const beforeTools: string[] = []
+        // Whether a tool ran, and whether a reply claiming a save without
+        // one has already been sent back, see `UNSAVED_CLAIM`.
+        let ranTool = false
+        let checkedClaim = false
         for (let request = 0; request < MAX_REQUESTS; request++) {
           const last = request === MAX_REQUESTS - 1
           if (last) {
@@ -506,6 +512,16 @@ export const reply = internalAction({
                 `Empty reply (stop_reason ${response.stop_reason})`,
               )
             }
+            if (!last && !ranTool && !checkedClaim && claimsSaved(text)) {
+              checkedClaim = true
+              turn.push({ role: 'assistant', content: response.content })
+              turn.push({
+                role: 'user',
+                content: [{ type: 'text', text: UNSAVED_CLAIM }],
+              })
+              show(wholeReply(beforeTools, '').trim())
+              continue
+            }
             // A thank-you gets a reaction, even when the quick model wrote
             // "You're welcome" against its instructions.
             const reaction =
@@ -528,6 +544,7 @@ export const reply = internalAction({
             return { handedOver: parseTopic(handOver.input) }
           }
 
+          ranTool = true
           // The whole content goes back unchanged, thinking blocks included.
           turn.push({ role: 'assistant', content: response.content })
           const results: Anthropic.Beta.BetaToolResultBlockParam[] = []
