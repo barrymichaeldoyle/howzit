@@ -35,6 +35,7 @@ import { LOAD_TEXT } from '@/convex/lib/dayTarget'
 import { dayWins } from '@/convex/lib/game'
 import { isEvening } from '@/convex/lib/greeting'
 import { liftText } from '@/convex/lib/coach'
+import { bodyWeightText, unitOf } from '@/convex/lib/weight'
 import { formatEnergy, kjToKcal, type EnergyUnit } from '@/convex/lib/energy'
 import { useMessages, useSendMessage, type Photo } from '@/hooks/use-coach'
 import { useDay } from '@/hooks/use-day'
@@ -56,7 +57,7 @@ import {
 } from '@/hooks/use-reminders'
 import { useTheme } from '@/hooks/use-theme'
 import { useHour, useToday } from '@/hooks/use-today'
-import { dayLabel, longDay, oneDecimal } from '@/lib/format'
+import { dayLabel, longDay } from '@/lib/format'
 import { foodEmoji } from '@/lib/food-icon'
 import { problemText } from '@/lib/problem'
 
@@ -744,26 +745,30 @@ export default function TodayScreen() {
                       icon: 'dumbbell' as const,
                       hue: theme.training,
                       title: lift.exercise,
-                      detail: liftText(lift),
+                      detail: liftText(lift, unitOf(profile)),
                       hint: 'Shows the exercise, or removes it',
                       onPress: () =>
-                        Alert.alert(lift.exercise, liftText(lift), [
-                          {
-                            text: 'How to do it, and your sets',
-                            onPress: () =>
-                              router.push({
-                                pathname: '/exercise',
-                                params: { name: lift.exercise },
-                              }),
-                          },
-                          {
-                            text: 'Remove',
-                            style: 'destructive',
-                            onPress: () =>
-                              void removeLift({ liftId: lift._id }),
-                          },
-                          { text: 'Cancel', style: 'cancel' },
-                        ]),
+                        Alert.alert(
+                          lift.exercise,
+                          liftText(lift, unitOf(profile)),
+                          [
+                            {
+                              text: 'How to do it, and your sets',
+                              onPress: () =>
+                                router.push({
+                                  pathname: '/exercise',
+                                  params: { name: lift.exercise },
+                                }),
+                            },
+                            {
+                              text: 'Remove',
+                              style: 'destructive',
+                              onPress: () =>
+                                void removeLift({ liftId: lift._id }),
+                            },
+                            { text: 'Cancel', style: 'cancel' },
+                          ],
+                        ),
                     })),
                     ...(day.weightKg === null
                       ? []
@@ -773,7 +778,10 @@ export default function TodayScreen() {
                             icon: 'scale' as const,
                             hue: theme.weighed,
                             title: 'Weighed in',
-                            figure: `${oneDecimal(day.weightKg)} kg`,
+                            figure: bodyWeightText(
+                              day.weightKg,
+                              unitOf(profile),
+                            ),
                             detail: '',
                           },
                         ]),

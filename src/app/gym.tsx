@@ -29,8 +29,11 @@ import {
   type GymExercise,
 } from '@/lib/gym'
 import { exerciseHistories } from '@/lib/strength'
+import { liftWeight, toKg } from '@/convex/lib/weight'
+import { useWeightUnit } from '@/hooks/use-profile'
 
-const WEIGHT_STEP = 2.5
+// The smallest jump most gyms have in each unit.
+const WEIGHT_STEP = { kg: 2.5, lb: 5 } as const
 const REST_STEP = 15
 
 type Rest = { endsAt: number; next: string }
@@ -42,6 +45,7 @@ type Rest = { endsAt: number; next: string }
  */
 export default function GymScreen() {
   const theme = useTheme()
+  const unit = useWeightUnit()
   const insets = useSafeAreaInsets()
   const { planId } = useLocalSearchParams<{ planId: Id<'plans'> }>()
   const plan = usePlan(planId)
@@ -303,19 +307,19 @@ export default function GymScreen() {
               </ThemedText>
               <Stepper
                 label="Weight"
-                value={exercise.weightKg}
+                value={liftWeight(exercise.weightKg, unit)}
                 text={
                   exercise.weightKg > 0
-                    ? `${String(exercise.weightKg)} kg`
+                    ? `${liftWeight(exercise.weightKg, unit)} ${unit}`
                     : 'Bodyweight'
                 }
                 onChange={(value) =>
                   change(index, (one) => ({
                     ...one,
-                    weightKg: Math.max(0, value),
+                    weightKg: Math.max(0, toKg(value, unit)),
                   }))
                 }
-                step={WEIGHT_STEP}
+                step={WEIGHT_STEP[unit]}
               />
               <View style={styles.tickSpace} />
             </View>

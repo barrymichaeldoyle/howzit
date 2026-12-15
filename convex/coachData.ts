@@ -299,6 +299,7 @@ export const context = internalQuery({
       })),
       garminWorkouts: garmin?.permissions.includes('WORKOUT_IMPORT') ?? false,
       energyUnit: profile.energyUnit,
+      weightUnit: profile.weightUnit,
       person:
         details === null
           ? null

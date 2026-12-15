@@ -10,6 +10,7 @@ import { useLiftHistory } from '@/hooks/use-lifts'
 import { useTheme } from '@/hooks/use-theme'
 import { dayLabel } from '@/lib/format'
 import { exerciseHistories, setsText, weekMuscles } from '@/lib/strength'
+import { useWeightUnit } from '@/hooks/use-profile'
 
 // The most recent exercises. The rest are a tap away through the coach.
 const SHOWN = 8
@@ -35,6 +36,7 @@ function weekNote(sets: number, muscles: Muscle[]): string {
 export function StrengthCard({ today }: { today: string }) {
   const theme = useTheme()
   const lifts = useLiftHistory()
+  const unit = useWeightUnit()
   if (lifts === undefined || lifts.length === 0) {
     return null
   }
@@ -82,7 +84,7 @@ export function StrengthCard({ today }: { today: string }) {
                 <ThemedText type="label">{history.name}</ThemedText>
                 {last !== undefined && (
                   <ThemedText type="small" themeColor="textSecondary">
-                    {setsText(last)} · {dayLabel(last.day)}
+                    {setsText(last, unit)} · {dayLabel(last.day)}
                   </ThemedText>
                 )}
               </View>

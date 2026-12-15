@@ -113,6 +113,7 @@ export function contextText(
     day,
     localTime,
     energyUnit: state.energyUnit,
+    weightUnit: state.weightUnit,
     person: state.person,
     targets: state.targets,
     todayTarget: state.todayTarget,

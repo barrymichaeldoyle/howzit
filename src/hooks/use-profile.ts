@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from 'convex/react'
 import { api } from '@/convex/_generated/api'
+import { unitOf } from '@/convex/lib/weight'
 
 /** The signed-in user's profile. `undefined` while loading. */
 export function useProfile() {
@@ -16,6 +17,15 @@ export function useEnergyRange() {
 
 export function useEnsureProfile() {
   return useMutation(api.profiles.ensure)
+}
+
+/** Kilograms or pounds, for showing and typing weights. */
+export function useWeightUnit() {
+  return unitOf(useProfile())
+}
+
+export function useSetWeightUnit() {
+  return useMutation(api.profiles.setWeightUnit)
 }
 
 export function useSetEnergyUnit() {

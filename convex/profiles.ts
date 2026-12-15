@@ -4,6 +4,7 @@ import { findProfile, requireProfile } from './lib/auth'
 import { isCurrentDay, isDay } from './lib/day'
 import { rangeText } from './lib/dayTarget'
 import { energyUnit } from './lib/energy'
+import { weightUnit } from './lib/weight'
 import { welcomeText } from './lib/greeting'
 import {
   activity,
@@ -151,6 +152,14 @@ export const setEnergyUnit = mutation({
   },
 })
 
+export const setWeightUnit = mutation({
+  args: { weightUnit },
+  handler: async (ctx, args) => {
+    const profile = await requireProfile(ctx)
+    await ctx.db.patch(profile._id, { weightUnit: args.weightUnit })
+  },
+})
+
 /**
  * Saves the answers from onboarding, sets starting targets and opens the
  * conversation with a greeting from the coach.
@@ -233,6 +242,8 @@ export const completeOnboarding = mutation({
   args: {
     ...detailsArgs,
     energyUnit,
+    // Left out by app versions from before it was saved.
+    weightUnit: v.optional(weightUnit),
     // Free text: allergies, conditions, foods to avoid.
     notes: v.string(),
     // Free text about a pregnancy, birth or breastfeeding. Also a memory.
@@ -268,6 +279,7 @@ export const completeOnboarding = mutation({
       ...kept({ notes, moves }),
       ...lifestylePatch(args.lifestyle),
       energyUnit: args.energyUnit,
+      ...(args.weightUnit === undefined ? {} : { weightUnit: args.weightUnit }),
       targetEnergyKj: targets.energyKj,
       targetProteinG: targets.proteinG,
       onboardedAt: Date.now(),

@@ -7,6 +7,8 @@ import { LineChart } from '@/components/line-chart'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
 import { exerciseFor, MUSCLE_NAMES } from '@/convex/lib/exercises'
+import { liftWeight } from '@/convex/lib/weight'
+import { useWeightUnit } from '@/hooks/use-profile'
 import { useLiftHistory } from '@/hooks/use-lifts'
 import { useTheme } from '@/hooks/use-theme'
 import { dayLabel } from '@/lib/format'
@@ -33,6 +35,7 @@ export default function ExerciseScreen() {
   const theme = useTheme()
   const { name = '' } = useLocalSearchParams<{ name: string }>()
   const lifts = useLiftHistory()
+  const unit = useWeightUnit()
   const exercise = exerciseFor(name)
   const history = exerciseHistories(lifts ?? []).find(
     (candidate) => candidate.key === exerciseKey(name),
@@ -118,8 +121,8 @@ export default function ExerciseScreen() {
         {lifts !== undefined && sessions.length === 0 && (
           <ThemedText themeColor="textSecondary">
             Tick your sets off when you start a planned session, or tell the
-            coach what you lifted, such as “{title.toLowerCase()} 40 kg, 10, 10,
-            8”, and it shows here.
+            coach what you lifted, such as “{title.toLowerCase()}{' '}
+            {unit === 'kg' ? '40 kg' : '90 lb'}, 10, 10, 8”, and it shows here.
           </ThemedText>
         )}
         {history !== undefined && (
@@ -127,7 +130,7 @@ export default function ExerciseScreen() {
             <ThemedText>
               <ThemedText type="figure" style={{ color: theme.training }}>
                 {weighted
-                  ? `${Math.round(history.bestKg * 100) / 100} kg`
+                  ? `${liftWeight(history.bestKg, unit)} ${unit}`
                   : `${Math.max(...sessions.map(sessionTop))} reps`}
               </ThemedText>
               <ThemedText type="label" themeColor="textSecondary">
@@ -138,11 +141,15 @@ export default function ExerciseScreen() {
               <LineChart
                 points={charted.map((session) => ({
                   key: session.day,
-                  value: sessionTop(session),
+                  value: weighted
+                    ? liftWeight(sessionTop(session), unit)
+                    : sessionTop(session),
                 }))}
                 color={theme.training}
                 format={(value) =>
-                  weighted ? `${Math.round(value * 10) / 10} kg` : `${value}`
+                  weighted
+                    ? `${Math.round(value * 10) / 10} ${unit}`
+                    : `${value}`
                 }
                 summary={`${weighted ? 'Heaviest weight' : 'Most reps'} in each of the last ${charted.length} sessions`}
               />
@@ -156,7 +163,7 @@ export default function ExerciseScreen() {
                   {dayLabel(session.day)}
                 </ThemedText>
                 <ThemedText type="label" numeric>
-                  {setsText(session)}
+                  {setsText(session, unit)}
                 </ThemedText>
               </View>
             ))}

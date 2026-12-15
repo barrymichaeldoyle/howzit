@@ -16,10 +16,11 @@ import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
 import { formatEnergy, kjToKcal } from '@/convex/lib/energy'
 import { LIMITS } from '@/convex/lib/person'
+import { bodyWeight, toKg } from '@/convex/lib/weight'
 import { useTotals, useWeights } from '@/hooks/use-day'
 import { useGame } from '@/hooks/use-game'
 import { useLogWeight } from '@/hooks/use-log'
-import { useProfile } from '@/hooks/use-profile'
+import { useProfile, useWeightUnit } from '@/hooks/use-profile'
 import { useTheme } from '@/hooks/use-theme'
 import { useToday } from '@/hooks/use-today'
 import { dayLabel, oneDecimal, weekdayInitial } from '@/lib/format'
@@ -75,10 +76,11 @@ function WeightCard({ today }: { today: string }) {
   const theme = useTheme()
   const weights = useWeights()
   const logWeight = useLogWeight()
+  const unit = useWeightUnit()
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
 
-  const kg = Number(text.trim().replace(',', '.'))
+  const kg = toKg(Number(text.trim().replace(',', '.')), unit)
   const valid = kg >= LIMITS.weightKg.min && kg <= LIMITS.weightKg.max
   const save = async () => {
     setError(null)
@@ -92,21 +94,28 @@ function WeightCard({ today }: { today: string }) {
 
   const first = weights?.[0]
   const latest = weights?.at(-1)
+  // Worked out in the unit shown, so the change matches the two figures.
   const change =
-    first === undefined || latest === undefined ? 0 : latest.kg - first.kg
+    first === undefined || latest === undefined
+      ? 0
+      : Math.round(
+          (bodyWeight(latest.kg, unit) - bodyWeight(first.kg, unit)) * 10,
+        ) / 10
   return (
     <Card style={styles.card}>
       <ChartHead
         title="Weight"
         figure={
-          latest === undefined ? undefined : `${oneDecimal(latest.kg)} kg`
+          latest === undefined
+            ? undefined
+            : `${oneDecimal(bodyWeight(latest.kg, unit))} ${unit}`
         }
         note={
           weights !== undefined && weights.length > 1 && first !== undefined
             ? `${
                 change === 0
                   ? 'No change'
-                  : `${change < 0 ? 'Down' : 'Up'} ${oneDecimal(Math.abs(change))} kg`
+                  : `${change < 0 ? 'Down' : 'Up'} ${oneDecimal(Math.abs(change))} ${unit}`
               } since ${dayLabel(first.day)}`
             : undefined
         }
@@ -117,11 +126,11 @@ function WeightCard({ today }: { today: string }) {
           <LineChart
             points={weights.map((weight) => ({
               key: weight.day,
-              value: weight.kg,
+              value: bodyWeight(weight.kg, unit),
             }))}
             color={theme.weighed}
             format={(value) => `${oneDecimal(value)}`}
-            summary={`Weight from ${oneDecimal(first.kg)} to ${oneDecimal(latest?.kg ?? first.kg)} kilograms over ${weights.length} weigh-ins`}
+            summary={`Weight from ${oneDecimal(bodyWeight(first.kg, unit))} to ${oneDecimal(bodyWeight(latest?.kg ?? first.kg, unit))} ${unit === 'kg' ? 'kilograms' : 'pounds'} over ${weights.length} weigh-ins`}
           />
         </>
       )}
@@ -134,7 +143,7 @@ function WeightCard({ today }: { today: string }) {
         <Field
           onCard
           label="Today's weight"
-          unit="kg"
+          unit={unit}
           value={text}
           onChangeText={setText}
           keyboardType="decimal-pad"

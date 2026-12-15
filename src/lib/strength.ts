@@ -1,4 +1,5 @@
 import { liftText } from '@/convex/lib/coach'
+import { liftWeight, type WeightUnit } from '@/convex/lib/weight'
 import { shiftDay } from '@/convex/lib/day'
 import {
   exerciseFor,
@@ -75,14 +76,15 @@ export function exerciseHistories(lifts: LiftRow[]): ExerciseHistory[] {
  */
 export function setsText(
   lift: Pick<LiftRow, 'weightKg' | 'reps' | 'setWeightsKg'>,
+  unit: WeightUnit,
 ): string {
   if (lift.setWeightsKg === undefined) {
     const reps = lift.reps.join('/')
     return lift.weightKg > 0
-      ? `${Math.round(lift.weightKg * 100) / 100} kg, ${reps}`
+      ? `${liftWeight(lift.weightKg, unit)} ${unit}, ${reps}`
       : reps
   }
-  return liftText(lift)
+  return liftText(lift, unit)
 }
 
 /**

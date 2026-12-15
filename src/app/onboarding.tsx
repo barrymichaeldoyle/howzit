@@ -65,6 +65,7 @@ import {
   type Smoking,
   type WeightSuggestion,
 } from '@/convex/lib/person'
+import { unitOf } from '@/convex/lib/weight'
 import {
   averageRange,
   computeTargets,
@@ -72,6 +73,7 @@ import {
 } from '@/convex/lib/targets'
 import {
   useCompleteOnboarding,
+  useSetWeightUnit,
   useProfile,
   useUpdateDetails,
 } from '@/hooks/use-profile'
@@ -428,6 +430,11 @@ function fromProfile(
 ): Answers {
   // The phone's region is the first guess at units. Both can be changed.
   const units = unitsFor(deviceLocale())
+  // Once chosen, the person's own choice wins over the region's.
+  const metric =
+    editing && profile.weightUnit !== undefined
+      ? profile.weightUnit === 'kg'
+      : units.metric
   const { heightCm, weightKg } = profile
   const imperial = heightCm === undefined ? null : cmToFeetInches(heightCm)
   const aim =
@@ -441,17 +448,17 @@ function fromProfile(
     sex: profile.sex ?? null,
     age:
       profile.birthYear === undefined ? '' : String(year - profile.birthYear),
-    metric: units.metric,
+    metric,
     height:
       heightCm === undefined || imperial === null
         ? ''
-        : String(units.metric ? Math.round(heightCm) : imperial.feet),
-    inches: units.metric || imperial === null ? '' : String(imperial.inches),
+        : String(metric ? Math.round(heightCm) : imperial.feet),
+    inches: metric || imperial === null ? '' : String(imperial.inches),
     weight:
       weightKg === undefined
         ? ''
         : String(
-            units.metric
+            metric
               ? Math.round(weightKg * 10) / 10
               : Math.round(kgToLb(weightKg)),
           ),
@@ -535,6 +542,7 @@ function Questions({
   // Today's card for the newer questions opens straight on them.
   const fromPrompt = editing && start === 'sleep'
   const completeOnboarding = useCompleteOnboarding()
+  const setWeightUnit = useSetWeightUnit()
   const updateDetails = useUpdateDetails()
   const connectHealth = useConnectHealth()
   const garmin = useGarminStatus()
@@ -840,11 +848,16 @@ function Questions({
           moves: answers.moves,
           lifestyle,
         })
+        const weightUnit = answers.metric ? 'kg' : 'lb'
+        if (weightUnit !== unitOf(profile)) {
+          await setWeightUnit({ weightUnit })
+        }
         router.back()
       } else {
         await completeOnboarding({
           ...shared,
           energyUnit: answers.energyUnit,
+          weightUnit: answers.metric ? 'kg' : 'lb',
           notes: answers.notes,
           ...stageNotes,
           ...(answers.moves.trim() === '' ? {} : { moves: answers.moves }),

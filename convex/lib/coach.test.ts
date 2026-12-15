@@ -239,6 +239,13 @@ describe('buildContext', () => {
     daysLogged: { total: 0, thisWeek: 0 },
   }
 
+  it('asks for pounds only when the person weighs in pounds', () => {
+    expect(buildContext(empty)).not.toContain('Preferred weight unit')
+    expect(buildContext({ ...empty, weightUnit: 'lb' })).toContain(
+      'Preferred weight unit: lb',
+    )
+  })
+
   it('says so when nothing is known or logged', () => {
     const context = buildContext(empty)
     expect(context).toContain('Local date and time: 2026-12-11 08:15')

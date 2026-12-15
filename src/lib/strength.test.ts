@@ -44,11 +44,29 @@ describe('exerciseHistories', () => {
 
 describe('setsText and sessionTop', () => {
   it('reads weight and reps', () => {
-    expect(setsText({ weightKg: 62.5, reps: [8, 8, 7] })).toBe('62.5 kg, 8/8/7')
+    expect(setsText({ weightKg: 62.5, reps: [8, 8, 7] }, 'kg')).toBe(
+      '62.5 kg, 8/8/7',
+    )
     expect(
-      setsText({ weightKg: 60, reps: [8, 8, 6], setWeightsKg: [60, 50, 50] }),
+      setsText(
+        { weightKg: 60, reps: [8, 8, 6], setWeightsKg: [60, 50, 50] },
+        'kg',
+      ),
     ).toBe('60 kg, 8 then 50 kg, 8/6')
-    expect(setsText({ weightKg: 0, reps: [12, 10] })).toBe('12/10')
+    expect(setsText({ weightKg: 0, reps: [12, 10] }, 'kg')).toBe('12/10')
+  })
+
+  it('reads pounds back as they were said', () => {
+    // 135 lb told to the coach is stored as 61.23 kg.
+    expect(setsText({ weightKg: 61.23, reps: [5, 5] }, 'lb')).toBe(
+      '135 lb, 5/5',
+    )
+    expect(
+      setsText(
+        { weightKg: 61.23, reps: [5, 5], setWeightsKg: [61.23, 52.16] },
+        'lb',
+      ),
+    ).toBe('135 lb, 5 then 115 lb, 5')
   })
 
   it('tracks reps for bodyweight work', () => {

@@ -65,6 +65,7 @@ import type * as lib_svix from "../lib/svix.js";
 import type * as lib_targets from "../lib/targets.js";
 import type * as lib_tokens from "../lib/tokens.js";
 import type * as lib_voice from "../lib/voice.js";
+import type * as lib_weight from "../lib/weight.js";
 import type * as lifts from "../lifts.js";
 import type * as log from "../log.js";
 import type * as mcp from "../mcp.js";
@@ -140,6 +141,7 @@ declare const fullApi: ApiFromModules<{
   "lib/targets": typeof lib_targets;
   "lib/tokens": typeof lib_tokens;
   "lib/voice": typeof lib_voice;
+  "lib/weight": typeof lib_weight;
   lifts: typeof lifts;
   log: typeof log;
   mcp: typeof mcp;

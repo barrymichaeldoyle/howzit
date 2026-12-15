@@ -16,10 +16,15 @@ import { Spacing } from '@/constants/theme'
 import type { Id } from '@/convex/_generated/dataModel'
 import { dayCreditKj } from '@/convex/lib/dayTarget'
 import { formatEnergy } from '@/convex/lib/energy'
+import {
+  bodyWeight,
+  bodyWeightText,
+  type WeightUnit,
+} from '@/convex/lib/weight'
 import { useWeights } from '@/hooks/use-day'
 import { useRemoveWorkout } from '@/hooks/use-log'
 import { useCompletePlan, useRemovePlan } from '@/hooks/use-plans'
-import { useProfile } from '@/hooks/use-profile'
+import { useProfile, useWeightUnit } from '@/hooks/use-profile'
 import { useTheme } from '@/hooks/use-theme'
 import { useToday } from '@/hooks/use-today'
 import { dayLabel } from '@/lib/format'
@@ -273,20 +278,24 @@ function Trend({ day }: { day: string }) {
   )
 }
 
-function change(weight: Weight): string {
+function change(weight: Weight, unit: WeightUnit): string {
   if (weight.before === null) {
     return 'Your first weigh-in'
   }
-  const moved = Math.round((weight.kg - weight.before.kg) * 10) / 10
+  const moved =
+    Math.round(
+      (bodyWeight(weight.kg, unit) - bodyWeight(weight.before.kg, unit)) * 10,
+    ) / 10
   const since = `since ${dayLabel(weight.before.day)}`
   return moved === 0
     ? `No change ${since}`
-    : `${moved < 0 ? 'Down' : 'Up'} ${Math.abs(moved)} kg ${since}`
+    : `${moved < 0 ? 'Down' : 'Up'} ${Math.abs(moved)} ${unit} ${since}`
 }
 
 /** A weigh-in a reply logged, with how it sits against the ones before. */
 export function WeightCard({ weights }: { weights: Weight[] }) {
   const theme = useTheme()
+  const unit = useWeightUnit()
   return (
     <ChatCard heading="Weigh-in" hue={theme.weighed} icon="scale">
       <CardList>
@@ -295,14 +304,14 @@ export function WeightCard({ weights }: { weights: Weight[] }) {
             key={weight._id}
             style={styles.weight}
             accessible
-            accessibilityLabel={`${weight.kg} kilograms on ${dayLabel(weight.day)}. ${change(weight)}`}
+            accessibilityLabel={`${bodyWeight(weight.kg, unit)} ${unit === 'kg' ? 'kilograms' : 'pounds'} on ${dayLabel(weight.day)}. ${change(weight, unit)}`}
           >
             <View style={styles.reading}>
               <ThemedText type="heading" numeric>
-                {weight.kg} kg
+                {bodyWeightText(weight.kg, unit)}
               </ThemedText>
               <CardChip icon="scale" hue={theme.weighed}>
-                {change(weight)}
+                {change(weight, unit)}
               </CardChip>
             </View>
             <Trend day={weight.day} />

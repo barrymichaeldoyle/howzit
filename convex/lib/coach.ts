@@ -1,6 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import { daysBetween, isDay, shiftDay, WEEKDAYS, type Weekday } from './day'
 import { kcalToKj, kjToKcal, type EnergyUnit } from './energy'
+import { bodyWeight, liftWeight, type WeightUnit } from './weight'
 import {
   healthParts,
   sleepText,
@@ -945,6 +946,7 @@ export type LiftLine = {
  */
 export function liftText(
   lift: Pick<LiftLine, 'weightKg' | 'reps' | 'setWeightsKg'>,
+  unit: WeightUnit = 'kg',
 ): string {
   const runs: { kg: number; reps: number[] }[] = []
   lift.reps.forEach((reps, index) => {
@@ -959,7 +961,7 @@ export function liftText(
   return runs
     .map(
       ({ kg, reps }) =>
-        `${kg > 0 ? `${Math.round(kg * 100) / 100} kg` : 'bodyweight'}, ${reps.join('/')}`,
+        `${kg > 0 ? `${liftWeight(kg, unit)} ${unit}` : 'bodyweight'}, ${reps.join('/')}`,
     )
     .join(' then ')
 }
@@ -980,6 +982,8 @@ export type ContextInput = {
   day: string
   localTime: string
   energyUnit: EnergyUnit
+  // Left out means kilograms.
+  weightUnit?: WeightUnit | undefined
   person: {
     name: string
     age: number
@@ -1099,6 +1103,11 @@ export function buildContext(input: ContextInput): string {
     `Local date and time: ${input.day} ${input.localTime}`,
     `Preferred energy unit: ${input.energyUnit}`,
   ]
+  if (input.weightUnit === 'lb') {
+    lines.push(
+      'Preferred weight unit: lb. Weights here and in the tools are in kg. Talk to the person in pounds, and give the tools kilograms (1 lb = 0.4536 kg). A bare number they weigh or lift is in pounds.',
+    )
+  }
   const { person, targets } = input
   if (person !== null) {
     const sex = person.sex === 'unspecified' ? '' : `${person.sex}, `
@@ -1120,7 +1129,7 @@ export function buildContext(input: ContextInput): string {
         : `, ${STAGE_TEXT[person.lifeStage]}${since}`
     lines.push(
       '',
-      `About ${person.name}: ${sex}${person.age} years old, ${Math.round(person.heightCm)} cm, ${Math.round(person.weightKg * 10) / 10} kg${stage}.`,
+      `About ${person.name}: ${sex}${person.age} years old, ${Math.round(person.heightCm)} cm, ${Math.round(person.weightKg * 10) / 10} kg${input.weightUnit === 'lb' ? ` (${bodyWeight(person.weightKg, 'lb')} lb)` : ''}${stage}.`,
       `Activity: ${ACTIVITY_LABELS[person.activity].toLowerCase()}. Aim: ${aimText(aimOf(person))}.`,
     )
     // Written by the person on their profile, so it is current.

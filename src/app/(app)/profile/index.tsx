@@ -27,6 +27,12 @@ import {
   type EnergyUnit,
 } from '@/convex/lib/energy'
 import { ACTIVITY_LABELS, aimLabel, aimOf } from '@/convex/lib/person'
+import {
+  bodyWeightText,
+  heightText,
+  unitOf,
+  type WeightUnit,
+} from '@/convex/lib/weight'
 import { useMemories, useRemoveMemory } from '@/hooks/use-memories'
 import {
   useDeleteEverything,
@@ -34,9 +40,9 @@ import {
   useProfile,
   useResetTargets,
   useSetEnergyUnit,
+  useSetWeightUnit,
   useSetTargets,
 } from '@/hooks/use-profile'
-import { oneDecimal } from '@/lib/format'
 import { PRIVACY_URL, TERMS_URL } from '@/lib/links'
 import { problemText } from '@/lib/problem'
 
@@ -45,12 +51,18 @@ const UNITS: { unit: EnergyUnit; label: string }[] = [
   { unit: 'kcal', label: 'Calories' },
 ]
 
+const WEIGHT_UNITS: { value: WeightUnit; label: string }[] = [
+  { value: 'kg', label: 'Kilograms' },
+  { value: 'lb', label: 'Pounds' },
+]
+
 type Profile = NonNullable<ReturnType<typeof useProfile>>
 
 function TargetsGroup({ profile }: { profile: Profile }) {
   const setTargets = useSetTargets()
   const resetTargets = useResetTargets()
   const setEnergyUnit = useSetEnergyUnit()
+  const setWeightUnit = useSetWeightUnit()
   const range = useEnergyRange()
   const unit = profile.energyUnit
   const [editing, setEditing] = useState(false)
@@ -176,6 +188,19 @@ function TargetsGroup({ profile }: { profile: Profile }) {
               }))}
               value={unit}
               onChange={(energyUnit) => void setEnergyUnit({ energyUnit })}
+            />
+          </View>
+        }
+      />
+      <SettingsRow
+        label="Show weight in"
+        accessory={
+          <View style={styles.units}>
+            <Segmented
+              onCard
+              options={WEIGHT_UNITS}
+              value={unitOf(profile)}
+              onChange={(weightUnit) => void setWeightUnit({ weightUnit })}
             />
           </View>
         }
@@ -310,16 +335,15 @@ export default function ProfileScreen() {
   if (profile === undefined || profile === null) {
     return <Screen titled>{null}</Screen>
   }
+  const unit = unitOf(profile)
   const facts = [
     profile.goal === undefined
       ? null
       : aimLabel(aimOf({ goal: profile.goal, focus: profile.focus })),
-    profile.heightCm === undefined
-      ? null
-      : `${Math.round(profile.heightCm)} cm`,
+    profile.heightCm === undefined ? null : heightText(profile.heightCm, unit),
     profile.weightKg === undefined
       ? null
-      : `${oneDecimal(profile.weightKg)} kg`,
+      : bodyWeightText(profile.weightKg, unit),
     profile.activity === undefined ? null : ACTIVITY_LABELS[profile.activity],
   ].filter((fact) => fact !== null)
 
