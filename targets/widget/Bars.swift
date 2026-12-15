@@ -193,17 +193,21 @@ struct MediumBars: View {
       Spacer(minLength: 6)
       HStack(alignment: .center, spacing: 8) {
         Group {
+          // The amount on one line and what it is for on the next, so a
+          // long meal name never pushes the number out of sight.
           if let line = glance.plannedAmount, let title = glance.planned?.title {
-            (Text(line).foregroundStyle(palette.planned)
-              + Text(" for \(title)").foregroundStyle(.secondary))
+            VStack(alignment: .leading, spacing: 1) {
+              Text(line).foregroundStyle(palette.planned)
+              Text("for \(title)").foregroundStyle(.secondary)
+            }
+            .lineLimit(1)
           } else if let food = glance.lastFood {
-            Text("Last: \(food.description)").foregroundStyle(.secondary)
+            Text("Last: \(food.description)").foregroundStyle(.secondary).lineLimit(2)
           } else {
             Text("Nothing logged yet").foregroundStyle(.secondary)
           }
         }
         .font(.system(size: 13, weight: .medium))
-        .lineLimit(1)
         .frame(maxWidth: .infinity, alignment: .leading)
         if linked {
           Link(destination: URL(string: "howzit://coach")!) { coach }
