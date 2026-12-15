@@ -29,12 +29,16 @@ export const profileOfUser = internalQuery({
 
 /**
  * The person's calendar day and clock time. An assistant's request does not
- * come from their phone, so the offset is the one their phone last gave for
- * reminders. Without one, UTC.
+ * come from their phone, so the offset is the one the app last reported at
+ * launch, then the one a phone gave for reminders. Without either, UTC.
  */
 export const clock = internalQuery({
   args: { profileId: v.id('profiles'), now: v.number() },
   handler: async (ctx, { profileId, now }) => {
+    const profile = await ctx.db.get(profileId)
+    if (profile?.utcOffsetMinutes !== undefined) {
+      return localClock(now, profile.utcOffsetMinutes)
+    }
     const phones = await ctx.db
       .query('pushTokens')
       .withIndex('by_profile', (q) => q.eq('profileId', profileId))

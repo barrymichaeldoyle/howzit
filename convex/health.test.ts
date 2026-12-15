@@ -17,7 +17,7 @@ const run = {
 async function setUp() {
   const t = convexTest(schema, modules)
   const asBarry = t.withIdentity(barry)
-  const profileId = await asBarry.mutation(api.profiles.ensure)
+  const profileId = await asBarry.mutation(api.profiles.ensure, {})
   await asBarry.mutation(api.health.connect)
   return { t, asBarry, profileId }
 }
@@ -83,7 +83,7 @@ describe('health.sync', () => {
   it('does nothing until Apple Health is connected', async () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)
-    await asBarry.mutation(api.profiles.ensure)
+    await asBarry.mutation(api.profiles.ensure, {})
     await asBarry.mutation(api.health.sync, { days: [], workouts: [run] })
     expect(
       (await asBarry.query(api.days.get, { day: run.day }))?.workouts,
@@ -203,7 +203,7 @@ describe('health.prompt', () => {
   it('offers after a few days, backs off on "Not now", stops once connected', async () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)
-    const profileId = await asBarry.mutation(api.profiles.ensure)
+    const profileId = await asBarry.mutation(api.profiles.ensure, {})
     expect(await asBarry.query(api.health.prompt, { today })).toBe(false)
 
     await t.run(async (ctx) => {

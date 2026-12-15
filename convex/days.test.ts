@@ -18,7 +18,7 @@ const run = { description: 'Run, 5 km', minutes: 30, energyKj: 1650 }
 async function setUp() {
   const t = convexTest(schema, modules)
   const asBarry = t.withIdentity(barry)
-  const profileId = await asBarry.mutation(api.profiles.ensure)
+  const profileId = await asBarry.mutation(api.profiles.ensure, {})
   return { t, asBarry, profileId }
 }
 
@@ -56,7 +56,7 @@ describe('days.get', () => {
     const { t, profileId } = await setUp()
     await t.mutation(internal.coachData.logFood, { profileId, day, ...shake })
     const asDad = t.withIdentity(dad)
-    await asDad.mutation(api.profiles.ensure)
+    await asDad.mutation(api.profiles.ensure, {})
     expect((await asDad.query(api.days.get, { day }))?.entries).toEqual([])
   })
 

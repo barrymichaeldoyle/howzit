@@ -32,7 +32,7 @@ const dinner = {
 async function setUp() {
   const t = convexTest(schema, modules)
   const asBarry = t.withIdentity(barry)
-  const profileId = await asBarry.mutation(api.profiles.ensure)
+  const profileId = await asBarry.mutation(api.profiles.ensure, {})
   return { t, asBarry, profileId }
 }
 

@@ -10,7 +10,7 @@ const day = '2026-12-11'
 
 async function fill(t: ReturnType<typeof convexTest>, identity: typeof barry) {
   const as = t.withIdentity(identity)
-  const profileId = await as.mutation(api.profiles.ensure)
+  const profileId = await as.mutation(api.profiles.ensure, {})
   await t.mutation(internal.coachData.logFood, {
     profileId,
     day,

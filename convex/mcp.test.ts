@@ -17,7 +17,7 @@ type T = ReturnType<typeof convexTest>
 
 async function signUp(t: T) {
   const asBarry = t.withIdentity(barry)
-  await asBarry.mutation(api.profiles.ensure)
+  await asBarry.mutation(api.profiles.ensure, {})
   return asBarry
 }
 
@@ -112,6 +112,20 @@ describe('MCP endpoint', () => {
     expect(names).not.toContain('report_gap')
     expect(names).not.toContain('set_life_stage')
     expect(JSON.stringify(tools)).not.toContain('<context>')
+  })
+
+  it('uses the offset the app sent at launch, with no push token', async () => {
+    const t = convexTest(schema, modules)
+    const { asBarry, token } = await tokenFor(t)
+    await asBarry.mutation(api.profiles.ensure, {
+      utcOffsetMinutes: 14 * 60,
+    })
+
+    const tooLate = await call(t, token, 'log_food', {
+      ...TOAST,
+      day: '2026-12-13',
+    })
+    expect(tooLate.error).toMatch(/after today, 2026-12-12/)
   })
 
   it('logs food on the person’s own day and reads it back', async () => {

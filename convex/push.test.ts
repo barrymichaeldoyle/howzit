@@ -12,7 +12,7 @@ const reminders = { log: true, logTime: '19:30', plan: true, weighIn: true }
 async function setUp() {
   const t = convexTest(schema, modules)
   const asBarry = t.withIdentity(barry)
-  const profileId = await asBarry.mutation(api.profiles.ensure)
+  const profileId = await asBarry.mutation(api.profiles.ensure, {})
   await asBarry.mutation(api.profiles.setReminders, { reminders })
   const phones = () => t.run((ctx) => ctx.db.query('pushTokens').collect())
   return { t, asBarry, profileId, phones }
@@ -26,7 +26,7 @@ describe('push.register', () => {
     expect(await phones()).toMatchObject([{ profileId, utcOffsetMinutes: 60 }])
 
     const asDad = t.withIdentity(dad)
-    const dadId = await asDad.mutation(api.profiles.ensure)
+    const dadId = await asDad.mutation(api.profiles.ensure, {})
     // Not his to remove while it is Barry's.
     await asDad.mutation(api.push.unregister, { token })
     expect(await phones()).toHaveLength(1)

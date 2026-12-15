@@ -162,7 +162,7 @@ describe('messages.send', () => {
   it('stops at the limit and starts again a day later', async () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)
-    const profileId = await asBarry.mutation(api.profiles.ensure)
+    const profileId = await asBarry.mutation(api.profiles.ensure, {})
     await t.run(async (ctx) => {
       for (let sent = 0; sent < MESSAGES_PER_DAY.trial; sent++) {
         await ctx.db.insert('messages', {
@@ -196,7 +196,7 @@ describe('messages.send', () => {
   it('gives a free plan 20 messages a day', async () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)
-    const profileId = await asBarry.mutation(api.profiles.ensure)
+    const profileId = await asBarry.mutation(api.profiles.ensure, {})
     await t.mutation(internal.access.set, { profileId, trialEndsAt: 0 })
     await t.run(async (ctx) => {
       for (let sent = 0; sent < 20; sent++) {
@@ -217,7 +217,7 @@ describe('messages.send', () => {
   it('reports the plan and what is left of the free coach replies', async () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)
-    const profileId = await asBarry.mutation(api.profiles.ensure)
+    const profileId = await asBarry.mutation(api.profiles.ensure, {})
     expect(await asBarry.query(api.access.status)).toMatchObject({
       plan: 'trial',
       trialDaysLeft: 14,
@@ -253,7 +253,7 @@ describe('messages.send', () => {
   it('turns a purchase event into plus, and drops a stale one', async () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)
-    const profileId = await asBarry.mutation(api.profiles.ensure)
+    const profileId = await asBarry.mutation(api.profiles.ensure, {})
     vi.stubEnv('REVENUECAT_WEBHOOK_SECRET', 'shh')
     const send = (expires: number, sentAt: number, secret = 'shh') =>
       t.fetch('/revenuecat', {
@@ -301,7 +301,7 @@ describe('messages.send', () => {
   it('rejects a file that is not a usable photo', async () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)
-    await asBarry.mutation(api.profiles.ensure)
+    await asBarry.mutation(api.profiles.ensure, {})
     const imageId = await t.run((ctx) =>
       ctx.storage.store(new Blob(['%PDF'], { type: 'application/pdf' })),
     )
@@ -358,7 +358,9 @@ describe('coach data', () => {
 
   it('logs, corrects and deletes entries, reporting the day total', async () => {
     const t = convexTest(schema, modules)
-    const profileId = await t.withIdentity(barry).mutation(api.profiles.ensure)
+    const profileId = await t
+      .withIdentity(barry)
+      .mutation(api.profiles.ensure, {})
     const scope = { profileId, day: at.day }
 
     expect(
@@ -388,7 +390,9 @@ describe('coach data', () => {
 
   it('moves an entry to another day and shows yesterday with ids', async () => {
     const t = convexTest(schema, modules)
-    const profileId = await t.withIdentity(barry).mutation(api.profiles.ensure)
+    const profileId = await t
+      .withIdentity(barry)
+      .mutation(api.profiles.ensure, {})
     const scope = { profileId, day: at.day }
     await t.mutation(internal.coachData.logFood, { ...scope, ...shake })
     const before = await t.query(internal.coachData.context, {
@@ -416,8 +420,8 @@ describe('coach data', () => {
 
   it("cannot touch another person's entry", async () => {
     const t = convexTest(schema, modules)
-    const mine = await t.withIdentity(barry).mutation(api.profiles.ensure)
-    const theirs = await t.withIdentity(dad).mutation(api.profiles.ensure)
+    const mine = await t.withIdentity(barry).mutation(api.profiles.ensure, {})
+    const theirs = await t.withIdentity(dad).mutation(api.profiles.ensure, {})
     await t.mutation(internal.coachData.logFood, {
       profileId: theirs,
       day: at.day,
@@ -446,8 +450,8 @@ describe('coach data', () => {
 
   it('logs and deletes workouts per person', async () => {
     const t = convexTest(schema, modules)
-    const mine = await t.withIdentity(barry).mutation(api.profiles.ensure)
-    const theirs = await t.withIdentity(dad).mutation(api.profiles.ensure)
+    const mine = await t.withIdentity(barry).mutation(api.profiles.ensure, {})
+    const theirs = await t.withIdentity(dad).mutation(api.profiles.ensure, {})
     const scope = { profileId: mine, day: at.day }
     expect(
       await t.mutation(internal.coachData.logWorkout, {
@@ -483,7 +487,9 @@ describe('coach data', () => {
 
   it('summarises the days before yesterday', async () => {
     const t = convexTest(schema, modules)
-    const profileId = await t.withIdentity(barry).mutation(api.profiles.ensure)
+    const profileId = await t
+      .withIdentity(barry)
+      .mutation(api.profiles.ensure, {})
     await t.mutation(internal.coachData.logFood, {
       profileId,
       ...shake,
@@ -521,7 +527,9 @@ describe('coach data', () => {
 
   it('saves, updates and removes events per person', async () => {
     const t = convexTest(schema, modules)
-    const profileId = await t.withIdentity(barry).mutation(api.profiles.ensure)
+    const profileId = await t
+      .withIdentity(barry)
+      .mutation(api.profiles.ensure, {})
     const race = {
       profileId,
       today: at.day,
@@ -574,7 +582,9 @@ describe('coach data', () => {
 
   it('stops saving events at the limit', async () => {
     const t = convexTest(schema, modules)
-    const profileId = await t.withIdentity(barry).mutation(api.profiles.ensure)
+    const profileId = await t
+      .withIdentity(barry)
+      .mutation(api.profiles.ensure, {})
     for (let index = 0; index < 12; index++) {
       await t.mutation(internal.coachData.addEvent, {
         profileId,
@@ -597,8 +607,8 @@ describe('coach data', () => {
 
   it('remembers and forgets facts per person', async () => {
     const t = convexTest(schema, modules)
-    const mine = await t.withIdentity(barry).mutation(api.profiles.ensure)
-    const theirs = await t.withIdentity(dad).mutation(api.profiles.ensure)
+    const mine = await t.withIdentity(barry).mutation(api.profiles.ensure, {})
+    const theirs = await t.withIdentity(dad).mutation(api.profiles.ensure, {})
     await t.mutation(internal.coachData.remember, {
       profileId: mine,
       text: 'Allergic to peanuts',
@@ -638,8 +648,8 @@ describe('coach data', () => {
 
   it('merges a new memory over the ones it covers', async () => {
     const t = convexTest(schema, modules)
-    const mine = await t.withIdentity(barry).mutation(api.profiles.ensure)
-    const theirs = await t.withIdentity(dad).mutation(api.profiles.ensure)
+    const mine = await t.withIdentity(barry).mutation(api.profiles.ensure, {})
+    const theirs = await t.withIdentity(dad).mutation(api.profiles.ensure, {})
     await t.mutation(internal.coachData.remember, {
       profileId: mine,
       text: 'Gluten free',
@@ -682,7 +692,7 @@ describe('coach data', () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)
     await asBarry.mutation(api.messages.send, { text: 'Two eggs', ...at })
-    const profileId = await asBarry.mutation(api.profiles.ensure)
+    const profileId = await asBarry.mutation(api.profiles.ensure, {})
 
     const state = await t.query(internal.coachData.context, {
       now: Date.now(),

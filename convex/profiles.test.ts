@@ -15,18 +15,18 @@ describe('profiles', () => {
 
   it('creates one profile per user, however often ensure runs', async () => {
     const t = convexTest(schema, modules)
-    const first = await t.withIdentity(barry).mutation(api.profiles.ensure)
-    const second = await t.withIdentity(barry).mutation(api.profiles.ensure)
+    const first = await t.withIdentity(barry).mutation(api.profiles.ensure, {})
+    const second = await t.withIdentity(barry).mutation(api.profiles.ensure, {})
     expect(second).toBe(first)
 
-    const other = await t.withIdentity(dad).mutation(api.profiles.ensure)
+    const other = await t.withIdentity(dad).mutation(api.profiles.ensure, {})
     expect(other).not.toBe(first)
   })
 
   it('defaults to kilojoules and remembers a change', async () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)
-    await asBarry.mutation(api.profiles.ensure)
+    await asBarry.mutation(api.profiles.ensure, {})
     expect((await asBarry.query(api.profiles.me))?.energyUnit).toBe('kJ')
 
     await asBarry.mutation(api.profiles.setEnergyUnit, { energyUnit: 'kcal' })
@@ -35,7 +35,7 @@ describe('profiles', () => {
 
   it('rejects a caller who is not signed in', async () => {
     const t = convexTest(schema, modules)
-    await expect(t.mutation(api.profiles.ensure)).rejects.toThrow(
+    await expect(t.mutation(api.profiles.ensure, {})).rejects.toThrow(
       'Not signed in',
     )
   })
@@ -239,7 +239,7 @@ describe('targets', () => {
       }),
     ).rejects.toThrow('at least 6300 kJ')
 
-    const profileId = await asBarry.mutation(api.profiles.ensure)
+    const profileId = await asBarry.mutation(api.profiles.ensure, {})
     expect(
       await t.mutation(internal.coachData.setTargets, {
         profileId,
@@ -351,7 +351,7 @@ describe('targets', () => {
       ...answers,
       notes: '',
     })
-    const profileId = await asBarry.mutation(api.profiles.ensure)
+    const profileId = await asBarry.mutation(api.profiles.ensure, {})
     await t.run(async (ctx) => {
       await ctx.db.insert('memories', {
         profileId,
@@ -392,7 +392,7 @@ describe('targets', () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)
     await asBarry.mutation(api.profiles.completeOnboarding, answers)
-    const profileId = await asBarry.mutation(api.profiles.ensure)
+    const profileId = await asBarry.mutation(api.profiles.ensure, {})
 
     expect(
       await t.mutation(internal.coachData.setTargets, {
@@ -421,7 +421,7 @@ describe('targets', () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)
     await asBarry.mutation(api.profiles.completeOnboarding, answers)
-    const profileId = await asBarry.mutation(api.profiles.ensure)
+    const profileId = await asBarry.mutation(api.profiles.ensure, {})
     const day = answers.day
 
     // Not for a profile that says male.
@@ -463,7 +463,9 @@ describe('targets', () => {
 
   it('setGoal explains itself before onboarding', async () => {
     const t = convexTest(schema, modules)
-    const profileId = await t.withIdentity(barry).mutation(api.profiles.ensure)
+    const profileId = await t
+      .withIdentity(barry)
+      .mutation(api.profiles.ensure, {})
     expect(
       await t.mutation(internal.coachData.setGoal, {
         profileId,
@@ -497,7 +499,7 @@ describe('weigh-ins', () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)
     await asBarry.mutation(api.profiles.completeOnboarding, answers)
-    const profileId = await asBarry.mutation(api.profiles.ensure)
+    const profileId = await asBarry.mutation(api.profiles.ensure, {})
     await t.mutation(internal.coachData.logWeight, {
       profileId,
       kg: 90,
@@ -523,7 +525,7 @@ describe('weigh-ins', () => {
       energyKj: 9000,
       proteinG: 150,
     })
-    const profileId = await asBarry.mutation(api.profiles.ensure)
+    const profileId = await asBarry.mutation(api.profiles.ensure, {})
     expect(
       await t.mutation(internal.coachData.logWeight, {
         profileId,
@@ -541,7 +543,7 @@ describe('weigh-ins', () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)
     await asBarry.mutation(api.profiles.completeOnboarding, answers)
-    const profileId = await asBarry.mutation(api.profiles.ensure)
+    const profileId = await asBarry.mutation(api.profiles.ensure, {})
     expect(
       await t.mutation(internal.coachData.logWeight, {
         profileId,

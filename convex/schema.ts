@@ -22,6 +22,9 @@ export default defineSchema({
     // Clerk's `tokenIdentifier`, stable per user and issuer.
     tokenIdentifier: v.string(),
     energyUnit,
+    // The phone's timezone as minutes east of UTC, as of the last launch.
+    // Requests from an assistant carry no clock, so this sets their day.
+    utcOffsetMinutes: v.optional(v.number()),
     // Everything below is filled in by onboarding. `onboardedAt` marks it
     // done, and the app shows onboarding until it is set.
     onboardedAt: v.optional(v.number()),

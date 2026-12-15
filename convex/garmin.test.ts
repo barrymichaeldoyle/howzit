@@ -12,7 +12,7 @@ const later = Date.UTC(2027, 0, 1)
 async function setUp() {
   const t = convexTest(schema, modules)
   const asBarry = t.withIdentity(barry)
-  const profileId = await asBarry.mutation(api.profiles.ensure)
+  const profileId = await asBarry.mutation(api.profiles.ensure, {})
   await t.run(async (ctx) => {
     await ctx.db.insert('garminConnections', {
       profileId,

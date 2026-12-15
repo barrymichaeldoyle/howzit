@@ -31,7 +31,7 @@ describe('feedback.send', () => {
     )
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)
-    await asBarry.mutation(api.profiles.ensure)
+    await asBarry.mutation(api.profiles.ensure, {})
     await asBarry.mutation(api.feedback.send, {
       kind: 'idea',
       text: '  Track water please  ',
@@ -53,7 +53,7 @@ describe('feedback.send', () => {
   it('keeps it unsent where mail is not set up', async () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)
-    await asBarry.mutation(api.profiles.ensure)
+    await asBarry.mutation(api.profiles.ensure, {})
     await asBarry.mutation(api.feedback.send, { kind: 'other', text: 'Hi' })
     await t.finishAllScheduledFunctions(vi.runAllTimers)
     const rows = await t.run(async (ctx) => ctx.db.query('feedback').collect())
@@ -63,7 +63,7 @@ describe('feedback.send', () => {
   it('refuses an empty message, a bad address and a flood', async () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)
-    await asBarry.mutation(api.profiles.ensure)
+    await asBarry.mutation(api.profiles.ensure, {})
     await expect(
       asBarry.mutation(api.feedback.send, { kind: 'idea', text: ' ' }),
     ).rejects.toThrow(/few words/)

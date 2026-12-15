@@ -19,7 +19,7 @@ const gym = {
 async function setUp() {
   const t = convexTest(schema, modules)
   const asBarry = t.withIdentity(barry)
-  const profileId = await asBarry.mutation(api.profiles.ensure)
+  const profileId = await asBarry.mutation(api.profiles.ensure, {})
   const added = await t.mutation(internal.coachData.addPlan, {
     profileId,
     day: today,
@@ -85,7 +85,7 @@ describe('lifts.finishSession', () => {
       }),
     ).rejects.toThrow('Check the sets')
     const someone = t.withIdentity({ tokenIdentifier: 'https://clerk.test|x' })
-    await someone.mutation(api.profiles.ensure)
+    await someone.mutation(api.profiles.ensure, {})
     await expect(
       someone.mutation(api.lifts.finishSession, {
         today,
@@ -101,7 +101,7 @@ describe('coachData.logLift', () => {
   it('keeps a weight for each set and clears it on a correction', async () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)
-    const profileId = await asBarry.mutation(api.profiles.ensure)
+    const profileId = await asBarry.mutation(api.profiles.ensure, {})
     const log = (lift: { weightKg: number; setWeightsKg?: number[] }) =>
       t.mutation(internal.coachData.logLift, {
         profileId,

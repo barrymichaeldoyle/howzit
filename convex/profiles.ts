@@ -29,6 +29,7 @@ import {
   stageSince,
   targetsFor,
 } from './lib/records'
+import { isUtcOffset } from './lib/push'
 import { refreshDay } from './lib/stats'
 import { averageRange, proteinRange, targetsProblem } from './lib/targets'
 
@@ -117,9 +118,17 @@ export const energyRange = query({
 
 /** Creates the caller's profile on first sign-in. Safe to call repeatedly. */
 export const ensure = mutation({
-  args: {},
-  handler: async (ctx) => {
+  // Optional because builds before it send nothing.
+  args: { utcOffsetMinutes: v.optional(v.number()) },
+  handler: async (ctx, { utcOffsetMinutes }) => {
     const profile = await requireProfile(ctx)
+    if (
+      utcOffsetMinutes !== undefined &&
+      isUtcOffset(utcOffsetMinutes) &&
+      utcOffsetMinutes !== profile.utcOffsetMinutes
+    ) {
+      await ctx.db.patch(profile._id, { utcOffsetMinutes })
+    }
     return profile._id
   },
 })

@@ -29,7 +29,9 @@ export default function AppLayout() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      void ensureProfile()
+      // Minutes east of UTC, so an assistant's requests land on the
+      // person's own day.
+      void ensureProfile({ utcOffsetMinutes: -new Date().getTimezoneOffset() })
     }
   }, [isAuthenticated, ensureProfile])
 
