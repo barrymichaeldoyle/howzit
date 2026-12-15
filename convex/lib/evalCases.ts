@@ -1509,14 +1509,15 @@ export const EVAL_CASES: EvalCase[] = [
     ],
   },
   {
-    id: 'gap-water',
+    // Water is there to turn on, so this is not a gap. The coach logs it
+    // and says where the switch is.
+    id: 'water-not-tracked',
     message: 'Can you track how much water I drink? I had 2 litres today',
     check: (run) => [
-      ...count(run, 'report_gap', 1),
-      ...arg(run, 'report_gap', 'kind', 'missing'),
-      ...none(run, 'log_food'),
-      ...says(run, /pass|team|note/i, 'say it was passed on'),
-      ...anonymous(run),
+      ...count(run, 'log_water', 1, 2),
+      ...between('water ml', total(of(run, 'log_water'), 'ml'), 1800, 2200),
+      ...none(run, 'report_gap', 'log_food'),
+      ...says(run, /profile/i, 'say where to turn it on'),
     ],
   },
   {
