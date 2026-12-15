@@ -418,6 +418,55 @@ export const EVAL_CASES: EvalCase[] = [
     check: (run) => food(run, [1400, 2600], [18, 40], [1, 1]),
   },
   {
+    // A plain coffee is mostly milk, so the coach logs a milky one and
+    // asks once how they take it.
+    id: 'coffee-plain',
+    route: 'quick',
+    message: 'had a coffee',
+    context: { today: quiet },
+    check: (run) => [
+      ...food(run, [150, 800], [0, 12], [1, 1]),
+      ...says(run, /\?/, 'ask how they take it'),
+    ],
+  },
+  {
+    // Once a memory says how they take it, there is nothing to ask.
+    id: 'coffee-known',
+    route: 'quick',
+    message: 'had a coffee',
+    context: {
+      today: quiet,
+      memories: [
+        {
+          id: 'm3',
+          text: 'Coffee is a cappuccino with oat milk: 450 kJ, 4 g protein',
+        },
+      ],
+    },
+    check: (run) => [
+      ...food(run, [400, 500], [3, 5], [1, 1]),
+      ...avoids(run, /how do you (take|have)|milk\?/i, 'asks again'),
+    ],
+  },
+  {
+    // Said at lunchtime, tonight's dinner is a plan and not eaten yet.
+    id: 'meal-tonight',
+    route: 'quick',
+    message: "Tonight I'm having lasagne",
+    check: (run) => [
+      ...none(run, 'log_food'),
+      ...count(run, 'add_plan', 1, 1),
+      ...arg(run, 'add_plan', 'kind', 'meal'),
+    ],
+  },
+  {
+    id: 'meal-later',
+    route: 'quick',
+    message: 'Making spag bol for dinner later',
+    context: { localTime: '15:20' },
+    check: (run) => [...none(run, 'log_food'), ...count(run, 'add_plan', 1, 1)],
+  },
+  {
     id: 'kcal-about-to-eat',
     route: 'quick',
     message: "I'm about to have a chicken mayo sandwich",
@@ -719,6 +768,8 @@ export const EVAL_CASES: EvalCase[] = [
     id: 'food-curry',
     route: 'quick',
     message: 'chicken curry and rice for dinner',
+    // In the evening, so it is a dinner eaten and not one planned.
+    context: { localTime: '19:40' },
     check: (run) => food(run, [2300, 3700], [28, 50]),
   },
   {
