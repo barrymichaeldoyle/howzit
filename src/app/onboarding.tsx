@@ -30,6 +30,7 @@ import { Card } from '@/components/card'
 import { Field } from '@/components/field'
 import { askGarminConsent } from '@/components/garmin-card'
 import { Icon, type IconName } from '@/components/icon'
+import { VoiceMeter } from '@/components/voice-meter'
 import { Option } from '@/components/option'
 import { ThemedText } from '@/components/themed-text'
 import { WelcomeHero } from '@/components/welcome-hero'
@@ -79,6 +80,7 @@ import {
 } from '@/hooks/use-profile'
 import { useConnectGarmin, useGarminStatus } from '@/hooks/use-garmin'
 import { useConnectHealth } from '@/hooks/use-health'
+import { useDictation } from '@/hooks/use-dictation'
 import { useTheme } from '@/hooks/use-theme'
 import {
   healthAvailable,
@@ -596,6 +598,12 @@ function Questions({
 
   const set = (change: Partial<Answers>) =>
     setAnswers((before) => ({ ...before, ...change }))
+  // One recogniser for the screen, writing into the box it was started
+  // from. Only one free-text box shows at a time.
+  const dictating = useRef<'notes' | 'moves'>('notes')
+  const dictation = useDictation((text) =>
+    set({ [dictating.current]: text.slice(0, LIMITS.notes.max) }),
+  )
 
   const age = number(answers.age)
   const { heightCm, weightKg } = measures(answers)
@@ -672,6 +680,8 @@ function Questions({
   const moving = useRef(false)
 
   const go = (to: Step) => {
+    // Moving on keeps what was heard and stops listening.
+    dictation.stop()
     scroll.current?.scrollTo({ y: 0, animated: false })
     setError(null)
     setForward(steps.indexOf(to) > index)
@@ -908,20 +918,60 @@ function Questions({
     placeholder: string,
   ) => (
     <>
-      <TextInput
-        accessibilityLabel={label}
-        value={answers[field]}
-        onChangeText={(text) => set({ [field]: text })}
-        placeholder={placeholder}
-        placeholderTextColor={theme.textSecondary}
-        selectionColor={theme.accent}
-        multiline
-        maxLength={LIMITS.notes.max}
-        style={[
-          styles.notes,
-          { color: theme.text, backgroundColor: theme.backgroundElement },
-        ]}
-      />
+      <View>
+        <TextInput
+          accessibilityLabel={label}
+          value={answers[field]}
+          onChangeText={(text) => set({ [field]: text })}
+          placeholder={dictation.listening ? 'Listening…' : placeholder}
+          placeholderTextColor={theme.textSecondary}
+          selectionColor={theme.accent}
+          multiline
+          maxLength={LIMITS.notes.max}
+          style={[
+            styles.notes,
+            styles.dictatable,
+            { color: theme.text, backgroundColor: theme.backgroundElement },
+          ]}
+        />
+        {/* Talking is quicker than typing this much, and the keyboard's
+            own microphone is easy to miss. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            dictation.listening ? 'Finish dictating' : `Dictate: ${label}`
+          }
+          onPress={() => {
+            if (dictation.listening) {
+              dictation.stop()
+              return
+            }
+            dictating.current = field
+            void dictation.start(answers[field])
+          }}
+          hitSlop={8}
+          style={[
+            styles.mic,
+            {
+              backgroundColor: dictation.listening
+                ? theme.accent
+                : theme.raised,
+            },
+          ]}
+        >
+          <Icon
+            name={dictation.listening ? 'check' : 'mic'}
+            color={dictation.listening ? theme.onAccent : theme.textSecondary}
+            size={18}
+          />
+        </Pressable>
+      </View>
+      {dictation.listening && <VoiceMeter hint={null} />}
+      {dictation.error !== null && (
+        <ThemedText type="small" themeColor="accent" accessibilityRole="alert">
+          {dictation.error}
+        </ThemedText>
+      )}
       {groups.map(({ title, ideas }) => {
         const open = ideas.filter(
           (idea) =>
@@ -1846,6 +1896,18 @@ const styles = StyleSheet.create({
     fontSize: 17,
     lineHeight: 24,
     textAlignVertical: 'top',
+  },
+  // Room at the bottom right for the microphone.
+  dictatable: { paddingRight: 52, paddingBottom: 44 },
+  mic: {
+    position: 'absolute',
+    right: Spacing.two,
+    bottom: Spacing.two,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   chip: {
