@@ -1,3 +1,4 @@
+import { liftText } from '@/convex/lib/coach'
 import { shiftDay } from '@/convex/lib/day'
 import {
   exerciseFor,
@@ -13,6 +14,8 @@ export type LiftRow = {
   exercise: string
   weightKg: number
   reps: number[]
+  // Set only when the weight changed between sets.
+  setWeightsKg?: number[]
 }
 
 export type ExerciseHistory = {
@@ -66,12 +69,20 @@ export function exerciseHistories(lifts: LiftRow[]): ExerciseHistory[] {
   return [...byKey.values()]
 }
 
-/** "60 kg, 8/8/8/7", or "12/10/10" for bodyweight. */
-export function setsText(lift: Pick<LiftRow, 'weightKg' | 'reps'>): string {
-  const reps = lift.reps.join('/')
-  return lift.weightKg > 0
-    ? `${Math.round(lift.weightKg * 100) / 100} kg, ${reps}`
-    : reps
+/**
+ * "60 kg, 8/8/8/7", or "12/10/10" for bodyweight. A weight that changed
+ * between sets reads "60 kg, 8 then 50 kg, 8/6".
+ */
+export function setsText(
+  lift: Pick<LiftRow, 'weightKg' | 'reps' | 'setWeightsKg'>,
+): string {
+  if (lift.setWeightsKg === undefined) {
+    const reps = lift.reps.join('/')
+    return lift.weightKg > 0
+      ? `${Math.round(lift.weightKg * 100) / 100} kg, ${reps}`
+      : reps
+  }
+  return liftText(lift)
 }
 
 /**

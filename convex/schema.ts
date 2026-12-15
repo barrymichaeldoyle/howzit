@@ -99,9 +99,12 @@ export default defineSchema({
     profileId: v.id('profiles'),
     day: v.string(),
     exercise: v.string(),
-    // Zero for a bodyweight exercise.
+    // The heaviest set. Zero for a bodyweight exercise.
     weightKg: v.number(),
     reps: v.array(v.number()),
+    // The weight of each set, in order, only when it changed between sets
+    // (a drop after struggling). Absent means every set used weightKg.
+    setWeightsKg: v.optional(v.array(v.number())),
   }).index('by_profile_and_day', ['profileId', 'day']),
 
   workouts: defineTable({

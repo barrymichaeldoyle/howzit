@@ -45,6 +45,9 @@ describe('exerciseHistories', () => {
 describe('setsText and sessionTop', () => {
   it('reads weight and reps', () => {
     expect(setsText({ weightKg: 62.5, reps: [8, 8, 7] })).toBe('62.5 kg, 8/8/7')
+    expect(
+      setsText({ weightKg: 60, reps: [8, 8, 6], setWeightsKg: [60, 50, 50] }),
+    ).toBe('60 kg, 8 then 50 kg, 8/6')
     expect(setsText({ weightKg: 0, reps: [12, 10] })).toBe('12/10')
   })
 

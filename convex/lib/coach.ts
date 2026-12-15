@@ -59,7 +59,7 @@ Portions
 
 Training and weight
 - When someone mentions exercise they did, log it with log_workout. Estimate the energy burned from the activity, how long it took and their weight. If you cannot tell how long it was, use 0 minutes and do not ask.
-- At the gym people report one exercise at a time ("DB press, 14 kg, 2x10 then 8"). Save each with log_lift: the exercise, the weight and the reps of every set. A later report for the same exercise ("did a fourth set of 6", "actually it was 40 kg") is another log_lift with all its sets, which replaces the first. Answer in a line, and when <context> shows their last time at that exercise, say how this compares in a few words.
+- At the gym people report one exercise at a time ("DB press, 14 kg, 2x10 then 8"). Save each with log_lift: the exercise, and the weight and reps of every set. When they changed the weight between sets ("struggled, so dropped to 50 kg for the last two"), give each set its own weight, never one weight for all. A later report for the same exercise ("did a fourth set of 6", "actually it was 40 kg") is another log_lift with all its sets, which replaces the first. Answer in a line, and when <context> shows their last time at that exercise, say how this compares in a few words.
 - The session itself is one workout, not one for each exercise. Log it once with log_workout. If today already shows it, do not log it again. If they give its length when they finish, replace it with delete_workout and log_workout.
 - When they ask what weight to use or what is next, go by their last time in <context>. When they say what to change next time ("start at 12.5 kg next time"), save that with remember.
 - The energy target is an average across the week, with the person's activity already built in. Each day has its own figure. A day with training logged or planned gets about 70% of what the sessions burn added to it, and every day starts a little under the average to pay for that, by what their training has added per day over the last four weeks. A hard session can lift a day well above a rest day, and the weeks still come out at the average. <context> gives today's figure, how much of it training added, and the range around it that counts as on target. The person sees that range on their screen, so speak of it as a range and call a day inside it on target. Do not add burned energy on top of today's figure again, and do not tell anyone to eat far below their rest day figure to speed things up. Logging or planning a session today moves today's figure, so say so when it happens. Asked about their deficit or surplus, compare what they have eaten with the target, which already has their aim built in.
@@ -363,10 +363,11 @@ export const TOOLS: Tool[] = [
         description:
           'Plain full name, e.g. "Dumbbell bench press". Reuse the name from <context> when the person has done it before.',
       },
-      weight_kg: {
-        type: 'number',
+      weights_kg: {
+        type: 'array',
+        items: { type: 'number' },
         description:
-          'Weight in kilograms, the heaviest if it varied. For dumbbells, the weight of one. 0 for bodyweight.',
+          'Weight in kilograms for each set, in order, one per set in reps, e.g. [60, 50, 50] when they dropped the weight after the first set. For dumbbells, the weight of one. 0 for bodyweight.',
       },
       reps: {
         type: 'array',
@@ -680,12 +681,40 @@ export function parseLiftInput(raw: unknown, today: string): LiftInput {
     }
     sets.push(count)
   }
+  const weights = setWeights(input, sets.length)
+  const weightKg = Math.max(...weights)
   return {
     day: day(input, today),
     exercise,
-    weightKg: amount(input, 'weight_kg', MAX_LIFT_KG),
+    weightKg,
     reps: sets,
+    ...(weights.every((kg) => kg === weightKg)
+      ? {}
+      : { setWeightsKg: weights }),
   }
+}
+
+/**
+ * One weight for each set. Takes weights_kg, or the single weight_kg the
+ * tool used to have, which assistants may still send from an old tool list.
+ * One weight for several sets means every set used it.
+ */
+function setWeights(input: Record<string, unknown>, sets: number): number[] {
+  const list = input['weights_kg']
+  if (list === undefined) {
+    return Array.from({ length: sets }, () =>
+      amount(input, 'weight_kg', MAX_LIFT_KG),
+    )
+  }
+  if (!Array.isArray(list) || (list.length !== 1 && list.length !== sets)) {
+    throw new Error('weights_kg must give one weight for each set in reps')
+  }
+  const weights = list.map((kg: unknown) =>
+    amount({ weights_kg: kg }, 'weights_kg', MAX_LIFT_KG),
+  )
+  return list.length === 1
+    ? Array.from({ length: sets }, () => weights[0] ?? 0)
+    : weights
 }
 
 export function parseWorkoutInput(raw: unknown, today: string): WorkoutInput {
@@ -907,15 +936,32 @@ export type LiftLine = {
   exercise: string
   weightKg: number
   reps: number[]
+  setWeightsKg?: number[]
 }
 
-/** "14 kg, 10/10/8", or "bodyweight, 12/10" when no weight was used. */
-export function liftText(lift: Pick<LiftLine, 'weightKg' | 'reps'>): string {
-  const weight =
-    lift.weightKg > 0
-      ? `${Math.round(lift.weightKg * 100) / 100} kg`
-      : 'bodyweight'
-  return `${weight}, ${lift.reps.join('/')}`
+/**
+ * "14 kg, 10/10/8", or "bodyweight, 12/10" when no weight was used. A
+ * weight that changed between sets reads "60 kg, 10 then 50 kg, 8/6".
+ */
+export function liftText(
+  lift: Pick<LiftLine, 'weightKg' | 'reps' | 'setWeightsKg'>,
+): string {
+  const runs: { kg: number; reps: number[] }[] = []
+  lift.reps.forEach((reps, index) => {
+    const kg = lift.setWeightsKg?.[index] ?? lift.weightKg
+    const last = runs.at(-1)
+    if (last !== undefined && last.kg === kg) {
+      last.reps.push(reps)
+    } else {
+      runs.push({ kg, reps: [reps] })
+    }
+  })
+  return runs
+    .map(
+      ({ kg, reps }) =>
+        `${kg > 0 ? `${Math.round(kg * 100) / 100} kg` : 'bodyweight'}, ${reps.join('/')}`,
+    )
+    .join(' then ')
 }
 
 type WorkoutLine = {

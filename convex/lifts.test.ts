@@ -96,3 +96,31 @@ describe('lifts.finishSession', () => {
     ).rejects.toThrow('not in your plan')
   })
 })
+
+describe('coachData.logLift', () => {
+  it('keeps a weight for each set and clears it on a correction', async () => {
+    const t = convexTest(schema, modules)
+    const asBarry = t.withIdentity(barry)
+    const profileId = await asBarry.mutation(api.profiles.ensure)
+    const log = (lift: { weightKg: number; setWeightsKg?: number[] }) =>
+      t.mutation(internal.coachData.logLift, {
+        profileId,
+        day: today,
+        exercise: 'Bench press',
+        reps: [8, 8, 6],
+        ...lift,
+      })
+
+    expect(await log({ weightKg: 60, setWeightsKg: [60, 50, 50] })).toBe(
+      'Saved: Bench press, 60 kg, 8 then 50 kg, 8/6.',
+    )
+    expect(await asBarry.query(api.lifts.history, {})).toMatchObject([
+      { weightKg: 60, setWeightsKg: [60, 50, 50] },
+    ])
+
+    await log({ weightKg: 55 })
+    const [lift] = await asBarry.query(api.lifts.history, {})
+    expect(lift).toMatchObject({ weightKg: 55, reps: [8, 8, 6] })
+    expect(lift).not.toHaveProperty('setWeightsKg')
+  })
+})

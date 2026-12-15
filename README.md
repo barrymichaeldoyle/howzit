@@ -204,7 +204,7 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   both models. Run `npx convex run account:usage` for tokens and cost per
   person per day. The prices are in `convex/lib/cost.ts` and need checking
   against Anthropic's list.
-- `npx convex run evals:run '{"trials":3}'` plays 80 fixed messages
+- `npx convex run evals:run '{"trials":3}'` plays 82 fixed messages
   (`convex/lib/evalCases.ts`), six of them photos, routed the way the app
   routes them. It reports what passed, how many went to the right model,
   the cost and the time taken. Add `"model"` to run every case on one
@@ -217,9 +217,9 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   `context` field, for example to hold the entry a message corrects.
 - Measured on 13 December 2026, one trial of the 72 cases that existed
   then: 69 passed and 57 of 58 graded messages went to the right model,
-  for $0.23. The eight cases added since (lifts, nutrients, Apple Health,
-  emoji reactions) pass when run on their own. All 80 have not been run
-  together.
+  for $0.23. The ten cases added since (lifts, drop sets, nutrients,
+  Apple Health, emoji reactions) pass when run on their own. All 82 have
+  not been run together.
 - Measured on 12 December 2026, three trials each: routed 143 of 150 with
   every graded message sent to the right model. Haiku is as close as
   Sonnet on plain food logging. It is worse on photos, where it splits a

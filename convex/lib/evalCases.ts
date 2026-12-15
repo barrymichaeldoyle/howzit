@@ -1021,6 +1021,38 @@ export const EVAL_CASES: EvalCase[] = [
     },
   },
   {
+    id: 'lift-drop-set',
+    message:
+      'bench press, first set 60 kg for 8 but I really struggled so dropped to 50 for the last two, got 8 and 6',
+    check: (run) => {
+      const lift = of(run, 'log_lift')[0]
+      return [
+        ...count(run, 'log_lift', 1),
+        ...arg(run, 'log_lift', 'weightKg', 60),
+        ...(JSON.stringify(lift?.args['setWeightsKg']) === '[60,50,50]'
+          ? []
+          : [`set weights were ${JSON.stringify(lift?.args['setWeightsKg'])}`]),
+        ...(JSON.stringify(lift?.args['reps']) === '[8,8,6]'
+          ? []
+          : [`reps were ${JSON.stringify(lift?.args['reps'])}`]),
+      ]
+    },
+  },
+  {
+    id: 'lift-drop-set-loose',
+    message:
+      'Did squats, 4 sets of 6. Started at 80 but had to go down 10kg after the second set, was a rough one',
+    check: (run) => {
+      const lift = of(run, 'log_lift')[0]
+      return [
+        ...count(run, 'log_lift', 1),
+        ...(JSON.stringify(lift?.args['setWeightsKg']) === '[80,80,70,70]'
+          ? []
+          : [`set weights were ${JSON.stringify(lift?.args['setWeightsKg'])}`]),
+      ]
+    },
+  },
+  {
     id: 'lift-what-weight',
     message: 'what weight should I use for squats today?',
     context: {

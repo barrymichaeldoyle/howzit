@@ -26,13 +26,16 @@ export const history = query({
       .withIndex('by_profile_and_day', (q) => q.eq('profileId', profile._id))
       .order('desc')
       .take(HISTORY)
-    return lifts.map(({ _id, day, exercise, weightKg, reps }) => ({
-      _id,
-      day,
-      exercise,
-      weightKg,
-      reps,
-    }))
+    return lifts.map(
+      ({ _id, day, exercise, weightKg, reps, setWeightsKg }) => ({
+        _id,
+        day,
+        exercise,
+        weightKg,
+        reps,
+        ...(setWeightsKg === undefined ? {} : { setWeightsKg }),
+      }),
+    )
   },
 })
 

@@ -9,6 +9,7 @@ import {
   parseTextField,
   parseWeightInput,
   parseWorkoutInput,
+  liftText,
   parseLiftInput,
   pastReply,
   sentOn,
@@ -684,7 +685,7 @@ describe('wholeReply', () => {
 describe('parseLiftInput', () => {
   const press = {
     exercise: ' Dumbbell bench press ',
-    weight_kg: 14,
+    weights_kg: [14, 14, 14],
     reps: [10, 10, 8],
     day: TODAY,
   }
@@ -698,12 +699,61 @@ describe('parseLiftInput', () => {
     })
   })
 
+  it('keeps a weight for each set when it dropped', () => {
+    expect(
+      parseLiftInput({ ...press, weights_kg: [60, 50, 50] }, TODAY),
+    ).toEqual({
+      day: TODAY,
+      exercise: 'Dumbbell bench press',
+      weightKg: 60,
+      reps: [10, 10, 8],
+      setWeightsKg: [60, 50, 50],
+    })
+  })
+
+  it('spreads one weight over every set', () => {
+    const lift = parseLiftInput({ ...press, weights_kg: [20] }, TODAY)
+    expect(lift.weightKg).toBe(20)
+    expect(lift).not.toHaveProperty('setWeightsKg')
+  })
+
+  it('still takes the single weight_kg old tool lists send', () => {
+    const { weights_kg: _, ...old } = press
+    const lift = parseLiftInput({ ...old, weight_kg: 14 }, TODAY)
+    expect(lift.weightKg).toBe(14)
+    expect(lift).not.toHaveProperty('setWeightsKg')
+  })
+
+  it('rejects a weight list that does not match the sets', () => {
+    expect(() =>
+      parseLiftInput({ ...press, weights_kg: [60, 50] }, TODAY),
+    ).toThrow('one weight for each set')
+    expect(() =>
+      parseLiftInput({ ...press, weights_kg: [60, -5, 50] }, TODAY),
+    ).toThrow('weights_kg')
+  })
+
   it('accepts bodyweight and rejects empty or broken sets', () => {
-    expect(parseLiftInput({ ...press, weight_kg: 0 }, TODAY).weightKg).toBe(0)
+    expect(parseLiftInput({ ...press, weights_kg: [0] }, TODAY).weightKg).toBe(
+      0,
+    )
     expect(() => parseLiftInput({ ...press, reps: [] }, TODAY)).toThrow('reps')
     expect(() => parseLiftInput({ ...press, reps: [10, 0] }, TODAY)).toThrow(
       'whole number',
     )
+  })
+})
+
+describe('liftText', () => {
+  it('reads one weight once', () => {
+    expect(liftText({ weightKg: 14, reps: [10, 10, 8] })).toBe('14 kg, 10/10/8')
+    expect(liftText({ weightKg: 0, reps: [12, 10] })).toBe('bodyweight, 12/10')
+  })
+
+  it('reads each change of weight in order', () => {
+    expect(
+      liftText({ weightKg: 60, reps: [10, 8, 6], setWeightsKg: [60, 50, 50] }),
+    ).toBe('60 kg, 10 then 50 kg, 8/6')
   })
 })
 

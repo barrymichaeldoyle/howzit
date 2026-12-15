@@ -4,7 +4,12 @@ import { liftText } from './coach'
 
 export const MAX_LIFTS_PER_DAY = 40
 
-export type LiftInput = { exercise: string; weightKg: number; reps: number[] }
+export type LiftInput = {
+  exercise: string
+  weightKg: number
+  reps: number[]
+  setWeightsKg?: number[]
+}
 
 /**
  * Saves one exercise for a day. The same exercise again that day replaces
@@ -15,7 +20,7 @@ export async function saveLift(
   ctx: MutationCtx,
   profileId: Id<'profiles'>,
   day: string,
-  { exercise, weightKg, reps }: LiftInput,
+  lift: LiftInput,
 ): Promise<string> {
   const today = await ctx.db
     .query('lifts')
@@ -24,15 +29,17 @@ export async function saveLift(
     )
     .take(MAX_LIFTS_PER_DAY)
   const same = today.find(
-    (lift) => lift.exercise.toLowerCase() === exercise.toLowerCase(),
+    (saved) => saved.exercise.toLowerCase() === lift.exercise.toLowerCase(),
   )
   if (same !== undefined) {
-    await ctx.db.patch(same._id, { exercise, weightKg, reps })
-    return `Replaced. ${exercise} now reads ${liftText({ weightKg, reps })}.`
+    // replace, not patch, so a correction back to one weight drops the old
+    // per-set weights.
+    await ctx.db.replace(same._id, { profileId, day, ...lift })
+    return `Replaced. ${lift.exercise} now reads ${liftText(lift)}.`
   }
   if (today.length >= MAX_LIFTS_PER_DAY) {
     return `Not saved. ${day} already has ${MAX_LIFTS_PER_DAY} exercises.`
   }
-  await ctx.db.insert('lifts', { profileId, day, exercise, weightKg, reps })
-  return `Saved: ${exercise}, ${liftText({ weightKg, reps })}.`
+  await ctx.db.insert('lifts', { profileId, day, ...lift })
+  return `Saved: ${lift.exercise}, ${liftText(lift)}.`
 }
