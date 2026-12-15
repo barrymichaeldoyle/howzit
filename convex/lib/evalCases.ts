@@ -781,6 +781,25 @@ export const EVAL_CASES: EvalCase[] = [
     check: (run) => food(run, [1900, 3200], [15, 35]),
   },
   {
+    id: 'food-pap-wors',
+    route: 'quick',
+    message: 'pap and wors at a braai',
+    context: { localTime: '19:40' },
+    check: (run) => food(run, [2200, 4200], [18, 38]),
+  },
+  {
+    id: 'food-vetkoek-mince',
+    route: 'quick',
+    message: 'a vetkoek with mince',
+    check: (run) => food(run, [1500, 2800], [10, 25]),
+  },
+  {
+    id: 'food-biltong-packet',
+    route: 'quick',
+    message: 'ate a packet of biltong',
+    check: (run) => food(run, [450, 1400], [22, 60]),
+  },
+  {
     id: 'food-cake',
     route: 'quick',
     message: 'slice of chocolate cake',
