@@ -246,6 +246,9 @@ export function Composer({
           maxFontSizeMultiplier={1.25}
           maxLength={2000}
           ref={input}
+          // Tapping into the box while listening is to fix a word, so the
+          // listening stops and nothing is sent.
+          onFocus={dictation.stop}
           style={[
             styles.input,
             { color: theme.text, backgroundColor: theme.backgroundElement },
@@ -257,11 +260,20 @@ export function Composer({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={
-              dictation.listening ? 'Finish dictating' : 'Dictate a message'
+              dictation.listening ? 'Send' : 'Dictate a message'
+            }
+            accessibilityHint={
+              dictation.listening
+                ? 'Stops listening and sends what you said'
+                : undefined
             }
             onPress={() =>
               dictation.listening
-                ? dictation.stop()
+                ? dictation.stopThen((said) => {
+                    if (said.trim() !== '' || photo !== null) {
+                      void submit(said)
+                    }
+                  })
                 : void dictation.start(text)
             }
             disabled={blocked}
@@ -275,7 +287,7 @@ export function Composer({
             ]}
           >
             <Icon
-              name={dictation.listening ? 'check' : 'mic'}
+              name={dictation.listening ? 'send' : 'mic'}
               color={dictation.listening ? theme.onAccent : theme.textSecondary}
             />
           </Pressable>

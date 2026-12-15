@@ -38,6 +38,21 @@ export function useDictation(onText: (text: string) => void) {
   const discarded = useRef(false)
   // The box as it was before dictation, for cancelling.
   const before = useRef('')
+  // The box as it is now, with everything heard so far.
+  const latest = useRef('')
+  // What to do with the words once the recogniser has finished.
+  const afterEnd = useRef<((text: string) => void) | null>(null)
+  const fallback = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const finish = () => {
+    if (fallback.current !== null) {
+      clearTimeout(fallback.current)
+      fallback.current = null
+    }
+    const then = afterEnd.current
+    afterEnd.current = null
+    then?.(latest.current)
+  }
 
   const begin = () => {
     ExpoSpeechRecognitionModule.start({
@@ -60,6 +75,7 @@ export function useDictation(onText: (text: string) => void) {
   useSpeechRecognitionEvent('end', () => {
     setListening(false)
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+    finish()
   })
   useSpeechRecognitionEvent('result', (event) => {
     if (discarded.current) {
@@ -70,6 +86,7 @@ export function useDictation(onText: (text: string) => void) {
     if (event.isFinal) {
       settled.current = text
     }
+    latest.current = text
     onText(text)
   })
   useSpeechRecognitionEvent('error', (event) => {
@@ -78,6 +95,7 @@ export function useDictation(onText: (text: string) => void) {
       case 'aborted':
       case 'no-speech':
         // Stopping, or saying nothing, is not a fault worth a message.
+        finish()
         return
       case 'language-not-supported':
         if (language.current !== FALLBACK_LANGUAGE) {
@@ -93,6 +111,8 @@ export function useDictation(onText: (text: string) => void) {
         )
         return
       default:
+        // The words stay in the box to send by hand.
+        afterEnd.current = null
         setError('Dictation stopped. Tap the microphone to try again.')
     }
   })
@@ -113,6 +133,7 @@ export function useDictation(onText: (text: string) => void) {
     }
     settled.current = current
     before.current = current
+    latest.current = current
     discarded.current = false
     begin()
   }
@@ -123,9 +144,25 @@ export function useDictation(onText: (text: string) => void) {
     }
   }
 
+  /**
+   * Stops listening and hands over the words once the last of them have
+   * arrived. People forget a second tap to send, so finishing can send.
+   */
+  const stopThen = (then: (text: string) => void) => {
+    if (!listening) {
+      then(latest.current)
+      return
+    }
+    afterEnd.current = then
+    // In case the recogniser never says it has ended.
+    fallback.current = setTimeout(finish, 2000)
+    ExpoSpeechRecognitionModule.stop()
+  }
+
   /** Stops listening and throws away anything not yet delivered. */
   const discard = () => {
     discarded.current = true
+    afterEnd.current = null
     if (listening) {
       ExpoSpeechRecognitionModule.abort()
     }
@@ -137,5 +174,5 @@ export function useDictation(onText: (text: string) => void) {
     onText(before.current)
   }
 
-  return { listening, error, start, stop, discard, cancel }
+  return { listening, error, start, stop, stopThen, discard, cancel }
 }
