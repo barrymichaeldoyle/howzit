@@ -43,6 +43,13 @@ export function useDictation(onText: (text: string) => void) {
   // What to do with the words once the recogniser has finished.
   const afterEnd = useRef<((text: string) => void) | null>(null)
   const fallback = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // The recogniser's events reach every mounted box, and the Today and
+  // Coach tabs both have one. Only the box that started listening acts on
+  // them, or words sent from one tab stay behind in the other.
+  const owner = useRef(false)
+  // Set while restarting in the fallback language, so the first session's
+  // end does not give up ownership.
+  const restarting = useRef(false)
 
   const finish = () => {
     if (fallback.current !== null) {
@@ -69,16 +76,26 @@ export function useDictation(onText: (text: string) => void) {
 
   // A tap felt at the start and end, as with the system's own dictation.
   useSpeechRecognitionEvent('start', () => {
+    if (!owner.current) {
+      return
+    }
+    restarting.current = false
     setListening(true)
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
   })
   useSpeechRecognitionEvent('end', () => {
+    if (!owner.current) {
+      return
+    }
+    if (!restarting.current) {
+      owner.current = false
+    }
     setListening(false)
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
     finish()
   })
   useSpeechRecognitionEvent('result', (event) => {
-    if (discarded.current) {
+    if (!owner.current || discarded.current) {
       return
     }
     const spoken = event.results[0]?.transcript ?? ''
@@ -90,6 +107,9 @@ export function useDictation(onText: (text: string) => void) {
     onText(text)
   })
   useSpeechRecognitionEvent('error', (event) => {
+    if (!owner.current) {
+      return
+    }
     setListening(false)
     switch (event.error) {
       case 'aborted':
@@ -100,6 +120,7 @@ export function useDictation(onText: (text: string) => void) {
       case 'language-not-supported':
         if (language.current !== FALLBACK_LANGUAGE) {
           language.current = FALLBACK_LANGUAGE
+          restarting.current = true
           begin()
           return
         }
@@ -135,6 +156,7 @@ export function useDictation(onText: (text: string) => void) {
     before.current = current
     latest.current = current
     discarded.current = false
+    owner.current = true
     begin()
   }
 
@@ -165,6 +187,8 @@ export function useDictation(onText: (text: string) => void) {
     afterEnd.current = null
     if (listening) {
       ExpoSpeechRecognitionModule.abort()
+    } else {
+      owner.current = false
     }
   }
 
