@@ -59,6 +59,11 @@ import { dayLabel, longDay, oneDecimal } from '@/lib/format'
 import { foodEmoji } from '@/lib/food-icon'
 import { problemText } from '@/lib/problem'
 
+// General guides for adults, matching the coach's prompt in
+// `convex/lib/coach.ts`.
+const SAT_FAT_LIMIT_G = 20
+const FIBRE_AIM_G = { min: 25, max: 30 }
+
 type GaugeProps = {
   label: string
   icon: IconName
@@ -696,10 +701,19 @@ export default function TodayScreen() {
                 }))}
               />
             )}
+            {/* Each figure carries its direction: saturated fat is a
+                ceiling and fibre is something to reach, so a bare number
+                cannot be read as good or bad. The same general adult guide
+                the coach uses. */}
             {day.satFatG !== null && day.fibreG !== null && (
-              <ThemedText type="label" themeColor="textSecondary">
-                {`About ${Math.round(day.satFatG)} g saturated fat and ${Math.round(day.fibreG)} g fibre so far`}
-              </ThemedText>
+              <View>
+                <ThemedText type="label" themeColor="textSecondary">
+                  {`Saturated fat: about ${Math.round(day.satFatG)} g. Keep it under ${SAT_FAT_LIMIT_G} g a day.`}
+                </ThemedText>
+                <ThemedText type="label" themeColor="textSecondary">
+                  {`Fibre: about ${Math.round(day.fibreG)} g. Aim for ${FIBRE_AIM_G.min} to ${FIBRE_AIM_G.max} g a day.`}
+                </ThemedText>
+              </View>
             )}
             {mealsAhead.length > 0 && (
               <PlannedGroup
