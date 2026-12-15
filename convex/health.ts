@@ -6,16 +6,12 @@ import { isDay, shiftDay } from './lib/day'
 import { cleanHealth, healthFigures } from './lib/health'
 import {
   BACKFILL_DAYS,
-  cleanHealthWorkout,
   healthWeight,
   healthWorkout,
   offersHealth,
-  workoutsToAdd,
   type HealthWorkout,
 } from './lib/healthImport'
-import { LIMITS } from './lib/person'
-import { recordWeight } from './lib/records'
-import { refreshDay } from './lib/stats'
+import { storeWeights, storeWorkouts } from './lib/healthStore'
 
 // What the phone reads from Apple Health, once the person connects it:
 // daily figures for the coach, and workouts and weigh-ins for the log.
@@ -153,84 +149,8 @@ async function store(
     }
   }
 
-  // Workouts, a day at a time, leaving out any already looked at.
-  const fresh = new Map<string, HealthWorkout[]>()
-  for (const raw of workouts) {
-    const workout = cleanHealthWorkout(raw)
-    if (workout === null) {
-      continue
-    }
-    const seen = await ctx.db
-      .query('healthImports')
-      .withIndex('by_profile_and_health', (q) =>
-        q.eq('profileId', profile._id).eq('healthId', workout.id),
-      )
-      .first()
-    if (seen === null) {
-      fresh.set(workout.day, [...(fresh.get(workout.day) ?? []), workout])
-    }
-  }
-  for (const [day, incoming] of fresh) {
-    const logged = await ctx.db
-      .query('workouts')
-      .withIndex('by_profile_and_day', (q) =>
-        q.eq('profileId', profile._id).eq('day', day),
-      )
-      .take(50)
-    const seen = await ctx.db
-      .query('healthImports')
-      .withIndex('by_profile_and_day', (q) =>
-        q.eq('profileId', profile._id).eq('day', day),
-      )
-      .take(50)
-    // Only sessions the person logged can stand for one from Apple Health,
-    // and each only once: those that matched in an earlier sync are spent.
-    const imported = logged.filter((workout) => workout.fromHealth === true)
-    const spent = Math.max(0, seen.length - imported.length)
-    const own = logged
-      .filter((workout) => workout.fromHealth !== true)
-      .slice(spent)
-    for (const workout of workoutsToAdd(own, incoming)) {
-      await ctx.db.insert('workouts', {
-        profileId: profile._id,
-        day,
-        description: workout.description,
-        minutes: workout.minutes,
-        energyKj: workout.energyKj,
-        fromHealth: true,
-      })
-    }
-    for (const workout of incoming) {
-      await ctx.db.insert('healthImports', {
-        profileId: profile._id,
-        day,
-        healthId: workout.id,
-      })
-    }
-    await refreshDay(ctx, profile._id, day)
-  }
-
-  // Weigh-ins, oldest first so the profile ends on the newest. A day the
-  // person weighed in by hand is left as they entered it.
-  for (const { day, kg } of weights.toSorted((a, b) =>
-    a.day.localeCompare(b.day),
-  )) {
-    if (!(kg >= LIMITS.weightKg.min) || !(kg <= LIMITS.weightKg.max)) {
-      continue
-    }
-    const sameDay = await ctx.db
-      .query('weights')
-      .withIndex('by_profile_and_day', (q) =>
-        q.eq('profileId', profile._id).eq('day', day),
-      )
-      .first()
-    if (sameDay === null) {
-      const current = await ctx.db.get(profile._id)
-      if (current !== null) {
-        await recordWeight(ctx, current, day, Math.round(kg * 10) / 10)
-      }
-    }
-  }
+  await storeWorkouts(ctx, profile._id, workouts, 'apple')
+  await storeWeights(ctx, profile._id, weights)
 }
 
 /** Replaces the stored figures for the last few days and adds what is new. */

@@ -87,6 +87,7 @@ async function purgeBatch(
     'lifts',
     'healthDays',
     'healthImports',
+    'garminDays',
     'weights',
     'plans',
     'events',
@@ -119,6 +120,10 @@ export const deleteEverything = mutation({
       return
     }
     await ctx.db.delete(profile._id)
+    // Garmin is told first, while the tokens to tell it are still here.
+    await ctx.scheduler.runAfter(0, internal.garmin.forgetProfile, {
+      profileId: profile._id,
+    })
     await ctx.scheduler.runAfter(0, internal.account.purge, {
       profileId: profile._id,
     })
@@ -147,6 +152,10 @@ export const deleteForClerkUser = internalMutation({
       return
     }
     await ctx.db.delete(profile._id)
+    // Garmin is told first, while the tokens to tell it are still here.
+    await ctx.scheduler.runAfter(0, internal.garmin.forgetProfile, {
+      profileId: profile._id,
+    })
     await ctx.scheduler.runAfter(0, internal.account.purge, {
       profileId: profile._id,
     })

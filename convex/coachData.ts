@@ -1,3 +1,4 @@
+import { healthOn } from './lib/healthDay'
 import { internal } from './_generated/api'
 import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
@@ -108,7 +109,7 @@ async function dayWorkouts(
     .take(50)
 }
 
-/** What Apple Health gave for each of `days` that has anything. */
+/** What Apple Health and Garmin gave for each of `days` that has anything. */
 async function healthFor(
   ctx: QueryCtx,
   profileId: Id<'profiles'>,
@@ -116,15 +117,9 @@ async function healthFor(
 ) {
   const found = []
   for (const day of days) {
-    const row = await ctx.db
-      .query('healthDays')
-      .withIndex('by_profile_and_day', (q) =>
-        q.eq('profileId', profileId).eq('day', day),
-      )
-      .unique()
-    if (row !== null) {
-      const { _id, _creationTime, profileId: _owner, ...figures } = row
-      found.push(figures)
+    const health = await healthOn(ctx, profileId, day)
+    if (health !== null) {
+      found.push({ day, ...health.figures })
     }
   }
   return found
@@ -147,6 +142,7 @@ async function dayLog(ctx: QueryCtx, profileId: Id<'profiles'>, day: string) {
       minutes: workout.minutes,
       energyKj: workout.energyKj,
       fromHealth: workout.fromHealth,
+      fromGarmin: workout.fromGarmin,
     })),
   }
 }

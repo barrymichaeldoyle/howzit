@@ -1,3 +1,4 @@
+import { healthOn } from './lib/healthDay'
 import { ConvexError, v } from 'convex/values'
 import { query } from './_generated/server'
 import { findProfile } from './lib/auth'
@@ -39,12 +40,7 @@ export const get = query({
         q.eq('profileId', profile._id).eq('day', args.day),
       )
       .unique()
-    const health = await ctx.db
-      .query('healthDays')
-      .withIndex('by_profile_and_day', (q) =>
-        q.eq('profileId', profile._id).eq('day', args.day),
-      )
-      .unique()
+    const health = await healthOn(ctx, profile._id, args.day)
     const lifts = await ctx.db
       .query('lifts')
       .withIndex('by_profile_and_day', (q) =>
@@ -81,9 +77,10 @@ export const get = query({
         health === null
           ? null
           : {
-              activeKj: health.activeKj ?? null,
-              steps: health.steps ?? null,
-              sleepMinutes: health.sleepMinutes ?? null,
+              activeKj: health.figures.activeKj ?? null,
+              steps: health.figures.steps ?? null,
+              sleepMinutes: health.figures.sleepMinutes ?? null,
+              sources: health.sources,
             },
       energyKj,
       proteinG,

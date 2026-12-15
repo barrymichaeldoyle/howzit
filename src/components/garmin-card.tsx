@@ -1,0 +1,133 @@
+import { useState } from 'react'
+import { Alert } from 'react-native'
+import { SettingsGroup, SettingsRow } from '@/components/settings'
+import { ThemedText } from '@/components/themed-text'
+import {
+  useConnectGarmin,
+  useDisconnectGarmin,
+  useGarminStatus,
+} from '@/hooks/use-garmin'
+import { problemText } from '@/lib/problem'
+
+/**
+ * Connects Garmin Connect. Garmin's terms ask for the person's explicit
+ * agreement before their data reaches an AI model, so connecting starts
+ * with a question that says so, and disconnecting withdraws it.
+ */
+export function GarminGroup() {
+  const status = useGarminStatus()
+  const connect = useConnectGarmin()
+  const disconnect = useDisconnectGarmin()
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  if (status === undefined || status === null) {
+    return null
+  }
+
+  const run = async (action: () => Promise<unknown>) => {
+    setError(null)
+    setNote(null)
+    setBusy(true)
+    try {
+      await action()
+    } catch (caught) {
+      setError(problemText(caught, 'That did not work. Try again.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const connectNow = () =>
+    run(async () => {
+      const result = await connect()
+      if (result === 'failed') {
+        setError('Garmin did not finish connecting. Try again.')
+      } else if (result === 'connected') {
+        setNote(
+          'Connected. New figures and workouts arrive each time your watch syncs with Garmin Connect.',
+        )
+      }
+    })
+  const askToConnect = () => {
+    Alert.alert(
+      'Share your Garmin data with the coach?',
+      'Howzit will receive your daily steps, active energy, sleep, resting heart rate, HRV, workouts and weigh-ins from Garmin Connect. They are stored on our server and sent to Anthropic’s Claude, the AI model that writes the coach’s replies, so it can advise you. They are never used to train AI. You can disconnect at any time, which deletes the daily figures.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Agree and connect', onPress: () => void connectNow() },
+      ],
+    )
+  }
+  const confirmDisconnect = () => {
+    Alert.alert(
+      'Disconnect Garmin?',
+      'The coach stops seeing your Garmin data, the daily figures already stored are deleted and Garmin stops sending more. Workouts and weigh-ins already in your log stay until you remove them.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Disconnect',
+          style: 'destructive',
+          onPress: () => void run(disconnect),
+        },
+      ],
+    )
+  }
+
+  const limited =
+    status.connected && (!status.sharesHealth || !status.sharesActivities)
+
+  return (
+    <SettingsGroup
+      title="Garmin Connect"
+      footer={
+        <>
+          {!status.connected && (
+            <ThemedText type="small" themeColor="textSecondary">
+              Lets the coach see your sleep, steps, active energy, resting heart
+              rate and HRV from your Garmin watch, and adds your workouts and
+              weigh-ins to your log. Howzit never writes to Garmin.
+            </ThemedText>
+          )}
+          {limited && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {status.sharesHealth
+                ? 'You are not sharing activities, so workouts do not arrive. Change this in Garmin Connect, under Connected Apps.'
+                : 'You are not sharing health data, so sleep, steps and heart rate do not arrive. Change this in Garmin Connect, under Connected Apps.'}
+            </ThemedText>
+          )}
+          {note !== null && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {note}
+            </ThemedText>
+          )}
+          {error !== null && (
+            <ThemedText
+              type="small"
+              themeColor="danger"
+              accessibilityRole="alert"
+            >
+              {error}
+            </ThemedText>
+          )}
+        </>
+      }
+    >
+      {status.connected ? (
+        <SettingsRow
+          icon="exit"
+          label={busy ? 'Disconnecting…' : 'Disconnect Garmin'}
+          tone="danger"
+          onPress={busy ? () => {} : confirmDisconnect}
+        />
+      ) : (
+        <SettingsRow
+          icon="pulse"
+          hue="training"
+          label={busy ? 'Connecting…' : 'Connect Garmin'}
+          tone="accent"
+          onPress={busy ? () => {} : askToConnect}
+        />
+      )}
+    </SettingsGroup>
+  )
+}

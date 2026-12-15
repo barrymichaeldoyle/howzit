@@ -409,17 +409,27 @@ function confirmRemove(name: string, remove: () => Promise<null>) {
 
 /** A workout's energy and source. A watch measured its own, so no "about". */
 function workoutDetail(
-  workout: { energyKj: number; fromHealth?: boolean },
+  workout: {
+    energyKj: number
+    fromHealth?: boolean
+    fromGarmin?: boolean
+    garminDevice?: string
+  },
   unit: EnergyUnit,
 ): string {
   const measured = workout.fromHealth === true
+  // Garmin's terms ask for "Garmin" and the device with its data.
+  const source =
+    workout.fromGarmin === true
+      ? `Garmin${workout.garminDevice === undefined ? '' : ` ${workout.garminDevice}`}`
+      : 'from Apple Health'
   return [
+    ...(measured ? [source] : []),
     ...(workout.energyKj > 0
       ? [
           `${measured ? '' : 'about '}${formatEnergy(workout.energyKj, unit)} burned`,
         ]
       : []),
-    ...(measured ? ['from Apple Health'] : []),
   ].join(', ')
 }
 

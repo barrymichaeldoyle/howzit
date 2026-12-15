@@ -1,6 +1,7 @@
 import { httpRouter } from 'convex/server'
 import { internal } from './_generated/api'
 import { httpAction } from './_generated/server'
+import { finishConnecting } from './garmin'
 import { APP_ICON_PNG } from './lib/appIcon'
 import { purchaseChange } from './lib/purchase'
 import { readSvixHeaders, verifySvixSignature } from './lib/svix'
@@ -21,6 +22,58 @@ http.route({
         'Cache-Control': 'public, max-age=86400',
       },
     })
+  }),
+})
+
+// Garmin sends the person here after they choose what to share. The app
+// waits on its own scheme, so the answer goes back as a redirect to it.
+http.route({
+  path: '/garmin/callback',
+  method: 'GET',
+  handler: httpAction(async (ctx, request) => {
+    const url = new URL(request.url)
+    const code = url.searchParams.get('code')
+    const state = url.searchParams.get('state')
+    let connected = false
+    if (code !== null && state !== null) {
+      try {
+        connected = await finishConnecting(ctx, state, code)
+      } catch (error) {
+        console.error('Garmin connection failed', error)
+      }
+    }
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: `howzit://garmin?result=${connected ? 'connected' : 'failed'}`,
+      },
+    })
+  }),
+})
+
+// Garmin pushes data here as it syncs. Pushes carry no signature, so the
+// URL holds a key only Garmin's endpoint settings know. Garmin wants a 200
+// before any work is done, so the work is scheduled.
+http.route({
+  path: '/garmin/push',
+  method: 'POST',
+  handler: httpAction(async (ctx, request) => {
+    const key = process.env.GARMIN_PUSH_KEY
+    if (key === undefined || key === '') {
+      console.error('GARMIN_PUSH_KEY is not set on this deployment')
+      return new Response('Not set up', { status: 503 })
+    }
+    if (new URL(request.url).searchParams.get('key') !== key) {
+      return new Response('Not allowed', { status: 401 })
+    }
+    let body: unknown
+    try {
+      body = await request.json()
+    } catch {
+      return new Response('Not JSON', { status: 400 })
+    }
+    await ctx.scheduler.runAfter(0, internal.garmin.ingest, { body })
+    return new Response(null, { status: 200 })
   }),
 })
 

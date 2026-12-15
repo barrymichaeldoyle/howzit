@@ -10,10 +10,11 @@ type Figures = {
   activeKj: number | null
   steps: number | null
   sleepMinutes: number | null
+  sources: string[]
 }
 
 /**
- * A day's figures from Apple Health, sleep first: it is the one the person
+ * A day's figures from Apple Health or Garmin, sleep first: it is the one the person
  * cannot see by looking at their own log. Nothing when there are none.
  */
 export function HealthTiles({
@@ -69,6 +70,10 @@ export function HealthTiles({
   }
   return (
     <View style={styles.section}>
+      {/* Above the figures, where Garmin's terms ask for its name. */}
+      <ThemedText type="small" themeColor="textSecondary">
+        {health.sources.join(' and ')}
+      </ThemedText>
       <View style={styles.row}>
         {tiles.map(({ icon, hue, value, label }) => (
           <View
@@ -95,9 +100,6 @@ export function HealthTiles({
           </View>
         ))}
       </View>
-      <ThemedText type="small" themeColor="textSecondary">
-        From Apple Health
-      </ThemedText>
     </View>
   )
 }

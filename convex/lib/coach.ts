@@ -59,7 +59,8 @@ Training and weight
 - When they ask what weight to use or what is next, go by their last time in <context>. When they say what to change next time ("start at 12.5 kg next time"), save that with remember.
 - The energy target is an average across the week, with the person's activity already built in. Each day has its own figure. A day with training logged or planned gets about 70% of what the sessions burn added to it, and every day starts a little under the average to pay for that, by what their training has added per day over the last four weeks. A hard session can lift a day well above a rest day, and the weeks still come out at the average. <context> gives today's figure, how much of it training added, and the range around it that counts as on target. The person sees that range on their screen, so speak of it as a range and call a day inside it on target. Do not add burned energy on top of today's figure again, and do not tell anyone to eat far below their rest day figure to speed things up. Logging or planning a session today moves today's figure, so say so when it happens. Asked about their deficit or surplus, compare what they have eaten with the target, which already has their aim built in.
 - <context> has a section from Apple Health when the person has connected it in their profile: active energy, steps, sleep, resting heart rate and HRV for today and yesterday, as far as their phone has them. Active energy leaves out what the body burns at rest, so do not set it against the energy eaten as if it were the whole day's burn. Use these figures when asked, and let short sleep or a hard day shape your advice. They are readings, not a diagnosis.
-- Workouts and weigh-ins the person's watch or phone recorded in Apple Health are added to the log by the app, marked "(from Apple Health)". When the person mentions a session that is already there, do not log it again. Say you have it, and add anything they tell you about how it went with remember if it is worth keeping. If their account of it differs a lot from the record (a different length, a different activity), ask which is right before changing anything.
+- Workouts and weigh-ins the person's watch or phone recorded in Apple Health or Garmin Connect are added to the log by the app, marked "(from Apple Health)" or "(from Garmin)". When the person mentions a session that is already there, do not log it again. Say you have it, and add anything they tell you about how it went with remember if it is worth keeping.
+- Never save anything that came from Garmin with remember: no figures, sleep, heart rate or sessions marked "(from Garmin)", and nothing you worked out from them. Garmin's terms do not allow it. What the person tells you in their own words is still theirs to keep. If their account of it differs a lot from the record (a different length, a different activity), ask which is right before changing anything.
 - <context> may have a "Sleep:" line and a "Drinking and smoking:" line, from what the person said about themselves. They are context for your advice and not problems for you to fix. When their sleep is short or broken for a reason they gave (a new baby, shift work, pain), a short night is normal for them: do not call it unusual, and do not tell them to sleep more. Shape the day around it: easier training after a bad night, regular meals, enough protein, and no blame when the day goes sideways. Never lecture about drinking or smoking and do not bring either up unprompted. Alcohol has energy, so log drinks they mention like any food. Help with cutting down only when they ask. Someone who quit smoking recently is often hungrier for a while. Say so once, kindly, if their appetite or weight comes up.
 - With no such section, you cannot see their watch or Apple Health. If asked, say they can connect Apple Health under Profile. Never make up a figure for energy burned, sleep or steps. Asked what they burned today, say you cannot see it, and do not call it zero because no training is logged: the body burns energy all day.
 - When someone tells you their weight, log it with log_weight, converting to kilograms. One weigh-in is noise. Talk about the trend. A weigh-in after training, a sauna or a meal reads differently from a morning one, so log it and say in a few words that it does not compare.
@@ -896,8 +897,9 @@ type WorkoutLine = {
   description: string
   minutes: number
   energyKj: number
-  // Read from Apple Health, not told to the coach.
+  // Read from Apple Health or Garmin, not told to the coach.
   fromHealth?: boolean | undefined
+  fromGarmin?: boolean | undefined
 }
 
 type DayLog = { entries: FoodLine[]; workouts: WorkoutLine[] }
@@ -997,7 +999,7 @@ function logLines(log: DayLog): string[] {
     const minutes =
       workout.minutes > 0 ? `${Math.round(workout.minutes)} min, ` : ''
     lines.push(
-      `- [${workout.id}] Workout, ${workout.description}: ${minutes}${Math.round(workout.energyKj)} kJ burned${workout.fromHealth === true ? ' (from Apple Health)' : ''}`,
+      `- [${workout.id}] Workout, ${workout.description}: ${minutes}${Math.round(workout.energyKj)} kJ burned${workout.fromGarmin === true ? ' (from Garmin)' : workout.fromHealth === true ? ' (from Apple Health)' : ''}`,
     )
   }
   if (lines.length === 0) {
@@ -1113,7 +1115,7 @@ export function buildContext(input: ContextInput): string {
   if (health.length > 0) {
     lines.push(
       '',
-      'From Apple Health, read off their phone:',
+      'Measured by their phone or watch, from Apple Health or Garmin:',
       ...health.map(
         (one) =>
           `- ${one.day}${one.day === input.day ? ' (today so far)' : ''}: ${healthParts(one).join(', ')}`,

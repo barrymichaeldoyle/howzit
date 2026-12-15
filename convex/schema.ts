@@ -112,8 +112,13 @@ export default defineSchema({
     // Energy burned: the coach's estimate, or Apple Health's figure. Part
     // of it is added to that day's energy target, see `lib/dayTarget.ts`.
     energyKj: v.number(),
-    // Set when it was read from Apple Health and not told to the coach.
+    // Set when it was read from Apple Health or Garmin and not told to the
+    // coach. `fromGarmin` says which.
     fromHealth: v.optional(v.boolean()),
+    fromGarmin: v.optional(v.boolean()),
+    // The Garmin device that recorded it, such as "Forerunner 265", shown
+    // with the workout as Garmin's terms ask.
+    garminDevice: v.optional(v.string()),
   }).index('by_profile_and_day', ['profileId', 'day']),
 
   // What the phone read from Apple Health for a day, see `health.ts`. Only
@@ -123,6 +128,43 @@ export default defineSchema({
     day: v.string(),
     ...healthFigures,
   }).index('by_profile_and_day', ['profileId', 'day']),
+
+  // What Garmin sent for a day, see `garmin.ts`. Kept apart from Apple
+  // Health's figures so disconnecting one leaves the other. Only kept while
+  // the person has Garmin connected.
+  garminDays: defineTable({
+    profileId: v.id('profiles'),
+    day: v.string(),
+    ...healthFigures,
+  }).index('by_profile_and_day', ['profileId', 'day']),
+
+  // A Garmin account the person connected, and the tokens to act for it.
+  // Garmin pushes data keyed by its own user id, hence the second index.
+  garminConnections: defineTable({
+    profileId: v.id('profiles'),
+    garminUserId: v.string(),
+    accessToken: v.string(),
+    refreshToken: v.string(),
+    accessExpiresAt: v.number(),
+    refreshExpiresAt: v.number(),
+    // What the person let Howzit read, as Garmin last reported it.
+    permissions: v.array(v.string()),
+    // When they agreed to the coach reading their Garmin data.
+    consentedAt: v.number(),
+  })
+    .index('by_profile', ['profileId'])
+    .index('by_garmin_user', ['garminUserId']),
+
+  // A connection started on the phone and not yet finished at Garmin. The
+  // state comes back on the redirect and the verifier proves it is ours.
+  garminStarts: defineTable({
+    profileId: v.id('profiles'),
+    state: v.string(),
+    verifier: v.string(),
+    consentedAt: v.number(),
+  })
+    .index('by_state', ['state'])
+    .index('by_profile', ['profileId']),
 
   // Every Apple Health workout already looked at, whether it was added to
   // the log or left out as a twin of one the person logged. Kept so a

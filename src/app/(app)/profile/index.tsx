@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native'
 import { Button } from '@/components/button'
 import { Field } from '@/components/field'
+import { GarminGroup } from '@/components/garmin-card'
 import { HealthGroup } from '@/components/health-card'
 import { PlanGroup } from '@/components/plan-card'
 import { RemindersGroup } from '@/components/reminders-card'
@@ -346,6 +347,8 @@ export default function ProfileScreen() {
       />
 
       <HealthGroup connected={profile.appleHealth === true} />
+
+      <GarminGroup />
 
       <MemoriesGroup />
 
