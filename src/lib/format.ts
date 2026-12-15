@@ -78,14 +78,22 @@ export function keepUnits(text: string): string {
   )
 }
 
+// About the most characters of body text that fit one line on a phone.
+// A longer sentence wraps, and a line per sentence then leaves a word or
+// two hanging on a line of its own.
+const ONE_LINE = 47
+
 /**
  * A line per sentence, so short copy breaks where the thought does and
- * not wherever the screen runs out.
+ * not wherever the screen runs out. When any sentence is too long for one
+ * line, the text flows as a paragraph instead.
  */
 export function sentenceLines(text: string): string {
-  return keepUnits(text)
-    .split(/(?<=[.!?]["”]?)\s+(?=["“]?[A-Z])/)
-    .join('\n')
+  const tidy = keepUnits(text)
+  const sentences = tidy.split(/(?<=[.!?]["”]?)\s+(?=["“]?[A-Z])/)
+  return sentences.every((sentence) => sentence.length <= ONE_LINE)
+    ? sentences.join('\n')
+    : tidy
 }
 
 /**

@@ -38,6 +38,12 @@ describe('longDay', () => {
 })
 
 describe('sentenceLines', () => {
+  it('flows as a paragraph when a sentence is too long for a line', () => {
+    const hint =
+      'Sleep, steps and training change what your body needs. Connected, I can see them without you logging a thing.'
+    expect(sentenceLines(hint)).toBe(hint)
+  })
+
   it('puts each sentence on its own line', () => {
     expect(sentenceLines('Tell me what you ate. I will do the counting.')).toBe(
       'Tell me what you ate.\nI will do the counting.',
