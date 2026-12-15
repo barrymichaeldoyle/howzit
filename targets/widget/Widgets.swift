@@ -63,22 +63,6 @@ extension Glance {
   )
 }
 
-struct Ring: View {
-  let progress: Double
-  let color: Color
-  var width: CGFloat = 8
-
-  var body: some View {
-    ZStack {
-      Circle().stroke(Color("track"), lineWidth: width)
-      Circle()
-        .trim(from: 0, to: progress)
-        .stroke(color, style: StrokeStyle(lineWidth: width, lineCap: .round))
-        .rotationEffect(.degrees(-90))
-    }
-  }
-}
-
 struct Message: View {
   let text: String
 
@@ -91,28 +75,6 @@ struct Message: View {
   }
 }
 
-struct EnergyRing: View {
-  let glance: Glance
-  var width: CGFloat = 10
-
-  var body: some View {
-    ZStack {
-      Ring(progress: glance.energyProgress, color: Color("energy"), width: width)
-      VStack(spacing: 0) {
-        Text(glance.energyFigure)
-          .font(.system(.title2, design: .rounded, weight: .bold))
-          .monospacedDigit()
-          .minimumScaleFactor(0.5)
-          .lineLimit(1)
-        Text(glance.energyCaption)
-          .font(.caption2)
-          .foregroundStyle(.secondary)
-      }
-      .padding(width + 4)
-    }
-  }
-}
-
 struct SmallView: View {
   let entry: GlanceEntry
 
@@ -120,19 +82,38 @@ struct SmallView: View {
     if !entry.signedIn {
       Message(text: "Open Howzit to sign in")
     } else if let glance = entry.glance {
-      VStack(spacing: 8) {
-        EnergyRing(glance: glance)
-        if let protein = glance.proteinLeft {
-          Text(protein == 0 ? "Protein reached" : "\(protein) g protein left")
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(Color("protein"))
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-        }
-      }
+      NestedRings(glance: glance, energy: Color("energy"), protein: Color("protein"))
     } else {
       Message(text: "Open Howzit to see today")
     }
+  }
+}
+
+/// One kind's ring with its symbol, and its figure beside it.
+struct Figure: View {
+  let progress: Double
+  let color: Color
+  let symbol: String
+  let figure: String
+  let caption: String
+
+  var body: some View {
+    HStack(spacing: 10) {
+      SymbolRing(progress: progress, color: color, symbol: symbol, width: 7)
+        .frame(width: 60, height: 60)
+      VStack(alignment: .leading, spacing: 0) {
+        Text(figure)
+          .font(.system(.title, design: .rounded, weight: .bold))
+          .monospacedDigit()
+          .minimumScaleFactor(0.6)
+          .lineLimit(1)
+        Text(caption)
+          .font(.caption.weight(.medium))
+          .foregroundStyle(.secondary)
+          .lineLimit(1)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 }
 
@@ -143,31 +124,33 @@ struct MediumView: View {
     if !entry.signedIn {
       Message(text: "Open Howzit to sign in")
     } else if let glance = entry.glance {
-      HStack(spacing: 16) {
-        EnergyRing(glance: glance)
-        VStack(alignment: .leading, spacing: 6) {
-          if let protein = glance.proteinLeft {
-            HStack(spacing: 8) {
-              Ring(progress: glance.proteinProgress, color: Color("protein"), width: 5)
-                .frame(width: 22, height: 22)
-              Text(protein == 0 ? "Protein reached" : "\(protein) g protein left")
-                .font(.subheadline.weight(.semibold))
-            }
+      VStack(alignment: .leading, spacing: 0) {
+        HStack(spacing: 12) {
+          Figure(
+            progress: glance.energyProgress, color: Color("energy"), symbol: "flame.fill",
+            figure: glance.energyFigure, caption: glance.energyCaption)
+          if let protein = glance.proteinFigure {
+            Figure(
+              progress: glance.proteinProgress, color: Color("protein"), symbol: "fish.fill",
+              figure: protein, caption: glance.proteinCaption)
           }
-          if let food = glance.lastFood {
-            Text("Last: \(food.description)")
-              .font(.caption)
-              .foregroundStyle(.secondary)
-              .lineLimit(2)
-          }
-          Spacer(minLength: 0)
+        }
+        .frame(maxHeight: .infinity)
+        HStack(alignment: .center, spacing: 8) {
+          Text(glance.lastFood.map { "Last: \($0.description)" } ?? "")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+          .lineLimit(1)
+          .frame(maxWidth: .infinity, alignment: .leading)
           Link(destination: URL(string: "howzit://coach")!) {
             Label("Tell the coach", systemImage: "mic.fill")
               .font(.caption.weight(.semibold))
+              .padding(.horizontal, 10)
+              .padding(.vertical, 6)
               .foregroundStyle(Color.accentColor)
+              .background(Color.accentColor.opacity(0.16), in: Capsule())
           }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
       }
     } else {
       Message(text: "Open Howzit to see today")
@@ -202,8 +185,8 @@ struct RectangularView: View {
         Text(glance.energyLine)
           .font(.headline)
           .widgetAccentable()
-        if let protein = glance.proteinLeft {
-          Text(protein == 0 ? "Protein reached" : "\(protein) g protein left")
+        if let protein = glance.proteinLine {
+          Text(protein)
             .font(.caption)
         }
         Gauge(value: glance.energyProgress) { EmptyView() }

@@ -1,22 +1,6 @@
 import SwiftUI
 import WidgetKit
 
-struct Ring: View {
-  let progress: Double
-  let color: Color
-  var width: CGFloat = 10
-
-  var body: some View {
-    ZStack {
-      Circle().stroke(Color("track"), lineWidth: width)
-      Circle()
-        .trim(from: 0, to: progress)
-        .stroke(color, style: StrokeStyle(lineWidth: width, lineCap: .round))
-        .rotationEffect(.degrees(-90))
-    }
-  }
-}
-
 /// Today at a glance, and a way to tell the coach what you ate.
 struct TodayView: View {
   @Environment(\.scenePhase) private var scenePhase
@@ -42,6 +26,7 @@ struct TodayView: View {
           Task { await send(text) }
         }
         .buttonStyle(.borderedProminent)
+        .tint(Color.accentColor)
         .disabled(sending)
 
         if let problem {
@@ -65,26 +50,16 @@ struct TodayView: View {
   }
 
   private func figures(_ glance: Glance) -> some View {
-    VStack(spacing: 8) {
-      ZStack {
-        Ring(progress: glance.energyProgress, color: Color("energy"))
-        VStack(spacing: 0) {
-          Text(glance.energyFigure)
-            .font(.system(.title, design: .rounded, weight: .bold))
-            .monospacedDigit()
-            .minimumScaleFactor(0.5)
-            .lineLimit(1)
-          Text(glance.energyCaption)
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-        }
-        .padding(16)
-      }
-      .frame(width: 120, height: 120)
+    VStack(spacing: 6) {
+      NestedRings(
+        glance: glance, energy: Color("energy"), protein: Color("protein"), width: 11,
+        figure: .system(.title2, design: .rounded, weight: .bold)
+      )
+      .frame(width: 132, height: 132)
 
-      if let protein = glance.proteinLeft {
-        Text(protein == 0 ? "Protein reached" : "\(protein) g protein left")
-          .font(.headline)
+      if let protein = glance.proteinLine {
+        Label(protein, systemImage: "fish.fill")
+          .font(.footnote.weight(.semibold))
           .foregroundStyle(Color("protein"))
       }
       if let food = glance.lastFood {

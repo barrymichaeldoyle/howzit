@@ -61,12 +61,13 @@ struct ComplicationView: View {
             Text(glance.energyLine)
               .font(.headline)
               .widgetAccentable()
-            if let protein = glance.proteinLeft {
-              Text(protein == 0 ? "Protein reached" : "\(protein) g protein left")
+            if let protein = glance.proteinLine {
+              Text(protein)
                 .font(.caption)
             }
             Gauge(value: glance.energyProgress) { EmptyView() }
               .gaugeStyle(.accessoryLinearCapacity)
+              .tint(Color("energy"))
           }
         case .accessoryInline:
           Text(glance.energyLine)
@@ -75,6 +76,7 @@ struct ComplicationView: View {
             .widgetCurvesContent()
             .widgetLabel {
               Gauge(value: glance.energyProgress) { EmptyView() }
+                .tint(Color("energy"))
             }
         default:
           Gauge(value: glance.energyProgress) {
@@ -84,6 +86,7 @@ struct ComplicationView: View {
               .minimumScaleFactor(0.5)
           }
           .gaugeStyle(.accessoryCircularCapacity)
+          .tint(Color("energy"))
         }
       } else {
         Image(systemName: "fork.knife")
