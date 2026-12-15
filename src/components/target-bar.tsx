@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -60,6 +60,8 @@ export function TargetBar({
   tallyWord = 'eaten',
 }: TargetBarProps) {
   const theme = useTheme()
+  // At large text sizes the label and the figure no longer share a line.
+  const roomy = useWindowDimensions().fontScale > 1.3
   const ate = Math.round(eaten)
   const ahead = Math.round(planned)
   // A little room past the target, so its mark never sits on the very end.
@@ -118,26 +120,29 @@ export function TargetBar({
         .filter((part) => part !== undefined)
         .join('. ')}
     >
-      <View style={styles.top}>
+      <View style={[styles.top, roomy && styles.stacked]}>
         <ThemedText type={compact ? 'small' : 'label'}>{label}</ThemedText>
-        <View style={styles.figureRow}>
+        <View style={[styles.figureRow, roomy && styles.figureRowStacked]}>
           {good && (
             <Icon name="check" color={theme[color]} size={compact ? 14 : 20} />
           )}
-          <ThemedText style={styles.figure} maxFontSizeMultiplier={1.6}>
-            <ThemedText
-              type={compact ? 'label' : 'figure'}
-              numeric
-              style={{ color: theme[color] }}
-            >
-              {figure.value}
-            </ThemedText>
-            {figure.words !== '' && (
-              <ThemedText type="small" themeColor="textSecondary">
-                {` ${figure.words}`}
-              </ThemedText>
-            )}
+          {/* Separate from the words, so the big number can stop growing
+              while the words that say which way it is keep up with the
+              rest of the text. */}
+          <ThemedText
+            type={compact ? 'label' : 'figure'}
+            numeric
+            // Only the big figure stops early. A small one grows as text.
+            maxFontSizeMultiplier={compact ? 0 : 1.6}
+            style={{ color: theme[color] }}
+          >
+            {figure.value}
           </ThemedText>
+          {figure.words !== '' && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {figure.words}
+            </ThemedText>
+          )}
         </View>
       </View>
       {target !== undefined && (
@@ -207,13 +212,16 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
     gap: Spacing.two,
   },
+  stacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
   figureRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    alignItems: 'baseline',
+    columnGap: Spacing.one,
     flexShrink: 1,
   },
-  figure: { flexShrink: 1, textAlign: 'right' },
+  figureRowStacked: { justifyContent: 'flex-start' },
   bar: { position: 'relative' },
   round: { borderRadius: 999 },
   segment: { position: 'absolute', left: 0, top: 0, bottom: 0 },

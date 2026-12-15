@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated'
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg'
 import { Bubble, BubbleText } from '@/components/bubble'
@@ -39,6 +39,9 @@ const figure = (text: string) => text.replaceAll(' ', '\u00A0')
  */
 export function WelcomeHero({ energyUnit }: { energyUnit: EnergyUnit }) {
   const theme = useTheme()
+  // At the largest text sizes the bubbles alone fill the screen, so the
+  // bars stay out and the words below stay in view.
+  const roomy = useWindowDimensions().fontScale > 1.3
   const [filled, setFilled] = useState(false)
 
   useEffect(() => {
@@ -84,29 +87,31 @@ export function WelcomeHero({ energyUnit }: { energyUnit: EnergyUnit }) {
         </Bubble>
       </Animated.View>
 
-      <Animated.View
-        entering={FadeIn.delay(BARS_AT).duration(ARRIVE_MS).easing(EASE_OUT)}
-      >
-        <Card style={styles.bars}>
-          <TargetBar
-            compact
-            label="Energy"
-            eaten={filled ? inUnit(MEAL.energyKj, energyUnit) : 0}
-            target={TARGET[energyUnit]}
-            unit={energyUnit}
-            color="energy"
-          />
-          <TargetBar
-            compact
-            label="Protein"
-            goal="floor"
-            eaten={filled ? MEAL.proteinG : 0}
-            target={TARGET.proteinG}
-            unit="g"
-            color="protein"
-          />
-        </Card>
-      </Animated.View>
+      {!roomy && (
+        <Animated.View
+          entering={FadeIn.delay(BARS_AT).duration(ARRIVE_MS).easing(EASE_OUT)}
+        >
+          <Card style={styles.bars}>
+            <TargetBar
+              compact
+              label="Energy"
+              eaten={filled ? inUnit(MEAL.energyKj, energyUnit) : 0}
+              target={TARGET[energyUnit]}
+              unit={energyUnit}
+              color="energy"
+            />
+            <TargetBar
+              compact
+              label="Protein"
+              goal="floor"
+              eaten={filled ? MEAL.proteinG : 0}
+              target={TARGET.proteinG}
+              unit="g"
+              color="protein"
+            />
+          </Card>
+        </Animated.View>
+      )}
     </View>
   )
 }

@@ -46,6 +46,10 @@ type ComposerProps = {
   onSend: (text: string, photo: Photo | null) => Promise<boolean>
 }
 
+// Chips sit docked above the keyboard on every screen with a composer, so
+// at the largest text sizes they stop growing before they crowd it out.
+const CHIP_TEXT_SCALE = 1.4
+
 export function Composer({
   disabled,
   suggest,
@@ -138,7 +142,9 @@ export function Composer({
                 { backgroundColor: theme.backgroundElement },
               ]}
             >
-              <ThemedText type="label">{starter.label}</ThemedText>
+              <ThemedText type="label" maxFontSizeMultiplier={CHIP_TEXT_SCALE}>
+                {starter.label}
+              </ThemedText>
             </Pressable>
           ))}
           {answers?.map((answer) => (
@@ -149,7 +155,11 @@ export function Composer({
               onPress={() => void submit(answer)}
               style={[styles.source, { backgroundColor: theme.accent }]}
             >
-              <ThemedText type="label" themeColor="onAccent">
+              <ThemedText
+                type="label"
+                themeColor="onAccent"
+                maxFontSizeMultiplier={CHIP_TEXT_SCALE}
+              >
                 {answer}
               </ThemedText>
             </Pressable>
@@ -166,7 +176,12 @@ export function Composer({
                   { backgroundColor: theme.backgroundElement },
                 ]}
               >
-                <ThemedText type="label">{suggestion}</ThemedText>
+                <ThemedText
+                  type="label"
+                  maxFontSizeMultiplier={CHIP_TEXT_SCALE}
+                >
+                  {suggestion}
+                </ThemedText>
               </Pressable>
             ))}
         </ScrollView>

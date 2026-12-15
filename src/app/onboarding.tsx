@@ -1812,6 +1812,10 @@ function Questions({
               type="title"
               accessibilityRole="header"
               style={welcome && styles.hello}
+              // The app's name stays whole on one line at any text size.
+              {...(welcome
+                ? { numberOfLines: 1, adjustsFontSizeToFit: true }
+                : {})}
             >
               {step === 'summary' && editing ? 'Your details' : TITLES[step]}
               {step === 'summary' && !editing && answers.name.trim() !== ''

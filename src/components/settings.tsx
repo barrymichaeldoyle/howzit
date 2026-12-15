@@ -1,5 +1,5 @@
 import { Children, Fragment, isValidElement, type ReactNode } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { Icon, type IconName } from '@/components/icon'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing, type ThemeColor } from '@/constants/theme'
@@ -8,6 +8,14 @@ import { useTheme } from '@/hooks/use-theme'
 // The tile's fill: the row's hue at about 18%, as on the chat cards.
 const TILE = '2E'
 const TILE_SIZE = 30
+
+/**
+ * At the largest text sizes the icon tiles go, as in the system Settings
+ * app, so the words get the width.
+ */
+function useRoomy(): boolean {
+  return useWindowDimensions().fontScale > 1.3
+}
 
 type GroupProps = {
   title?: string
@@ -23,6 +31,7 @@ type GroupProps = {
  */
 export function SettingsGroup({ title, footer, children }: GroupProps) {
   const theme = useTheme()
+  const roomy = useRoomy()
   const rows = Children.toArray(children).filter(Boolean)
   return (
     <View style={styles.group}>
@@ -43,7 +52,11 @@ export function SettingsGroup({ title, footer, children }: GroupProps) {
           <Fragment key={isValidElement(row) ? row.key : String(index)}>
             {index > 0 && (
               <View
-                style={[styles.separator, { backgroundColor: theme.separator }]}
+                style={[
+                  styles.separator,
+                  roomy && styles.separatorRoomy,
+                  { backgroundColor: theme.separator },
+                ]}
               />
             )}
             {row}
@@ -97,6 +110,7 @@ export function SettingsRow({
   accessibilityHint,
 }: RowProps) {
   const theme = useTheme()
+  const roomy = useRoomy()
   const tint =
     tone === 'danger' ? theme.danger : tone === 'accent' ? theme.accent : null
   const showChevron =
@@ -104,7 +118,7 @@ export function SettingsRow({
     (onPress !== undefined && accessory === undefined && tone === 'normal')
   const body = (
     <>
-      {icon !== undefined && (
+      {icon !== undefined && !roomy && (
         <View
           style={[
             styles.tile,
@@ -171,6 +185,7 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
     marginLeft: Spacing.three + TILE_SIZE + Spacing.three,
   },
+  separatorRoomy: { marginLeft: Spacing.three },
   row: {
     minHeight: 52,
     flexDirection: 'row',
