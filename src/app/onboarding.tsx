@@ -1812,6 +1812,8 @@ function Questions({
               type="title"
               accessibilityRole="header"
               style={welcome && styles.hello}
+              // Already 34 pt, so past 1.5x it pushes the choices off screen.
+              maxFontSizeMultiplier={1.5}
               // The app's name stays whole on one line at any text size.
               {...(welcome
                 ? { numberOfLines: 1, adjustsFontSizeToFit: true }

@@ -1,5 +1,11 @@
 import type { ReactNode } from 'react'
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import {
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
@@ -23,11 +29,15 @@ type BubbleProps = {
  */
 export function Bubble({ mine, children, style }: BubbleProps) {
   const theme = useTheme()
+  // At the largest text sizes a bubble at 80% holds two or three words a
+  // line, so it takes nearly the full width.
+  const roomy = useWindowDimensions().fontScale > 1.3
   const color = mine ? theme.mine : theme.backgroundElement
   return (
     <View
       style={[
         styles.bubble,
+        roomy && styles.roomy,
         mine ? styles.mine : styles.theirs,
         { backgroundColor: color },
         style,
@@ -68,6 +78,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two + 1,
     gap: Spacing.two,
   },
+  roomy: { maxWidth: '94%' },
   // Room for the tail, so it does not touch the edge of the screen.
   mine: { alignSelf: 'flex-end', marginRight: TAIL.out },
   theirs: { alignSelf: 'flex-start', marginLeft: TAIL.out },
