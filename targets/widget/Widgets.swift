@@ -163,15 +163,12 @@ struct CircularView: View {
 
   var body: some View {
     if let glance = entry.glance {
-      Gauge(value: glance.energyProgress) {
-        Text(glance.unitLabel)
-      } currentValueLabel: {
-        Text(glance.energyFigure)
-          .minimumScaleFactor(0.5)
-      }
-      .gaugeStyle(.accessoryCircularCapacity)
+      AccessoryRings(glance: glance, energy: Color("energy"), protein: Color("protein"))
     } else {
-      Image(systemName: "fork.knife")
+      ZStack {
+        AccessoryWidgetBackground()
+        Image(systemName: "fork.knife")
+      }
     }
   }
 }
@@ -181,17 +178,7 @@ struct RectangularView: View {
 
   var body: some View {
     if let glance = entry.glance {
-      VStack(alignment: .leading, spacing: 2) {
-        Text(glance.energyLine)
-          .font(.headline)
-          .widgetAccentable()
-        if let protein = glance.proteinLine {
-          Text(protein)
-            .font(.caption)
-        }
-        Gauge(value: glance.energyProgress) { EmptyView() }
-          .gaugeStyle(.accessoryLinearCapacity)
-      }
+      AccessoryLines(glance: glance, energy: Color("energy"), protein: Color("protein"))
     } else {
       Text(entry.signedIn ? "Open Howzit" : "Sign in to Howzit")
     }
@@ -230,9 +217,25 @@ struct TodayWidget: Widget {
   }
 }
 
+@available(iOS 18.0, *)
+struct CoachControl: ControlWidget {
+  var body: some ControlWidgetConfiguration {
+    StaticControlConfiguration(kind: "coach") {
+      ControlWidgetButton(action: OpenCoachIntent()) {
+        Label("Tell the coach", systemImage: "mic.fill")
+      }
+    }
+    .displayName("Tell the coach")
+    .description("Opens the coach, ready for what you ate.")
+  }
+}
+
 @main
 struct HowzitWidgets: WidgetBundle {
   var body: some Widget {
     TodayWidget()
+    if #available(iOS 18.0, *) {
+      CoachControl()
+    }
   }
 }

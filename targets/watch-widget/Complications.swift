@@ -57,36 +57,27 @@ struct ComplicationView: View {
       if let glance = entry.glance {
         switch family {
         case .accessoryRectangular:
-          VStack(alignment: .leading, spacing: 2) {
-            Text(glance.energyLine)
-              .font(.headline)
-              .widgetAccentable()
-            if let protein = glance.proteinLine {
-              Text(protein)
-                .font(.caption)
-            }
-            Gauge(value: glance.energyProgress) { EmptyView() }
-              .gaugeStyle(.accessoryLinearCapacity)
-              .tint(Color("energy"))
-          }
+          AccessoryLines(glance: glance, energy: Color("energy"), protein: Color("protein"))
         case .accessoryInline:
           Text(glance.energyLine)
         case .accessoryCorner:
-          Text(glance.energyFigure)
-            .widgetCurvesContent()
+          Image(systemName: "flame.fill")
+            .font(.title3)
+            .widgetAccentable()
             .widgetLabel {
-              Gauge(value: glance.energyProgress) { EmptyView() }
-                .tint(Color("energy"))
+              Gauge(value: glance.energyProgress) {
+                EmptyView()
+              } currentValueLabel: {
+                EmptyView()
+              } minimumValueLabel: {
+                Text("")
+              } maximumValueLabel: {
+                Text(glance.energyFigure)
+              }
+              .tint(Color("energy"))
             }
         default:
-          Gauge(value: glance.energyProgress) {
-            Text(glance.unitLabel)
-          } currentValueLabel: {
-            Text(glance.energyFigure)
-              .minimumScaleFactor(0.5)
-          }
-          .gaugeStyle(.accessoryCircularCapacity)
-          .tint(Color("energy"))
+          AccessoryRings(glance: glance, energy: Color("energy"), protein: Color("protein"))
         }
       } else {
         Image(systemName: "fork.knife")

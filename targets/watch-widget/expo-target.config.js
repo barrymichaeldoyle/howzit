@@ -9,6 +9,7 @@ module.exports = (config) => ({
   colors: {
     $accent: '#FF7A2E',
     energy: '#FF6A1A',
+    protein: '#A8F000',
   },
   entitlements: {
     'com.apple.security.application-groups':
