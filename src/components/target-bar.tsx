@@ -9,7 +9,15 @@ import Animated, {
 import { ThemedText } from '@/components/themed-text'
 import { Spacing, type ThemeColor } from '@/constants/theme'
 import { useTheme } from '@/hooks/use-theme'
-import { planEffect, standing, type Range } from '@/lib/standing'
+import { Icon } from '@/components/icon'
+import {
+  isGood,
+  planEffect,
+  standing,
+  standingWords,
+  type Goal,
+  type Range,
+} from '@/lib/standing'
 
 type TargetBarProps = {
   label: string
@@ -17,9 +25,11 @@ type TargetBarProps = {
   target: number | undefined
   unit: string
   color: ThemeColor
+  // Which way the target points. Energy by default.
+  goal?: Goal
   // What the meals still planned for the day add, and what to call them.
-  planned: number
-  plannedAs: string
+  planned?: number
+  plannedAs?: string
   range?: Range | undefined
   // Smaller, for under a card in the chat.
   compact?: boolean
@@ -27,7 +37,9 @@ type TargetBarProps = {
 
 /**
  * How a day stands against one target. The big figure is what is left, or
- * how far over, since that is what the person acts on. The bar shows food
+ * how far past it, since that is what the person acts on. A tick marks the
+ * good states, on target or a floor reached, and nothing is drawn in a
+ * warning colour: logging honestly should never feel like being told off. The bar shows food
  * eaten in the kind's colour, and meals still planned after it in violet,
  * as on plan cards. A line marks the target, so anything past it reads as
  * over without a second lap round a ring.
@@ -38,8 +50,9 @@ export function TargetBar({
   target,
   unit,
   color,
-  planned,
-  plannedAs,
+  goal = 'band',
+  planned = 0,
+  plannedAs = 'Planned',
   range,
   compact = false,
 }: TargetBarProps) {
@@ -50,7 +63,8 @@ export function TargetBar({
   const scale = Math.max(target ?? 0, eaten + planned) * 1.04
   const eatenShare = scale > 0 ? eaten / scale : 0
   const reachShare = scale > 0 ? (eaten + planned) / scale : 0
-  const now = target === undefined ? undefined : standing(eaten, target, range)
+  const now =
+    target === undefined ? undefined : standing(eaten, target, goal, range)
 
   const shownEaten = useSharedValue(eatenShare)
   const shownReach = useSharedValue(reachShare)
@@ -73,16 +87,18 @@ export function TargetBar({
   const figure =
     now === undefined
       ? { value: `${ate}`, words: unit }
-      : now.kind === 'on'
-        ? { value: 'On target', words: '' }
-        : {
-            value: `${now.amount}`,
-            words: `${unit} ${now.kind === 'left' ? 'left' : 'over'}`,
-          }
+      : standingWords(now, unit, goal)
+  const good = now !== undefined && isGood(now)
   const effect =
-    target === undefined || ahead === 0
+    target === undefined
       ? undefined
-      : planEffect(eaten, planned, target, range)
+      : planEffect(eaten, planned, target, goal, range)
+  const tally =
+    target === undefined
+      ? undefined
+      : goal === 'ceiling'
+        ? `${ate} ${unit} eaten, keep under ${Math.round(target)}`
+        : `${ate} of ${Math.round(target)} ${unit} eaten`
   const height = compact ? 6 : 12
 
   return (
@@ -91,9 +107,7 @@ export function TargetBar({
       accessible
       accessibilityLabel={[
         `${label}: ${figure.value} ${figure.words}`.trim(),
-        target === undefined
-          ? undefined
-          : `${ate} of ${Math.round(target)} ${unit} eaten`,
+        tally,
         effect === undefined
           ? undefined
           : `${plannedAs}, ${ahead} ${unit}, ${effect}`,
@@ -103,20 +117,25 @@ export function TargetBar({
     >
       <View style={styles.top}>
         <ThemedText type={compact ? 'small' : 'label'}>{label}</ThemedText>
-        <ThemedText style={styles.figure} maxFontSizeMultiplier={1.6}>
-          <ThemedText
-            type={compact ? 'label' : 'figure'}
-            numeric
-            style={{ color: theme[color] }}
-          >
-            {figure.value}
-          </ThemedText>
-          {figure.words !== '' && (
-            <ThemedText type="small" themeColor="textSecondary">
-              {` ${figure.words}`}
-            </ThemedText>
+        <View style={styles.figureRow}>
+          {good && (
+            <Icon name="check" color={theme[color]} size={compact ? 14 : 20} />
           )}
-        </ThemedText>
+          <ThemedText style={styles.figure} maxFontSizeMultiplier={1.6}>
+            <ThemedText
+              type={compact ? 'label' : 'figure'}
+              numeric
+              style={{ color: theme[color] }}
+            >
+              {figure.value}
+            </ThemedText>
+            {figure.words !== '' && (
+              <ThemedText type="small" themeColor="textSecondary">
+                {` ${figure.words}`}
+              </ThemedText>
+            )}
+          </ThemedText>
+        </View>
       </View>
       {target !== undefined && (
         <View style={[styles.bar, { height, marginVertical: height / 2 }]}>
@@ -159,7 +178,7 @@ export function TargetBar({
       {target !== undefined && (
         <ThemedText type="small" themeColor="textSecondary" numeric>
           {effect === undefined ? (
-            `${ate} of ${Math.round(target)} ${unit} eaten`
+            tally
           ) : (
             <>
               <ThemedText type="small" numeric style={{ color: theme.planned }}>
@@ -184,6 +203,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'baseline',
     gap: Spacing.two,
+  },
+  figureRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    flexShrink: 1,
   },
   figure: { flexShrink: 1, textAlign: 'right' },
   bar: { position: 'relative' },

@@ -16,9 +16,9 @@ import { MAX_WAITING, waitingBehind } from '@/convex/lib/chat'
 import { CoachNote } from '@/components/coach-note'
 import { Composer, type Starter } from '@/components/composer'
 import { LogList } from '@/components/log-list'
-import { NutrientTiles } from '@/components/nutrient-tiles'
 import { PlanList, type PlanItem } from '@/components/plan-list'
 import { openMeals } from '@/lib/meals'
+import { FIBRE_AIM_G, SAT_FAT_LIMIT_G } from '@/lib/nutrients'
 import { planName } from '@/lib/standing'
 import { HealthPrompt } from '@/components/health-prompt'
 import { HideKeyboard } from '@/components/hide-keyboard'
@@ -533,6 +533,7 @@ export default function TodayScreen() {
             />
             <TargetBar
               label="Protein"
+              goal="floor"
               planned={still.proteinG}
               plannedAs={planName(still.titles)}
               eaten={day.proteinG}
@@ -540,6 +541,33 @@ export default function TodayScreen() {
               unit="g"
               color="protein"
             />
+            {/* Fibre to reach and saturated fat to stay under, smaller,
+                since the coach does not lead with them. Days from before
+                they were estimated have neither. */}
+            {day.satFatG !== null && day.fibreG !== null && (
+              <View
+                style={[styles.extras, { borderTopColor: theme.separator }]}
+              >
+                <TargetBar
+                  compact
+                  label="Fibre"
+                  goal="floor"
+                  eaten={day.fibreG}
+                  target={FIBRE_AIM_G}
+                  unit="g"
+                  color="weighed"
+                />
+                <TargetBar
+                  compact
+                  label="Saturated fat"
+                  goal="ceiling"
+                  eaten={day.satFatG}
+                  target={SAT_FAT_LIMIT_G}
+                  unit="g"
+                  color="gold"
+                />
+              </View>
+            )}
           </Card>
           {energyTarget !== null &&
             // Why today's energy target differs from yesterday's, said once
@@ -597,9 +625,6 @@ export default function TodayScreen() {
                     ),
                 }))}
               />
-            )}
-            {day.satFatG !== null && day.fibreG !== null && (
-              <NutrientTiles satFatG={day.satFatG} fibreG={day.fibreG} />
             )}
             {mealsAhead.length > 0 && (
               <PlannedGroup
@@ -788,6 +813,11 @@ const styles = StyleSheet.create({
   },
   dimmed: { opacity: 0.35 },
   gauges: { gap: Spacing.four, paddingVertical: Spacing.four },
+  extras: {
+    gap: Spacing.three,
+    paddingTop: Spacing.three,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   dayKind: { textAlign: 'center', marginTop: -Spacing.one },
   section: { gap: Spacing.two },
   planned: { gap: Spacing.two, marginTop: Spacing.two },

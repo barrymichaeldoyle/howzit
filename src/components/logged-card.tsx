@@ -181,6 +181,7 @@ function DaySoFar({ today, unit }: { today: string; unit: EnergyUnit }) {
       <TargetBar
         compact
         label="Protein"
+        goal="floor"
         eaten={day.proteinG}
         target={proteinTarget}
         planned={still.proteinG}
