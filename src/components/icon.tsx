@@ -34,6 +34,8 @@ export type IconName =
   | 'keyboardDown'
   | 'close'
   | 'envelope'
+  | 'drop'
+  | 'leaf'
 
 type IconProps = { name: IconName; color: string; size?: number }
 
@@ -71,6 +73,8 @@ const SF_SYMBOLS: Record<IconName, SFSymbol> = {
   keyboardDown: 'keyboard.chevron.compact.down',
   close: 'xmark',
   envelope: 'envelope.fill',
+  drop: 'drop.fill',
+  leaf: 'leaf.fill',
 }
 
 /** SF Symbols on iOS. Elsewhere, line icons drawn on a 24 unit grid. */
@@ -225,6 +229,18 @@ function DrawnIcon({ name, color, size = 24 }: IconProps) {
           d="M12 3c.5 3.5 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.5 1.5 1.5 2 2 2 .5-2.5-.5-5 1-8z"
           {...line}
         />
+      )}
+      {name === 'drop' && (
+        <Path
+          d="M12 3.5s-6 6.6-6 11a6 6 0 0 0 12 0c0-4.4-6-11-6-11z"
+          {...line}
+        />
+      )}
+      {name === 'leaf' && (
+        <>
+          <Path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14z" {...line} />
+          <Line x1={5} y1={19} x2={13} y2={11} {...line} />
+        </>
       )}
       {name === 'heart' && (
         <Path

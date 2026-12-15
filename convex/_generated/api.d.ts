@@ -67,7 +67,9 @@ import type * as lib_stats from "../lib/stats.js";
 import type * as lib_svix from "../lib/svix.js";
 import type * as lib_targets from "../lib/targets.js";
 import type * as lib_tokens from "../lib/tokens.js";
+import type * as lib_tracking from "../lib/tracking.js";
 import type * as lib_voice from "../lib/voice.js";
+import type * as lib_water from "../lib/water.js";
 import type * as lib_weight from "../lib/weight.js";
 import type * as lifts from "../lifts.js";
 import type * as log from "../log.js";
@@ -79,6 +81,7 @@ import type * as profiles from "../profiles.js";
 import type * as push from "../push.js";
 import type * as release from "../release.js";
 import type * as routines from "../routines.js";
+import type * as water from "../water.js";
 
 import type {
   ApiFromModules,
@@ -146,7 +149,9 @@ declare const fullApi: ApiFromModules<{
   "lib/svix": typeof lib_svix;
   "lib/targets": typeof lib_targets;
   "lib/tokens": typeof lib_tokens;
+  "lib/tracking": typeof lib_tracking;
   "lib/voice": typeof lib_voice;
+  "lib/water": typeof lib_water;
   "lib/weight": typeof lib_weight;
   lifts: typeof lifts;
   log: typeof log;
@@ -158,6 +163,7 @@ declare const fullApi: ApiFromModules<{
   push: typeof push;
   release: typeof release;
   routines: typeof routines;
+  water: typeof water;
 }>;
 
 /**

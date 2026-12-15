@@ -19,6 +19,8 @@ import { LogList } from '@/components/log-list'
 import { PlanList, type PlanItem } from '@/components/plan-list'
 import { openMeals } from '@/lib/meals'
 import { FIBRE_AIM_G, SAT_FAT_LIMIT_G } from '@/lib/nutrients'
+import { GLASS_ML, WATER_TARGET_ML, type Tracking } from '@/convex/lib/tracking'
+import { useAddWater, useRemoveLastWater } from '@/hooks/use-water'
 import { planName } from '@/lib/standing'
 import { HealthPrompt } from '@/components/health-prompt'
 import { HideKeyboard } from '@/components/hide-keyboard'
@@ -50,7 +52,7 @@ import {
   useRemoveWorkout,
 } from '@/hooks/use-log'
 import { usePlans } from '@/hooks/use-plans'
-import { useProfile } from '@/hooks/use-profile'
+import { useProfile, useTracking } from '@/hooks/use-profile'
 import {
   allowNotifications,
   DEFAULT_REMINDERS,
@@ -171,6 +173,135 @@ function HomeComposer({
 }
 
 const NO_MEALS = { energyKj: 0, proteinG: 0, titles: [] }
+
+/**
+ * The finer figures the person chose to track, smaller than energy and
+ * protein since the coach does not lead with them. A day whose food was
+ * logged before fibre and saturated fat were estimated shows neither.
+ */
+function Extras({
+  tracking,
+  day,
+  today,
+}: {
+  tracking: Tracking
+  day: {
+    entries: unknown[]
+    fibreG: number | null
+    satFatG: number | null
+    waterMl?: number
+  }
+  // Set when the day shown is today, the only day water is added to.
+  today: string | null
+}) {
+  const theme = useTheme()
+  const estimated = (grams: number | null) =>
+    grams ?? (day.entries.length === 0 ? 0 : null)
+  const fibre = tracking.fibre ? estimated(day.fibreG) : null
+  const satFat = tracking.satFat ? estimated(day.satFatG) : null
+  if (fibre === null && satFat === null && !tracking.water) {
+    return null
+  }
+  return (
+    <View style={[styles.extras, { borderTopColor: theme.separator }]}>
+      {fibre !== null && (
+        <TargetBar
+          compact
+          label="Fibre"
+          goal="floor"
+          eaten={fibre}
+          target={FIBRE_AIM_G}
+          unit="g"
+          color="weighed"
+        />
+      )}
+      {satFat !== null && (
+        <TargetBar
+          compact
+          label="Saturated fat"
+          goal="ceiling"
+          eaten={satFat}
+          target={SAT_FAT_LIMIT_G}
+          unit="g"
+          color="gold"
+        />
+      )}
+      {tracking.water && <Water ml={day.waterMl ?? 0} today={today} />}
+    </View>
+  )
+}
+
+/** Water in glasses, with a tap to add one on today. */
+function Water({ ml, today }: { ml: number; today: string | null }) {
+  const theme = useTheme()
+  const addWater = useAddWater()
+  const removeLastWater = useRemoveLastWater()
+  const [problem, setProblem] = useState<string | null>(null)
+  const run = async (change: () => Promise<null>) => {
+    setProblem(null)
+    try {
+      await change()
+    } catch (caught) {
+      setProblem(problemText(caught, 'That did not save. Try again.'))
+    }
+  }
+  return (
+    <View style={styles.water}>
+      <TargetBar
+        compact
+        label="Water"
+        goal="floor"
+        eaten={ml / GLASS_ML}
+        target={WATER_TARGET_ML / GLASS_ML}
+        unit="glasses"
+        tallyWord="so far"
+        color="training"
+      />
+      {today !== null && (
+        <View style={styles.waterButtons}>
+          {ml > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Take off the last water"
+              hitSlop={8}
+              onPress={() => void run(() => removeLastWater({ day: today }))}
+              style={({ pressed }) => [
+                styles.waterButton,
+                { backgroundColor: theme.raised },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Icon name="minus" color={theme.text} size={16} />
+            </Pressable>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Add a glass of water, ${GLASS_ML} millilitres`}
+            onPress={() =>
+              void run(() => addWater({ day: today, ml: GLASS_ML }))
+            }
+            style={({ pressed }) => [
+              styles.waterButton,
+              styles.addGlass,
+              { backgroundColor: theme.training },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Icon name="drop" color={theme.onAccent} size={16} />
+            <ThemedText type="small" style={{ color: theme.onAccent }}>
+              Glass
+            </ThemedText>
+          </Pressable>
+        </View>
+      )}
+      {problem !== null && (
+        <ThemedText type="small" themeColor="danger" accessibilityRole="alert">
+          {problem}
+        </ThemedText>
+      )}
+    </View>
+  )
+}
 
 /** What a later day's planned meals add up to. */
 function PlannedTotals({
@@ -348,6 +479,7 @@ export default function TodayScreen() {
   const theme = useTheme()
   const router = useRouter()
   const profile = useProfile()
+  const tracking = useTracking()
   const today = useToday()
   const hour = useHour()
   // Days back from today, so the screen follows the date over midnight.
@@ -389,6 +521,7 @@ export default function TodayScreen() {
   const lastActive = game?.days.last ?? null
   const fibreShort =
     back === 0 &&
+    tracking?.fibre === true &&
     hour >= FIBRE_NUDGE_HOUR &&
     day !== undefined &&
     day !== null &&
@@ -565,32 +698,12 @@ export default function TodayScreen() {
               unit="g"
               color="protein"
             />
-            {/* Fibre to reach and saturated fat to stay under, smaller,
-                since the coach does not lead with them. Days from before
-                they were estimated have neither. */}
-            {day.satFatG !== null && day.fibreG !== null && (
-              <View
-                style={[styles.extras, { borderTopColor: theme.separator }]}
-              >
-                <TargetBar
-                  compact
-                  label="Fibre"
-                  goal="floor"
-                  eaten={day.fibreG}
-                  target={FIBRE_AIM_G}
-                  unit="g"
-                  color="weighed"
-                />
-                <TargetBar
-                  compact
-                  label="Saturated fat"
-                  goal="ceiling"
-                  eaten={day.satFatG}
-                  target={SAT_FAT_LIMIT_G}
-                  unit="g"
-                  color="gold"
-                />
-              </View>
+            {tracking !== undefined && (
+              <Extras
+                tracking={tracking}
+                day={day}
+                today={back === 0 ? today : null}
+              />
             )}
           </Card>
           {energyTarget !== null &&
@@ -837,6 +950,22 @@ const styles = StyleSheet.create({
   },
   dimmed: { opacity: 0.35 },
   gauges: { gap: Spacing.four, paddingVertical: Spacing.four },
+  water: { gap: Spacing.two },
+  waterButtons: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: Spacing.two,
+  },
+  waterButton: {
+    minHeight: 36,
+    minWidth: 44,
+    borderRadius: 18,
+    paddingHorizontal: Spacing.three,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addGlass: { flexDirection: 'row', gap: Spacing.one },
+  pressed: { opacity: 0.6 },
   extras: {
     gap: Spacing.three,
     paddingTop: Spacing.three,

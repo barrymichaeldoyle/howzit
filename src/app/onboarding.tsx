@@ -66,6 +66,7 @@ import {
   type Smoking,
   type WeightSuggestion,
 } from '@/convex/lib/person'
+import type { Tracking } from '@/convex/lib/tracking'
 import { unitOf } from '@/convex/lib/weight'
 import {
   averageRange,
@@ -106,6 +107,7 @@ type Step =
   | 'moves'
   | 'notes'
   | 'unit'
+  | 'track'
   | 'summary'
 
 const STEPS: readonly Step[] = [
@@ -124,6 +126,7 @@ const STEPS: readonly Step[] = [
   'moves',
   'notes',
   'unit',
+  'track',
   'summary',
 ]
 
@@ -157,6 +160,8 @@ type Answers = {
   energyUnit: EnergyUnit
   // The questions Apple Health answered, so each can say where it came from.
   fromHealth: string[]
+  // The finer figures they want on Today, past energy and protein.
+  track: (keyof Tracking)[]
 }
 
 const WEIGHT_GOALS: { value: WeightGoal; label: string; detail: string }[] = [
@@ -183,6 +188,23 @@ const FOCUS_OPTIONS: { value: Focus; label: string; detail: string }[] = [
     label: 'Train for an event',
     detail: 'A race, a long hike, a season of sport',
   },
+]
+const TRACK_OPTIONS: {
+  value: keyof Tracking
+  label: string
+  detail: string
+}[] = [
+  {
+    value: 'fibre',
+    label: 'Fibre',
+    detail: 'Good for gut and heart. Aim for 25 g',
+  },
+  {
+    value: 'satFat',
+    label: 'Saturated fat',
+    detail: 'Worth watching for cholesterol. Under 20 g',
+  },
+  { value: 'water', label: 'Water', detail: 'Eight glasses, one tap each' },
 ]
 const SEXES: { value: Sex; label: string }[] = [
   { value: 'female', label: 'Female' },
@@ -368,6 +390,7 @@ const TITLES: Record<Step, string> = {
   moves: 'How do you like to move?',
   notes: 'Anything I should know?',
   unit: 'How do you count energy?',
+  track: 'Anything else to keep an eye on?',
   summary: 'Your starting targets',
 }
 
@@ -391,6 +414,8 @@ const HINTS: Partial<Record<Step, string>> = {
   habits:
     'No judgement, and you can skip this. Drinks carry energy and smoking changes appetite, so it helps me get your numbers right.',
   focus: 'Pick any that fit, or none.',
+  track:
+    'Energy and protein are always there. Add any of these if you like, or none. You can change it in Profile.',
   moves: 'Tap any, or say it your way. It shapes the training I suggest.',
   notes: 'In your own words. The more I know, the better I can help.',
 }
@@ -477,6 +502,7 @@ function fromProfile(
     // A new profile is created in kilojoules, which is nobody's choice yet.
     energyUnit: editing ? profile.energyUnit : units.energyUnit,
     fromHealth: [],
+    track: [],
   }
 }
 
@@ -646,7 +672,7 @@ function Questions({
     'goal',
     'focus',
     'moves',
-    ...(editing ? [] : (['unit'] as const)),
+    ...(editing ? [] : (['unit', 'track'] as const)),
     'summary',
   ]
   const steps = everyStep.filter(
@@ -672,6 +698,7 @@ function Questions({
     notes: answers.notes.length <= LIMITS.notes.max,
     moves: answers.moves.length <= LIMITS.notes.max,
     unit: true,
+    track: true,
     summary: details !== null && problem === null,
   }
 
@@ -872,6 +899,11 @@ function Questions({
           ...stageNotes,
           ...(answers.moves.trim() === '' ? {} : { moves: answers.moves }),
           lifestyle,
+          tracking: {
+            fibre: answers.track.includes('fibre'),
+            satFat: answers.track.includes('satFat'),
+            water: answers.track.includes('water'),
+          },
           evening: isEvening(new Date().getHours()),
         })
         finished.current = true
@@ -1459,6 +1491,28 @@ function Questions({
         'For example: padel on Tuesdays, gym near work, want to start running',
       )
       break
+    case 'track':
+      body = TRACK_OPTIONS.map(({ value, label, detail }) => {
+        const selected = answers.track.includes(value)
+        return (
+          <Option
+            key={value}
+            multiple
+            label={label}
+            detail={detail}
+            selected={selected}
+            onPress={() => {
+              void Haptics.selectionAsync()
+              set({
+                track: selected
+                  ? answers.track.filter((one) => one !== value)
+                  : [...answers.track, value],
+              })
+            }}
+          />
+        )
+      })
+      break
     case 'unit':
       body = (
         <>
@@ -1830,7 +1884,9 @@ function Questions({
                           ? 'Skip'
                           : step === 'focus' && answers.focus.length === 0
                             ? 'Neither'
-                            : 'Continue'
+                            : step === 'track' && answers.track.length === 0
+                              ? 'Just those two'
+                              : 'Continue'
             }
             disabled={!ready[step] || saving}
             onPress={last ? () => void finish() : next}

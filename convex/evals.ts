@@ -17,6 +17,8 @@ import {
   parseReplaces,
   parseTextField,
   parseTopic,
+  parseWaterInput,
+  parseDayInput,
   parseWeightInput,
   parseWorkoutInput,
   FULL_MODEL,
@@ -102,6 +104,13 @@ function standIn(
       return done({ ...parseLiftInput(input, EVAL_DAY) }, 'Saved.')
     case 'delete_lift':
       return done({ liftId: parseTextField(input, 'lift_id') }, 'Removed.')
+    case 'log_water':
+      return done(
+        { ...parseWaterInput(input, EVAL_DAY) },
+        'Logged. Water today: 4 of 8 glasses.',
+      )
+    case 'remove_water':
+      return done({ day: parseDayInput(input, EVAL_DAY) }, 'Removed.')
     case 'log_weight':
       return done({ ...parseWeightInput(input, EVAL_DAY) }, 'Weight logged.')
     case 'set_targets': {

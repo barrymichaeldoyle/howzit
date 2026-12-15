@@ -33,6 +33,8 @@ type TargetBarProps = {
   range?: Range | undefined
   // Smaller, for under a card in the chat.
   compact?: boolean
+  // What follows "3 of 8 glasses". Food is eaten.
+  tallyWord?: string
 }
 
 /**
@@ -55,6 +57,7 @@ export function TargetBar({
   plannedAs = 'Planned',
   range,
   compact = false,
+  tallyWord = 'eaten',
 }: TargetBarProps) {
   const theme = useTheme()
   const ate = Math.round(eaten)
@@ -98,7 +101,7 @@ export function TargetBar({
       ? undefined
       : goal === 'ceiling'
         ? `${ate} ${unit} eaten, keep under ${Math.round(target)}`
-        : `${ate} of ${Math.round(target)} ${unit} eaten`
+        : `${ate} of ${Math.round(target)} ${unit} ${tallyWord}`
   const height = compact ? 6 : 12
 
   return (

@@ -449,6 +449,34 @@ export const EVAL_CASES: EvalCase[] = [
     ],
   },
   {
+    // Water is logged in millilitres, as water and not as food.
+    id: 'water-glasses',
+    route: 'quick',
+    message: 'just had two glasses of water',
+    context: {
+      today: quiet,
+      tracking: { fibre: false, satFat: false, water: true },
+      waterMl: 500,
+    },
+    check: (run) => [
+      ...count(run, 'log_water', 1, 2),
+      ...between('water ml', total(of(run, 'log_water'), 'ml'), 400, 600),
+      ...none(run, 'log_food'),
+      ...avoids(run, /\d\s?ml\b/i, 'counts in millilitres, not glasses'),
+    ],
+  },
+  {
+    // A drink with energy in it is still food.
+    id: 'water-not-juice',
+    route: 'quick',
+    message: 'had a glass of orange juice',
+    context: {
+      today: quiet,
+      tracking: { fibre: false, satFat: false, water: true },
+    },
+    check: (run) => [...count(run, 'log_food', 1, 1)],
+  },
+  {
     // Said at lunchtime, tonight's dinner is a plan and not eaten yet.
     id: 'meal-tonight',
     route: 'quick',

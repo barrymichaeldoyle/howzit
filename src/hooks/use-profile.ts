@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from 'convex/react'
 import { api } from '@/convex/_generated/api'
+import { trackingOf, type Tracking } from '@/convex/lib/tracking'
 import { unitOf } from '@/convex/lib/weight'
 
 /** The signed-in user's profile. `undefined` while loading. */
@@ -22,6 +23,20 @@ export function useEnsureProfile() {
 /** Kilograms or pounds, for showing and typing weights. */
 export function useWeightUnit() {
   return unitOf(useProfile())
+}
+
+/**
+ * The finer figures the person sees on Today. `undefined` while loading.
+ */
+export function useTracking(): Tracking | undefined {
+  const profile = useProfile()
+  return profile === undefined || profile === null
+    ? undefined
+    : trackingOf(profile)
+}
+
+export function useSetTracking() {
+  return useMutation(api.profiles.setTracking)
 }
 
 export function useSetWeightUnit() {

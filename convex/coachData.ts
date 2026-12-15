@@ -36,6 +36,8 @@ import { dayTargetOf, trainingOn } from './lib/dayEnergy'
 import { refreshDay } from './lib/stats'
 import { saveLift } from './lib/lift'
 import { targetsProblem } from './lib/targets'
+import { glassesOf, trackingOf } from './lib/tracking'
+import { addDrink, removeLastDrink, waterOn } from './lib/water'
 import { countedReplies } from './access'
 import { allowance, planOf } from './lib/access'
 
@@ -328,6 +330,8 @@ export const context = internalQuery({
             },
       // Today's own energy target and range, which is what the person sees.
       todayTarget: dayTargetOf(profile, await trainingOn(ctx, profile, day)),
+      tracking: trackingOf(profile),
+      waterMl: await waterOn(ctx, profileId, day),
       // Newest kept when over the limit, shown oldest first.
       memories: memories.toReversed().map((memory) => ({
         id: memory._id,
@@ -567,6 +571,39 @@ export const deleteWorkout = internalMutation({
 function targetsLine(energyKj: number, proteinG: number): string {
   return `Daily targets are now ${energyKj} kJ and ${proteinG} g protein.`
 }
+
+export const logWater = internalMutation({
+  args: {
+    profileId: v.id('profiles'),
+    day: v.string(),
+    ml: v.number(),
+    replyId: v.optional(v.id('messages')),
+  },
+  handler: async (ctx, { profileId, day, ml }) => {
+    if (await gone(ctx, profileId)) {
+      return GONE
+    }
+    if (!(await addDrink(ctx, profileId, day, ml))) {
+      return `Not logged. ${day} already has a lot of water logged.`
+    }
+    const profile = await ctx.db.get(profileId)
+    const note =
+      profile !== null && !trackingOf(profile).water
+        ? ' They do not track water, so it is saved but not shown on Today.'
+        : ''
+    return `Logged ${ml} ml of water. Water on ${day}: ${glassesOf(await waterOn(ctx, profileId, day))}.${note}`
+  },
+})
+
+export const removeWater = internalMutation({
+  args: { profileId: v.id('profiles'), day: v.string() },
+  handler: async (ctx, { profileId, day }) => {
+    if (!(await removeLastDrink(ctx, profileId, day))) {
+      return `No water logged on ${day}.`
+    }
+    return `Removed. Water on ${day}: ${glassesOf(await waterOn(ctx, profileId, day))}.`
+  },
+})
 
 export const logWeight = internalMutation({
   args: {

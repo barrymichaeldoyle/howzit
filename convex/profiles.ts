@@ -33,6 +33,7 @@ import {
 import { isUtcOffset } from './lib/push'
 import { refreshDay } from './lib/stats'
 import { averageRange, proteinRange, targetsProblem } from './lib/targets'
+import { STARTING, tracking } from './lib/tracking'
 
 const detailsArgs = {
   name: v.string(),
@@ -152,6 +153,15 @@ export const setEnergyUnit = mutation({
   },
 })
 
+/** Which finer figures show on Today, past energy and protein. */
+export const setTracking = mutation({
+  args: { tracking },
+  handler: async (ctx, args) => {
+    const profile = await requireProfile(ctx)
+    await ctx.db.patch(profile._id, { tracking: args.tracking })
+  },
+})
+
 export const setWeightUnit = mutation({
   args: { weightUnit },
   handler: async (ctx, args) => {
@@ -252,6 +262,9 @@ export const completeOnboarding = mutation({
     moves: v.optional(v.string()),
     // Left out by app versions from before these were asked.
     lifestyle: v.optional(lifestyle),
+    // What to see past energy and protein. Left out by app versions from
+    // before it was asked, which then start with neither.
+    tracking: v.optional(tracking),
     day: v.string(),
     // Whether it is evening on the person's clock, which the server cannot
     // know. The coach then opens with tomorrow.
@@ -282,6 +295,7 @@ export const completeOnboarding = mutation({
       ...(args.weightUnit === undefined ? {} : { weightUnit: args.weightUnit }),
       targetEnergyKj: targets.energyKj,
       targetProteinG: targets.proteinG,
+      tracking: args.tracking ?? STARTING,
       onboardedAt: Date.now(),
     })
     await ctx.db.insert('weights', {

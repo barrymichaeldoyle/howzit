@@ -3,7 +3,14 @@ import { proteinRange } from '@/convex/lib/targets'
 import { useClerk, useUser } from '@clerk/expo'
 import { Stack, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native'
+import {
+  Alert,
+  Linking,
+  Pressable,
+  StyleSheet,
+  Switch,
+  View,
+} from 'react-native'
 import { Button } from '@/components/button'
 import { Field } from '@/components/field'
 import { GarminGroup } from '@/components/garmin-card'
@@ -20,7 +27,7 @@ import { useForgetPhone } from '@/hooks/use-reminders'
 import { Screen } from '@/components/screen'
 import { Segmented } from '@/components/segmented'
 import { ThemedText } from '@/components/themed-text'
-import { Spacing } from '@/constants/theme'
+import { Spacing, type ThemeColor } from '@/constants/theme'
 import {
   formatEnergy,
   kcalToKj,
@@ -43,9 +50,14 @@ import {
   useSetEnergyUnit,
   useSetWeightUnit,
   useSetTargets,
+  useSetTracking,
+  useTracking,
 } from '@/hooks/use-profile'
+import type { Tracking } from '@/convex/lib/tracking'
+import type { IconName } from '@/components/icon'
 import { PRIVACY_URL, TERMS_URL } from '@/lib/links'
 import { problemText } from '@/lib/problem'
+import { useTheme } from '@/hooks/use-theme'
 
 const UNITS: { unit: EnergyUnit; label: string }[] = [
   { unit: 'kJ', label: 'Kilojoules' },
@@ -217,6 +229,72 @@ function TargetsGroup({ profile }: { profile: Profile }) {
   )
 }
 
+const TRACKED: {
+  key: keyof Tracking
+  icon: IconName
+  hue: ThemeColor
+  label: string
+  detail: string
+}[] = [
+  {
+    key: 'fibre',
+    icon: 'leaf',
+    hue: 'weighed',
+    label: 'Fibre',
+    detail: 'An aim of 25 g a day',
+  },
+  {
+    key: 'satFat',
+    icon: 'heart',
+    hue: 'gold',
+    label: 'Saturated fat',
+    detail: 'Under 20 g a day, kind to cholesterol',
+  },
+  {
+    key: 'water',
+    icon: 'drop',
+    hue: 'training',
+    label: 'Water',
+    detail: 'Eight glasses a day, one tap each',
+  },
+]
+
+/** The finer figures shown on Today, each one a choice. */
+function TrackingGroup() {
+  const theme = useTheme()
+  const tracking = useTracking()
+  const setTracking = useSetTracking()
+  if (tracking === undefined) {
+    return null
+  }
+  return (
+    <SettingsGroup
+      title="What to track"
+      footer="Energy and protein are always there. Add more if you find it helps, and turn it off again any time."
+    >
+      {TRACKED.map(({ key, icon, hue, label, detail }) => (
+        <SettingsRow
+          key={key}
+          icon={icon}
+          hue={hue}
+          label={label}
+          detail={detail}
+          accessory={
+            <Switch
+              accessibilityLabel={`Track ${label.toLowerCase()}`}
+              value={tracking[key]}
+              onValueChange={(value) =>
+                void setTracking({ tracking: { ...tracking, [key]: value } })
+              }
+              trackColor={{ true: theme.accent }}
+            />
+          }
+        />
+      ))}
+    </SettingsGroup>
+  )
+}
+
 function MemoriesGroup() {
   const router = useRouter()
   const memories = useMemories()
@@ -368,6 +446,8 @@ export default function ProfileScreen() {
       <PlanGroup />
 
       <TargetsGroup profile={profile} />
+
+      <TrackingGroup />
 
       <RemindersGroup
         {...(profile.reminders === undefined

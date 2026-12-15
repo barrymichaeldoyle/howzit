@@ -4,6 +4,7 @@ import { query } from './_generated/server'
 import { findProfile } from './lib/auth'
 import { daysEnding, isDay } from './lib/day'
 import { dayTargetOf, trainingOn } from './lib/dayEnergy'
+import { waterOn } from './lib/water'
 
 const MAX_RANGE_DAYS = 35
 
@@ -86,6 +87,7 @@ export const get = query({
       proteinG,
       satFatG,
       fibreG,
+      waterMl: await waterOn(ctx, profile._id, args.day),
       burnedKj,
       minutes,
       weightKg: weight?.kg ?? null,

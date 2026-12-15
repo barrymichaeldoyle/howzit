@@ -629,6 +629,7 @@ describe('TOOLS', () => {
       'remember',
       'remove_event',
       'remove_plan',
+      'remove_water',
       'report_gap',
       'send_to_garmin',
     ])

@@ -55,6 +55,11 @@ export function isGood(now: Standing): boolean {
   return now.kind === 'on' || now.kind === 'met'
 }
 
+/** A unit after a count, singular for one where English needs it. */
+function counted(amount: number, unit: string): string {
+  return amount === 1 && unit === 'glasses' ? 'glass' : unit
+}
+
 /** The words after the big figure, or the whole figure when there is none. */
 export function standingWords(
   now: Standing,
@@ -71,13 +76,13 @@ export function standingWords(
     case 'left': {
       return {
         value: `${now.amount}`,
-        words: `${unit} ${goal === 'floor' ? 'to go' : 'left'}`,
+        words: `${counted(now.amount, unit)} ${goal === 'floor' ? 'to go' : 'left'}`,
       }
     }
     case 'above': {
       return {
         value: `${now.amount}`,
-        words: `${unit} above ${goal === 'ceiling' ? 'limit' : 'target'}`,
+        words: `${counted(now.amount, unit)} above ${goal === 'ceiling' ? 'limit' : 'target'}`,
       }
     }
   }

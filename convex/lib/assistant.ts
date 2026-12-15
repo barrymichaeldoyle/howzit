@@ -27,6 +27,8 @@ export const ASSISTANT_TOOLS = {
   delete_workout: { title: 'Delete a workout', kind: 'delete' },
   log_lift: { title: 'Record an exercise', kind: 'write' },
   delete_lift: { title: 'Delete an exercise', kind: 'delete' },
+  log_water: { title: 'Log water', kind: 'write' },
+  remove_water: { title: 'Take off the latest water', kind: 'delete' },
   log_weight: { title: 'Record body weight', kind: 'write' },
   set_targets: { title: 'Set daily targets', kind: 'write' },
   set_goal: { title: 'Change goal', kind: 'write' },

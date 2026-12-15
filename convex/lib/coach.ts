@@ -29,6 +29,7 @@ import { distance, MAX_EVENT_DAYS_AHEAD } from './event'
 import { MAX_DAYS_AHEAD, type PlanKind } from './plan'
 import { LOAD_TEXT, type DayTarget } from './dayTarget'
 import type { Targets } from './targets'
+import { glassesOf, isDrinkMl, type Tracking } from './tracking'
 
 type Tool = Anthropic.Beta.BetaTool
 
@@ -42,7 +43,8 @@ Logging food
 - A drink whose milk, sugar or syrup is most of its energy (a coffee, a tea, a hot chocolate) is the exception: log first, then ask. When they have not said how they take it and no memory says, log the usual reading, a coffee as a cappuccino with full cream milk, a tea with milk and no sugar, and end the reply with one short question about it, such as "Logged a cappuccino. Is that how you have it?" When they answer, fix the entry if it was wrong, and save how they take it with remember so you never ask again.
 - If your memories say what a phrase means for this person ("my usual shake"), use those numbers.
 - Log each distinct item as its own entry, so it can be corrected later.
-- Estimate saturated fat and fibre for every entry as well. Leave them out of your replies unless the person asks, or has told you about cholesterol, heart health, digestion or an aim that turns on them. As a general guide for adults, saturated fat under about 20 g a day and fibre of 25 to 30 g.
+- Estimate saturated fat and fibre for every entry as well. Leave them out of your replies unless the person asks, tracks them on their Today screen (see <context>), or has told you about cholesterol, heart health, digestion or an aim that turns on them.
+- When the person tracks water (see <context>), log water they say they drank with log_water, in millilitres: a glass is about 250 ml, a bottle usually 500 or 750 ml. Plain and sparkling water count. When you tell them where they are, count in glasses of 250 ml, as their Today screen does, not millilitres. Other drinks go in with log_food as before. If they do not track water and want to, tell them to turn it on in Profile, under What to track. Never nag about water. As a general guide for adults, saturated fat under about 20 g a day and fibre of 25 to 30 g.
 - Use source "label" only when the numbers come from a nutrition label the person showed or quoted. Everything else is "estimate".
 - When someone corrects something ("it was two scoops", "I did not finish it", "only ate half"), change the existing entry with update_entry or delete_entry so it holds what they really had. Do not log a second entry for the same food.
 - A photo of a meal is enough to log from. Estimate portions from what you can see.
@@ -385,6 +387,16 @@ export const TOOLS: Tool[] = [
     'delete_lift',
     'Remove a recorded exercise.',
     { lift_id: idField },
+    false,
+  ),
+  tool('log_water', 'Add water the person drank to the day.', {
+    ml: { type: 'number', description: 'How much, in millilitres.' },
+    day: dayField,
+  }),
+  tool(
+    'remove_water',
+    'Take the latest water logged off a day, to correct a mistake.',
+    { day: dayField },
     false,
   ),
   tool('log_weight', "Record the person's body weight for a day.", {
@@ -742,6 +754,22 @@ export function parseWeightInput(
   return { day: day(input, today), kg }
 }
 
+export function parseWaterInput(
+  raw: unknown,
+  today: string,
+): { day: string; ml: number } {
+  const input = record(raw)
+  const ml = amount(input, 'ml', Number.MAX_SAFE_INTEGER)
+  if (!isDrinkMl(ml)) {
+    throw new Error('ml must be a single drink, from a sip to a big bottle')
+  }
+  return { day: day(input, today), ml: Math.round(ml) }
+}
+
+export function parseDayInput(raw: unknown, today: string): string {
+  return day(record(raw), today)
+}
+
 export function parseTargetsInput(raw: unknown): Targets {
   const input = record(raw)
   const targets = {
@@ -1006,6 +1034,10 @@ export type ContextInput = {
   targets: Targets | null
   // Today's own energy target and its range. Left out by older callers.
   todayTarget?: DayTarget | null | undefined
+  // What they see on Today past energy and protein, and the water drunk
+  // today. Left out by older callers.
+  tracking?: Tracking | undefined
+  waterMl?: number | undefined
   memories: { id: string; text: string }[]
   today: DayLog
   yesterday: DayLog
@@ -1184,6 +1216,19 @@ export function buildContext(input: ContextInput): string {
   lines.push(
     `Total today: ${Math.round(eatenKj)} kJ${alsoKcal(eatenKj)}, ${Math.round(proteinG)} g protein, ${Math.round(satFatG)} g saturated fat, ${Math.round(fibreG)} g fibre`,
   )
+  if (input.tracking !== undefined) {
+    const extras = [
+      ...(input.tracking.fibre ? ['fibre'] : []),
+      ...(input.tracking.satFat ? ['saturated fat'] : []),
+      ...(input.tracking.water ? ['water'] : []),
+    ]
+    lines.push(
+      `Tracked on their Today screen besides energy and protein: ${extras.length === 0 ? 'nothing' : extras.join(', ')}`,
+    )
+    if (input.tracking.water) {
+      lines.push(`Water today: ${glassesOf(input.waterMl ?? 0)}`)
+    }
+  }
   if (targets !== null) {
     lines.push(
       `Left today: ${Math.round((todayTarget?.energyKj ?? targets.energyKj) - eatenKj)} kJ${alsoKcal((todayTarget?.energyKj ?? targets.energyKj) - eatenKj)}, ${Math.round(targets.proteinG - proteinG)} g protein`,

@@ -70,6 +70,17 @@ describe('standingWords', () => {
   })
 })
 
+describe('standingWords for water', () => {
+  it('says one glass, not one glasses', () => {
+    expect(
+      standingWords({ kind: 'left', amount: 1 }, 'glasses', 'floor'),
+    ).toEqual({ value: '1', words: 'glass to go' })
+    expect(
+      standingWords({ kind: 'left', amount: 3 }, 'glasses', 'floor'),
+    ).toEqual({ value: '3', words: 'glasses to go' })
+  })
+})
+
 describe('planEffect', () => {
   it('says what eating the plan does to the day', () => {
     expect(planEffect(85, 700, 2275, 'band', range)).toBe('leaves 1490')

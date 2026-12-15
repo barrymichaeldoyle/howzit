@@ -17,6 +17,7 @@ import {
   smoking,
 } from './lib/person'
 import { planKind, weekday } from './lib/plan'
+import { tracking } from './lib/tracking'
 
 export default defineSchema({
   profiles: defineTable({
@@ -81,6 +82,9 @@ export default defineSchema({
     // Set once the sleep and habit questions were put to them, answered
     // or not. Someone from before those questions has it unset.
     lifestyleAsked: v.optional(v.boolean()),
+    // What they see past energy and protein. Left out by profiles from
+    // before it was a choice, see `lib/tracking.ts`.
+    tracking: v.optional(tracking),
   }).index('by_token', ['tokenIdentifier']),
 
   entries: defineTable({
@@ -101,6 +105,14 @@ export default defineSchema({
 
   // One exercise in a gym session: the weight and the reps of each set.
   // At most one row per exercise per day. Logging it again replaces it.
+  // Water drunk, one row per drink, for people who track it.
+  drinks: defineTable({
+    profileId: v.id('profiles'),
+    // YYYY-MM-DD on the person's own clock.
+    day: v.string(),
+    ml: v.number(),
+  }).index('by_profile_and_day', ['profileId', 'day']),
+
   lifts: defineTable({
     profileId: v.id('profiles'),
     day: v.string(),

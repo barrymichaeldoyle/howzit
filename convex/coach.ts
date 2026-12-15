@@ -18,6 +18,8 @@ import {
   parseTargetsInput,
   parseReplaces,
   parseTextField,
+  parseWaterInput,
+  parseDayInput,
   parseWeightInput,
   parseTopic,
   parseWorkoutInput,
@@ -117,6 +119,8 @@ export function contextText(
     person: state.person,
     targets: state.targets,
     todayTarget: state.todayTarget,
+    tracking: state.tracking,
+    waterMl: state.waterMl,
     memories: state.memories,
     today: state.today,
     yesterday: state.yesterday,
@@ -178,6 +182,17 @@ export async function runTool(
       return await ctx.runMutation(internal.coachData.deleteLift, {
         profileId,
         liftId: parseTextField(input, 'lift_id'),
+      })
+    case 'log_water':
+      return await ctx.runMutation(internal.coachData.logWater, {
+        profileId,
+        ...reply,
+        ...parseWaterInput(input, today),
+      })
+    case 'remove_water':
+      return await ctx.runMutation(internal.coachData.removeWater, {
+        profileId,
+        day: parseDayInput(input, today),
       })
     case 'log_weight':
       return await ctx.runMutation(internal.coachData.logWeight, {
