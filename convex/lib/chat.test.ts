@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { reactionOf, waitingBehind } from './chat'
+import { pleasantryReaction, reactionOf, waitingBehind } from './chat'
 
 const user = { role: 'user', status: 'done' } as const
 const reply = { role: 'assistant', status: 'done' } as const
@@ -34,5 +34,24 @@ describe('reactionOf', () => {
     expect(reactionOf('Saved.')).toBeNull()
     expect(reactionOf('Nice \u{1F44D}')).toBeNull()
     expect(reactionOf('\u{1F44D}'.repeat(6))).toBeNull()
+  })
+})
+
+describe('pleasantryReaction', () => {
+  it('turns a bare pleasantry into a reaction', () => {
+    expect(pleasantryReaction("You're welcome, Barry.")).toBe('👍')
+    expect(pleasantryReaction('You’re welcome! Enjoy the gym 💪')).toBe('👍')
+    expect(pleasantryReaction('No worries. Have a great session!')).toBe('👍')
+    expect(pleasantryReaction('Good night, Sam. Sleep well.')).toBe('🌙')
+  })
+
+  it('leaves a reply with content alone', () => {
+    expect(pleasantryReaction("You're welcome. Protein is still low.")).toBe(
+      null,
+    )
+    expect(pleasantryReaction('Enjoy the rest of your 1200 kcal')).toBe(null)
+    expect(pleasantryReaction('Lunch is in.')).toBe(null)
+    expect(pleasantryReaction("You're welcome? Did you eat?")).toBe(null)
+    expect(pleasantryReaction('')).toBe(null)
   })
 })

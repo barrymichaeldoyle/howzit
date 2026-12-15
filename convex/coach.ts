@@ -31,7 +31,7 @@ import {
   TOO_LATE_TO_HAND_OVER,
   TOOLS,
 } from './lib/coach'
-import { reactionOf } from './lib/chat'
+import { pleasantryReaction, reactionOf } from './lib/chat'
 import { parseGapInput } from './lib/gap'
 import { hideReplies, splitReplies } from './lib/rich'
 import { gate, heldBack, type Topic } from './lib/access'
@@ -468,7 +468,11 @@ export const reply = internalAction({
                 `Empty reply (stop_reason ${response.stop_reason})`,
               )
             }
-            return { text: wholeReply(beforeTools, text) }
+            // A thank-you gets a reaction, even when the quick model wrote
+            // "You're welcome" against its instructions.
+            const reaction =
+              quick && request === 0 ? pleasantryReaction(text) : null
+            return { text: reaction ?? wholeReply(beforeTools, text) }
           }
 
           // Back to what is kept so far while the tools run, which is the

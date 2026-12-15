@@ -40,3 +40,32 @@ export function reactionOf(text: string): string | null {
   })
   return pictures ? trimmed : null
 }
+
+// Sentences that answer a message which needed no answer. The quick model
+// is told to react with an emoji instead, and now and then writes one of
+// these anyway, so code catches it. A sentence may end with a first name.
+const PLEASANTRY =
+  /^(?:you'?re (?:very |most )?welcome|no (?:problem|worries)|any ?time|my pleasure|happy to help|glad (?:i could|to|that|it) help(?:s|ed)?|enjoy (?:it|the|your)\b[^.!?\d]{0,30}|have (?:a|an) (?:good|great|nice|lovely)\b[^.!?\d]{0,30}|good ?night|sleep well|nice one|sounds good|cheers)(?:,? [A-Z][a-z]+)?$/i
+
+/**
+ * The emoji to show instead of a reply that is only pleasantries, such as
+ * "You're welcome, Barry.", or null when the reply says anything else.
+ */
+export function pleasantryReaction(text: string): string | null {
+  const sentences = text
+    .replaceAll('’', "'")
+    // An emoji at the end is part of the pleasantry, not more content.
+    .replaceAll(/\p{Extended_Pictographic}|\u{FE0F}|\u{200D}/gu, '')
+    .split(/[.!]+/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence !== '')
+  if (sentences.length === 0 || sentences.length > 3) {
+    return null
+  }
+  if (!sentences.every((sentence) => PLEASANTRY.test(sentence))) {
+    return null
+  }
+  return sentences.some((sentence) => /night|sleep/i.test(sentence))
+    ? '🌙'
+    : '👍'
+}

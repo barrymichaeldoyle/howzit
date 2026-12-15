@@ -31,6 +31,7 @@ import {
 } from './lib/coach'
 import type { Topic } from './lib/access'
 import { splitReplies } from './lib/rich'
+import { pleasantryReaction } from './lib/chat'
 import { costUsd, type Usage } from './lib/cost'
 import {
   EVAL_CASES,
@@ -252,10 +253,12 @@ async function attempt(
       .join('\n')
       .trim()
     if (response.stop_reason !== 'tool_use') {
+      // As the app does: a bare pleasantry becomes a reaction.
+      const reaction = quick && request === 0 ? pleasantryReaction(text) : null
       return {
         calls,
         // Graded as the person reads it, without the quick answers.
-        reply: splitReplies(wholeReply(beforeTools, text)).text,
+        reply: reaction ?? splitReplies(wholeReply(beforeTools, text)).text,
         rejected,
         handedOver: null,
       }
