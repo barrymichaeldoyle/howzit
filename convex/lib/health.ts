@@ -64,3 +64,37 @@ export function healthParts(day: HealthFigures): string[] {
     ...(day.hrvMs === undefined ? [] : [`HRV ${day.hrvMs} ms`]),
   ]
 }
+
+/** The nights a usual figure needs before it means anything. */
+export const USUAL_MIN_NIGHTS = 4
+
+export type UsualHealth = {
+  nights: number
+  sleepMinutes?: number
+  restingHr?: number
+  hrvMs?: number
+}
+
+/**
+ * The person's usual sleep, resting heart rate and HRV: the average of
+ * each over the nights that have it. A figure seen on fewer than
+ * `USUAL_MIN_NIGHTS` nights is left out, and null when none qualifies,
+ * so the coach never calls two nights "usual".
+ */
+export function usualHealth(
+  days: readonly HealthFigures[],
+): UsualHealth | null {
+  const usual: UsualHealth = { nights: 0 }
+  for (const key of ['sleepMinutes', 'restingHr', 'hrvMs'] as const) {
+    const values = days
+      .map((day) => day[key])
+      .filter((value): value is number => value !== undefined)
+    if (values.length >= USUAL_MIN_NIGHTS) {
+      usual[key] = Math.round(
+        values.reduce((sum, value) => sum + value, 0) / values.length,
+      )
+      usual.nights = Math.max(usual.nights, values.length)
+    }
+  }
+  return usual.nights === 0 ? null : usual
+}

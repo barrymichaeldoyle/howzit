@@ -327,6 +327,9 @@ export default defineSchema({
     // Short answers the coach offered to its own question, shown as
     // buttons under the newest reply. See `lib/rich.ts`.
     replies: v.optional(v.array(v.string())),
+    // What gave the reply away as machine-written, see `lib/voice.ts`.
+    // Kept so how often each model slips can be counted.
+    tells: v.optional(v.array(v.string())),
   })
     .index('by_profile', ['profileId'])
     .index('by_profile_and_day', ['profileId', 'day']),

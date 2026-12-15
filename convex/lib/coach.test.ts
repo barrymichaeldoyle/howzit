@@ -247,6 +247,17 @@ describe('buildContext', () => {
     expect(context).not.toContain('Weigh-ins')
   })
 
+  it('gives the usual sleep and HRV only when there is one', () => {
+    expect(buildContext(empty)).not.toContain('Their usual')
+    const context = buildContext({
+      ...empty,
+      healthUsual: { nights: 6, sleepMinutes: 410, hrvMs: 105 },
+    })
+    expect(context).toContain(
+      'Their usual, averaged over 6 of the last 7 nights: sleep 6 h 50 min, HRV 105 ms.',
+    )
+  })
+
   it('lists memories and entries with ids and totals', () => {
     const context = buildContext({
       ...empty,

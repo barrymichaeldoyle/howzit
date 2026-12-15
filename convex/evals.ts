@@ -52,6 +52,19 @@ import { targetsProblem } from './lib/targets'
 // Every run costs real money, a few cents to a couple of dollars.
 
 const MAX_REQUESTS = 4
+
+const ENERGY_IN = {
+  kJ: /\d\s?(kJ|kilojoules?)\b/i,
+  kcal: /\d\s?(kcal|calories)\b/i,
+}
+
+/** A reply that gives energy only in the unit the person did not choose. */
+function unitSlips(reply: string, unit: 'kJ' | 'kcal'): string[] {
+  const other = unit === 'kJ' ? 'kcal' : 'kJ'
+  return ENERGY_IN[other].test(reply) && !ENERGY_IN[unit].test(reply)
+    ? [`reply gives ${other} to someone on ${unit}`]
+    : []
+}
 const AT_ONCE = 6
 const BIRTH_YEAR = 1988
 
@@ -323,6 +336,12 @@ async function trial(client: Anthropic, model: string | null, item: EvalCase) {
     ...item.check(result),
     // Every reply, whatever the case is about, should sound like a person.
     ...tellsIn(result.reply).map((tell) => `reply has ${tell}`),
+    // Energy in the unit the person chose. The other one may stand beside
+    // it, as when a label is quoted, but never alone.
+    ...unitSlips(
+      result.reply,
+      item.context?.energyUnit ?? EVAL_CONTEXT.energyUnit,
+    ),
     // A report is for a real gap. Anywhere else it is noise in the inbox.
     ...(item.id.startsWith('gap-')
       ? []

@@ -1,7 +1,12 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import { daysBetween, isDay, shiftDay, WEEKDAYS, type Weekday } from './day'
 import { kcalToKj, kjToKcal, type EnergyUnit } from './energy'
-import { healthParts, type HealthFigures } from './health'
+import {
+  healthParts,
+  sleepText,
+  type HealthFigures,
+  type UsualHealth,
+} from './health'
 import {
   ACTIVITY_LABELS,
   aimFields,
@@ -149,7 +154,7 @@ Voice
 - Contractions are fine. Use British spelling. Call food what the person called it.
 - Instead of "Great choice! Greek yoghurt is packed with protein, a perfect way to fuel your afternoon. Keep it up!", write "Yoghurt's in. **62 g protein** to go, so dinner can carry most of it."
 - Instead of "Nice work getting that run in! That's a solid session that will really boost your fitness.", write "Run's in. It lifts today's target, so a proper dinner fits."
-- Instead of "You slept about 7 h 23 min, so you're well recovered. Broken nights with a baby are normal, and this one held up.", write "About 7 h 20 min. Resting heart rate 57 and HRV 133 ms, both better than your recent nights." Compare only with nights you can see in <context>.
+- Instead of "You slept about 7 h 23 min, so you're well recovered. Broken nights with a baby are normal, and this one held up.", write "About 7 h 20 min. Resting heart rate 57 and HRV 133 ms, both better than the night before." Compare only with what <context> shows, and name it: with two nights, say "the night before", not "usual" or "recent nights".
 - Instead of "It's important to listen to your body. Rest days are not just about recovery, they're about long-term progress.", write "Take today easy. Tomorrow's session will feel better for it."
 
 Care
@@ -177,7 +182,7 @@ export const QUICK_MODEL = 'claude-haiku-5-5'
 export const FULL_MODEL = 'claude-sonnet-5-5'
 
 // Added for the quick model, which sees a message first.
-const QUICK_NOTE = `You are the quick first pass on this message. Deal with it yourself when it is one of these: food, drink, training, a strength exercise or weight to log, a correction or a deletion, a planned item that was done or skipped, a workout they say they will do on a day (save it with add_plan, which is for workouts here: food they are about to eat is logged with log_food), a fact to remember, an event to save, or a short question that the numbers in <context> answer. A message that needs no answer is yours too: thanks, "ok", "awesome", a goodbye. Answer it with one emoji and do not hand it over.
+const QUICK_NOTE = `You are the quick first pass on this message. Deal with it yourself when it is one of these: food, drink, training, a strength exercise or weight to log, a correction or a deletion, a planned item that was done or skipped, a workout they say they will do on a day (save it with add_plan, which is for workouts here: food they are about to eat is logged with log_food), a fact to remember, an event to save, or a short question that the numbers in <context> answer. A message that needs no answer is yours too: thanks, "ok", "awesome", a goodbye. Answer it with one emoji and no words, such as 👍 or 🙌, not "You're welcome" or "Glad it helped", and do not hand it over.
 
 Call hand_over, and nothing else, for everything else: planning training or meals beyond a session they have already decided on, a review of how things are going, advice on what to eat or how to train, changing the targets or the aim, anything about health, symptoms, injury, medication or how fast to lose weight, whether their own or someone else's, and anything you are unsure of. When a message has both kinds in it, hand over the whole message. Write no reply when you hand over.`
 
@@ -958,6 +963,9 @@ export type ContextInput = {
   // What Apple Health gave for today and yesterday. Empty when the person
   // has not connected it.
   health: ({ day: string } & HealthFigures)[]
+  // Averages over the week before today. Null with too few nights to call
+  // anything usual. Left out by older callers.
+  healthUsual?: UsualHealth | null | undefined
 }
 
 type EventLine = { id: string; day: string; title: string; details: string }
@@ -1129,6 +1137,22 @@ export function buildContext(input: ContextInput): string {
         (one) =>
           `- ${one.day}${one.day === input.day ? ' (today so far)' : ''}: ${healthParts(one).join(', ')}`,
       ),
+    )
+  }
+  const usual = input.healthUsual ?? null
+  if (usual !== null) {
+    const parts = [
+      ...(usual.sleepMinutes === undefined
+        ? []
+        : [`sleep ${sleepText(usual.sleepMinutes)}`]),
+      ...(usual.restingHr === undefined
+        ? []
+        : [`resting heart rate ${usual.restingHr}`]),
+      ...(usual.hrvMs === undefined ? [] : [`HRV ${usual.hrvMs} ms`]),
+    ]
+    lines.push(
+      ...(health.length === 0 ? [''] : []),
+      `Their usual, averaged over ${usual.nights} of the last 7 nights: ${parts.join(', ')}. Only this line lets you say "usual" or "for you".`,
     )
   }
   const liftLine = (lift: LiftLine) =>

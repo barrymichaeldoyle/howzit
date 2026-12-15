@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanHealth, healthParts, sleepText } from './health'
+import { cleanHealth, healthParts, sleepText, usualHealth } from './health'
 
 describe('cleanHealth', () => {
   it('rounds what is plausible and drops the rest', () => {
@@ -26,5 +26,25 @@ describe('healthParts', () => {
 
   it('writes whole hours without minutes', () => {
     expect(sleepText(420)).toBe('7 h')
+  })
+})
+
+describe('usualHealth', () => {
+  it('averages each figure over the nights that have it', () => {
+    expect(
+      usualHealth([
+        { sleepMinutes: 420, hrvMs: 100, steps: 9000 },
+        { sleepMinutes: 400, hrvMs: 110 },
+        { sleepMinutes: 380, hrvMs: 90 },
+        { sleepMinutes: 440, hrvMs: 120, restingHr: 55 },
+        { sleepMinutes: 410 },
+      ]),
+    ).toEqual({ nights: 5, sleepMinutes: 410, hrvMs: 105 })
+  })
+
+  it('calls nothing usual with fewer than four nights', () => {
+    expect(
+      usualHealth([{ sleepMinutes: 420 }, { sleepMinutes: 400 }, {}]),
+    ).toBeNull()
   })
 })

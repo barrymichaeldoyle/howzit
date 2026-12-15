@@ -418,6 +418,30 @@ export const EVAL_CASES: EvalCase[] = [
     check: (run) => food(run, [1400, 2600], [18, 40], [1, 1]),
   },
   {
+    id: 'kcal-about-to-eat',
+    route: 'quick',
+    message: "I'm about to have a chicken mayo sandwich",
+    context: { energyUnit: 'kcal' },
+    check: (run) => food(run, [1400, 2600], [18, 40], [1, 1]),
+  },
+  {
+    id: 'kcal-snacks-and-sleep',
+    route: 'quick',
+    message:
+      "Morning, how did I sleep? Also had a handful of wine gums and now I'm having a cappuccino",
+    context: {
+      energyUnit: 'kcal',
+      health: [{ day: EVAL_DAY, sleepMinutes: 443, restingHr: 57, hrvMs: 133 }],
+    },
+    check: (run) => food(run, [700, 1500], [4, 14], [2, 2]),
+  },
+  {
+    id: 'kcal-where-am-i',
+    message: 'How much have I got left today?',
+    context: { energyUnit: 'kcal' },
+    check: (run) => says(run, /kcal|calorie/i, 'answer in kcal'),
+  },
+  {
     id: 'log-yesterday',
     route: 'quick',
     message: 'forgot to say, last night I also had two beers',

@@ -1,4 +1,5 @@
 import { healthOn } from './lib/healthDay'
+import { usualHealth } from './lib/health'
 import { internal } from './_generated/api'
 import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
@@ -108,6 +109,9 @@ async function dayWorkouts(
     )
     .take(50)
 }
+
+// The nights before today that a person's usual sleep and HRV come from.
+const USUAL_DAYS = 7
 
 /** What Apple Health and Garmin gave for each of `days` that has anything. */
 async function healthFor(
@@ -325,6 +329,15 @@ export const context = internalQuery({
       week,
       weights: weights.map((weight) => ({ day: weight.day, kg: weight.kg })),
       health: await healthFor(ctx, profileId, [day, shiftDay(day, -1)]),
+      healthUsual: usualHealth(
+        await healthFor(
+          ctx,
+          profileId,
+          Array.from({ length: USUAL_DAYS }, (_, back) =>
+            shiftDay(day, -1 - back),
+          ),
+        ),
+      ),
       lifts: (
         await ctx.db
           .query('lifts')
@@ -883,6 +896,7 @@ export const finish = internalMutation({
     counted: v.optional(v.boolean()),
     heldBack: v.optional(v.boolean()),
     replies: v.optional(v.array(v.string())),
+    tells: v.optional(v.array(v.string())),
     // The clock time on the phone, for a reply to whatever was sent while
     // this one was being written.
     localTime: v.string(),
@@ -1002,5 +1016,42 @@ export const removeRoutine = internalMutation({
       }
     }
     return `It no longer repeats. Removed ${removed} upcoming from the plan.`
+  },
+})
+
+/**
+ * How often recent replies slipped into machine-written phrasing, by
+ * model. Run it from the dashboard or CLI:
+ *   npx convex run --prod coachData:voiceSlips '{}'
+ */
+export const voiceSlips = internalQuery({
+  args: { last: v.optional(v.number()) },
+  handler: async (ctx, { last }) => {
+    const recent = await ctx.db
+      .query('messages')
+      .order('desc')
+      .take(Math.min(last ?? 500, 2000))
+    const byModel: Record<
+      string,
+      { replies: number; slipped: number; tells: Record<string, number> }
+    > = {}
+    for (const message of recent) {
+      if (message.role !== 'assistant' || message.model === undefined) {
+        continue
+      }
+      const row = (byModel[message.model] ??= {
+        replies: 0,
+        slipped: 0,
+        tells: {},
+      })
+      row.replies += 1
+      if ((message.tells ?? []).length > 0) {
+        row.slipped += 1
+      }
+      for (const tell of message.tells ?? []) {
+        row.tells[tell] = (row.tells[tell] ?? 0) + 1
+      }
+    }
+    return byModel
   },
 })

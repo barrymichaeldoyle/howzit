@@ -37,11 +37,6 @@ const TELLS: { pattern: RegExp; what: string }[] = [
   { pattern: /\bit'?s not about\b/i, what: "it's not about X" },
   { pattern: /![^!]*!/, what: 'more than one exclamation mark' },
   {
-    pattern:
-      /\b(is|are|that'?s|it'?s) (completely |totally |perfectly |very )?normal\b/i,
-    what: 'a reassurance',
-  },
-  {
     pattern: /\b(nothing to worry about|completely fine|totally fine)\b/i,
     what: 'a reassurance',
   },

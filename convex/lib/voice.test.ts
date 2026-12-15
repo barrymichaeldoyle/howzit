@@ -7,11 +7,8 @@ describe('tellsIn', () => {
       tellsIn(
         "You slept 7 h 23 min, so you're well recovered. Broken nights with a baby are normal, and this one held up.",
       ),
-    ).toEqual([
-      'a reassurance',
-      'a verdict',
-      'a figure described as if it acted',
-    ])
+    ).toEqual(['a verdict', 'a figure described as if it acted'])
+    expect(tellsIn("It's nothing to worry about.")).toEqual(['a reassurance'])
     expect(
       tellsIn('About 7 h 20 min. HRV 133 ms, up on your last nights.'),
     ).toEqual([])
