@@ -4,7 +4,7 @@ module.exports = (config) => ({
   name: 'HowzitComplication',
   displayName: 'Howzit',
   // Must sit under the watch app's identifier.
-  bundleIdentifier: '.watchkitapp.complication',
+  bundleIdentifier: '.watchkitapp.widget',
   deploymentTarget: '10.0',
   colors: {
     $accent: '#FF7A2E',
