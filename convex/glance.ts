@@ -99,6 +99,12 @@ export const today = internalQuery({
         q.eq('profileId', profileId).eq('day', day),
       )
       .take(200)
+    const plans = await ctx.db
+      .query('plans')
+      .withIndex('by_profile_and_day', (q) =>
+        q.eq('profileId', profileId).eq('day', day),
+      )
+      .take(100)
     const reply = await ctx.db
       .query('messages')
       .withIndex('by_profile', (q) => q.eq('profileId', profileId))
@@ -110,6 +116,7 @@ export const today = internalQuery({
       target: dayTargetOf(profile, await trainingOn(ctx, profile, day)),
       targetProteinG: profile.targetProteinG ?? null,
       entries,
+      plans,
       latest: reply[0] ?? null,
     })
   },

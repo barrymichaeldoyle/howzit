@@ -6,10 +6,11 @@ module.exports = (config) => ({
   bundleIdentifier: '.widget',
   deploymentTarget: '17.0',
   colors: {
-    $accent: { color: '#C73E06', darkColor: '#FF7A2E' },
-    $widgetBackground: { color: '#FFFFFF', darkColor: '#1C1C1E' },
-    energy: { color: '#FF5A0A', darkColor: '#FF6A1A' },
-    protein: { color: '#1E9E3A', darkColor: '#A8F000' },
+    $accent: { light: '#C73E06', dark: '#FF7A2E' },
+    $widgetBackground: { light: '#FFFFFF', dark: '#1C1C1E' },
+    energy: { light: '#FF5A0A', dark: '#FF6A1A' },
+    protein: { light: '#1E9E3A', dark: '#A8F000' },
+    planned: { light: '#6A3FD0', dark: '#B48CFF' },
   },
   entitlements: {
     'com.apple.security.application-groups':

@@ -15,6 +15,9 @@ export type Glance = {
   targetProteinG: number | null
   // The food logged most recently today.
   lastFood: { description: string; energyKj: number } | null
+  // Meals planned for later today and not yet eaten, so the widgets can
+  // show them ahead of time as the Today screen does.
+  planned: { energyKj: number; proteinG: number; title: string } | null
   // The newest message in the chat, so the watch can show the reply to
   // what it sent.
   latest: {
@@ -36,6 +39,36 @@ export function watchText(text: string): string {
     .replace(/^[-*]\s+/gm, '• ')
 }
 
+/**
+ * What the day's open meal plans add up to, named by the meal when there
+ * is one and counted when there are several. Null when none are left.
+ */
+export function plannedMeals(
+  plans: Pick<
+    Doc<'plans'>,
+    'kind' | 'title' | 'energyKj' | 'proteinG' | 'doneAt'
+  >[],
+): Glance['planned'] {
+  const open = plans.filter(
+    (plan) => plan.kind === 'meal' && plan.doneAt === undefined,
+  )
+  const [first] = open
+  if (first === undefined) {
+    return null
+  }
+  let energyKj = 0
+  let proteinG = 0
+  for (const plan of open) {
+    energyKj += plan.energyKj
+    proteinG += plan.proteinG
+  }
+  return {
+    energyKj: Math.round(energyKj),
+    proteinG: Math.round(proteinG),
+    title: open.length === 1 ? first.title : `${open.length} meals`,
+  }
+}
+
 /** Today's figures for the home screen widgets and the watch. */
 export function glanceOf(input: {
   day: string
@@ -43,6 +76,7 @@ export function glanceOf(input: {
   target: DayTarget | null
   targetProteinG: number | null
   entries: Doc<'entries'>[]
+  plans: Doc<'plans'>[]
   latest: Doc<'messages'> | null
 }): Glance {
   let eatenKj = 0
@@ -81,6 +115,7 @@ export function glanceOf(input: {
             description: last.description,
             energyKj: Math.round(last.energyKj),
           },
+    planned: plannedMeals(input.plans),
     latest:
       input.latest === null
         ? null

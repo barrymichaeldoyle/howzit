@@ -18,6 +18,13 @@ struct Glance: Codable {
     let energyKj: Double
   }
 
+  /// Meals planned for later today, not yet eaten.
+  struct Planned: Codable {
+    let energyKj: Double
+    let proteinG: Double
+    let title: String
+  }
+
   struct Latest: Codable {
     let role: String
     let status: String
@@ -33,6 +40,8 @@ struct Glance: Codable {
   let targetProteinG: Double?
   let lastFood: Food?
   let latest: Latest?
+  // Absent from servers older than the widgets that show it.
+  var planned: Planned? = nil
 }
 
 enum GlanceError: Error {

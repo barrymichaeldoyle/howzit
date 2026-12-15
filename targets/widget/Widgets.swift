@@ -59,9 +59,12 @@ extension Glance {
     proteinG: 62,
     targetProteinG: 140,
     lastFood: .init(description: "Chicken wrap", energyKj: 2100),
-    latest: nil
+    latest: nil,
+    planned: .init(energyKj: 2929, proteinG: 30, title: "Dinner")
   )
 }
+
+let palette = Palette(energy: Color("energy"), protein: Color("protein"), planned: Color("planned"))
 
 struct Message: View {
   let text: String
@@ -82,38 +85,10 @@ struct SmallView: View {
     if !entry.signedIn {
       Message(text: "Open Howzit to sign in")
     } else if let glance = entry.glance {
-      NestedRings(glance: glance, energy: Color("energy"), protein: Color("protein"))
+      SmallBars(glance: glance, palette: palette)
     } else {
       Message(text: "Open Howzit to see today")
     }
-  }
-}
-
-/// One kind's ring with its symbol, and its figure beside it.
-struct Figure: View {
-  let progress: Double
-  let color: Color
-  let symbol: String
-  let figure: String
-  let caption: String
-
-  var body: some View {
-    HStack(spacing: 10) {
-      SymbolRing(progress: progress, color: color, symbol: symbol, width: 7)
-        .frame(width: 60, height: 60)
-      VStack(alignment: .leading, spacing: 0) {
-        Text(figure)
-          .font(.system(.title, design: .rounded, weight: .bold))
-          .monospacedDigit()
-          .minimumScaleFactor(0.6)
-          .lineLimit(1)
-        Text(caption)
-          .font(.caption.weight(.medium))
-          .foregroundStyle(.secondary)
-          .lineLimit(1)
-      }
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
   }
 }
 
@@ -124,34 +99,7 @@ struct MediumView: View {
     if !entry.signedIn {
       Message(text: "Open Howzit to sign in")
     } else if let glance = entry.glance {
-      VStack(alignment: .leading, spacing: 0) {
-        HStack(spacing: 12) {
-          Figure(
-            progress: glance.energyProgress, color: Color("energy"), symbol: "flame.fill",
-            figure: glance.energyFigure, caption: glance.energyCaption)
-          if let protein = glance.proteinFigure {
-            Figure(
-              progress: glance.proteinProgress, color: Color("protein"), symbol: "fish.fill",
-              figure: protein, caption: glance.proteinCaption)
-          }
-        }
-        .frame(maxHeight: .infinity)
-        HStack(alignment: .center, spacing: 8) {
-          Text(glance.lastFood.map { "Last: \($0.description)" } ?? "")
-          .font(.caption)
-          .foregroundStyle(.secondary)
-          .lineLimit(1)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          Link(destination: URL(string: "howzit://coach")!) {
-            Label("Tell the coach", systemImage: "mic.fill")
-              .font(.caption.weight(.semibold))
-              .padding(.horizontal, 10)
-              .padding(.vertical, 6)
-              .foregroundStyle(Color.accentColor)
-              .background(Color.accentColor.opacity(0.16), in: Capsule())
-          }
-        }
-      }
+      MediumBars(glance: glance, palette: palette)
     } else {
       Message(text: "Open Howzit to see today")
     }
