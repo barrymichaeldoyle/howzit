@@ -494,12 +494,16 @@ Strength work has its own small world, reached from what is already on
 screen rather than a new tab.
 
 - **Body map** (`body-map.tsx`): a stylised figure, front and back side by
-  side, each muscle its own shape with a hair of space around it. Resting
-  muscles are `textSecondary` at 26%, the head, hands, knees and feet at
-  14%. A worked muscle is `training`, from 20% for one that only helps to
-  full for the busiest, on a curve so a whole session does not light
-  everything the same blue. The art is drawn for Howzit in
-  `lib/body-paths.ts` and mirrored left to right.
+  side. A soft silhouette sits behind at 12%, and each muscle is its own
+  shape on top with a hair of space around it, so the outline shows
+  between them like the lines in an anatomy chart. Quads, hamstrings and
+  calves are split into their heads. Resting muscles are `textSecondary`
+  at 24%. A worked muscle takes a heat colour, blended along `heatLow`
+  (green, only helps), `heatMid`, `heatHigh` and `heatMax` (red, works
+  hardest). A small gradient key, "Less work" to "Most work", sits under
+  the figures once anything is lit. Colour is never the only signal:
+  VoiceOver reads the worked muscles, most first. The art is drawn for
+  Howzit in `lib/body-paths.ts` and mirrored left to right.
 - **Exercise library** (`convex/lib/exercises.ts`): about 55 exercises,
   each with the muscles it works and helps, and three short form cues.
   Names are matched by pattern, like food emoji, so nothing is stored

@@ -34,6 +34,12 @@ export const Colors = {
     // Destructive actions, such as deleting an account. Clears 4.5:1 on
     // the card.
     danger: '#D70015',
+    // The body map's heat, from a muscle that only helps to the one doing
+    // most. Graphics, set against the grey of a resting muscle.
+    heatLow: '#2DB84E',
+    heatMid: '#F2B705',
+    heatHigh: '#FF8A00',
+    heatMax: '#E8322B',
     // The person's own messages: a pale wash of the accent with ordinary
     // text, so the bubble reads as theirs without shouting.
     mine: '#FFE1CF',
@@ -61,6 +67,10 @@ export const Colors = {
     planned: '#B48CFF',
     weighed: '#3DD6C4',
     danger: '#FF453A',
+    heatLow: '#30D158',
+    heatMid: '#FFD60A',
+    heatHigh: '#FF9F0A',
+    heatMax: '#FF453A',
     mine: '#8A3A0E',
     onMine: '#FFFFFF',
   },
