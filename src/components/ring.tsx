@@ -19,7 +19,7 @@ type RingProps = {
   stroke: number
   color: string
   // 0 to 1, how far the ring will reach once what is planned is eaten.
-  // Drawn faded under the fill, so it shows past the end of it.
+  // Drawn greyed and faded under the fill, so it shows past the end of it.
   planned?: number | undefined
   children?: ReactNode
 }
@@ -111,7 +111,7 @@ export function Ring({
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke={color}
+          stroke={mixHex(color, '#808080', PLANNED_GREY)}
           strokeWidth={stroke}
           strokeLinecap="round"
           fill="none"
@@ -195,9 +195,12 @@ export function Ring({
 }
 
 // The empty track, and what is planned: plainly apart from each other and
-// from the fill, in both themes.
+// from the fill, in both themes. Dimming alone left orange a darker orange
+// that read as part of the fill, while lime dimmed to a clear olive. Greying
+// the planned arc first makes both read as a ghost of their ring.
 const TRACK_OPACITY = 0.15
 const PLANNED_OPACITY = 0.5
+const PLANNED_GREY = 0.4
 // The second lap is cut into this many steps of shade, few enough to
 // draw cheaply and too many to see apart at ring sizes.
 const SEGMENTS = 48
