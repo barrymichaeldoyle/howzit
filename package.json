@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
+    "@bacons/apple-targets": "5.0.0",
     "@clerk/expo": "^4.18.5",
     "@clerk/expo-native-components": "^1.1.1",
     "@kingstinct/react-native-healthkit": "^16.2.0",

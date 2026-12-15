@@ -5,6 +5,7 @@ import { NativeTabs } from 'expo-router/native-tabs'
 import { useEffect } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Celebration } from '@/components/celebration'
+import { GlanceLink } from '@/components/glance-link'
 import { useHealthSync } from '@/hooks/use-health'
 import { useEnsureProfile, useProfile } from '@/hooks/use-profile'
 import { usePurchaseIdentity } from '@/hooks/use-purchases'
@@ -74,6 +75,7 @@ export default function AppLayout() {
         </NativeTabs.Trigger>
       </NativeTabs>
       <Celebration />
+      <GlanceLink />
     </View>
   )
 }

@@ -15,6 +15,7 @@ import {
   SettingsGroup,
   SettingsRow,
 } from '@/components/settings'
+import { useForgetGlance } from '@/hooks/use-glance'
 import { useForgetPhone } from '@/hooks/use-reminders'
 import { Screen } from '@/components/screen'
 import { Segmented } from '@/components/segmented'
@@ -288,8 +289,10 @@ export default function ProfileScreen() {
   const { user } = useUser()
   const { signOut } = useClerk()
   const forgetPhone = useForgetPhone()
+  const forgetGlance = useForgetGlance()
   const leave = async () => {
     await forgetPhone()
+    await forgetGlance()
     await signOut()
   }
   const router = useRouter()
@@ -305,6 +308,8 @@ export default function ProfileScreen() {
       setDeleteError('Nothing was deleted. Check your connection and retry.')
       return
     }
+    // The keys went with the profile. This clears the copies on the phone.
+    await forgetGlance()
     // From here the profile is gone and this screen is about to unmount,
     // so a failure is reported in an alert, which outlives the screen.
     try {

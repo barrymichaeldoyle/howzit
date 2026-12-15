@@ -11,6 +11,7 @@
     ".expo/**",
     "ios/**",
     "android/**",
+    "targets/**/*.xcassets/**",
     ".claude/**",
     ".impeccable/**",
     "pnpm-lock.yaml",

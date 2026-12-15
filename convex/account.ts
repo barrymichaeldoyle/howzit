@@ -80,6 +80,17 @@ async function purgeBatch(
     return true
   }
 
+  const keys = await ctx.db
+    .query('glanceKeys')
+    .withIndex('by_profile', (q) => q.eq('profileId', profileId))
+    .take(BATCH)
+  for (const key of keys) {
+    await ctx.db.delete(key._id)
+  }
+  if (keys.length > 0) {
+    return true
+  }
+
   const phones = await ctx.db
     .query('pushTokens')
     .withIndex('by_profile', (q) => q.eq('profileId', profileId))

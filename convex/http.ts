@@ -1,7 +1,9 @@
 import { httpRouter } from 'convex/server'
+import { ConvexError } from 'convex/values'
 import { internal } from './_generated/api'
 import { httpAction } from './_generated/server'
 import { finishConnecting } from './garmin'
+import { glanceOwner } from './glance'
 import {
   authorizationServer,
   handleGet,
@@ -14,6 +16,75 @@ import { purchaseChange } from './lib/purchase'
 import { readSvixHeaders, verifySvixSignature } from './lib/svix'
 
 const http = httpRouter()
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+    },
+  })
+}
+
+// Today's figures for the home screen widgets and the watch. They carry a
+// key the phone issued, not a Clerk session. The device sends its own
+// calendar day, since the server does not know the person's timezone.
+http.route({
+  path: '/glance/today',
+  method: 'GET',
+  handler: httpAction(async (ctx, request) => {
+    const profileId = await glanceOwner(ctx, request)
+    if (profileId === null) {
+      return json({ error: 'signed-out' }, 401)
+    }
+    const day = new URL(request.url).searchParams.get('day') ?? ''
+    const glance = await ctx.runQuery(internal.glance.today, { profileId, day })
+    return glance === null ? json({ error: 'bad-day' }, 400) : json(glance)
+  }),
+})
+
+// A message to the coach from the watch. The reply lands in the chat on
+// the phone, and the watch reads it back through `/glance/today`.
+http.route({
+  path: '/glance/say',
+  method: 'POST',
+  handler: httpAction(async (ctx, request) => {
+    const profileId = await glanceOwner(ctx, request)
+    if (profileId === null) {
+      return json({ error: 'signed-out' }, 401)
+    }
+    let body: unknown
+    try {
+      body = await request.json()
+    } catch {
+      return json({ error: 'Send JSON' }, 400)
+    }
+    const { text, day, localTime } = (body ?? {}) as Record<string, unknown>
+    if (
+      typeof text !== 'string' ||
+      typeof day !== 'string' ||
+      typeof localTime !== 'string'
+    ) {
+      return json({ error: 'Send text, day and localTime' }, 400)
+    }
+    try {
+      await ctx.runMutation(internal.glance.say, {
+        profileId,
+        text,
+        day,
+        localTime,
+      })
+    } catch (error) {
+      // The limits explain themselves, so the watch can show the words.
+      if (error instanceof ConvexError && typeof error.data === 'string') {
+        return json({ error: error.data }, 422)
+      }
+      throw error
+    }
+    return json({ ok: true })
+  }),
+})
 
 // The icon Garmin shows when someone connects their account to Howzit.
 http.route({

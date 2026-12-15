@@ -16,7 +16,11 @@
         "ITSAppUsesNonExemptEncryption": false,
         "NSHealthUpdateUsageDescription": "Howzit only reads from Apple Health. It does not save anything to it.",
         "NSSpeechRecognitionUsageDescription": "Howzit turns what you say into a message for the coach.",
-        "NSMicrophoneUsageDescription": "Howzit uses the microphone so you can talk to the coach instead of typing."
+        "NSMicrophoneUsageDescription": "Howzit uses the microphone so you can talk to the coach instead of typing.",
+        "NSHealthShareUsageDescription": "Howzit reads your active energy, steps, sleep and heart rate so the coach can take them into account."
+      },
+      "entitlements": {
+        "com.apple.security.application-groups": ["group.health.howzit.app"]
       }
     },
     "android": {
@@ -91,7 +95,8 @@
           "NSHealthUpdateUsageDescription": "Howzit only reads from Apple Health. It does not save anything to it.",
           "background": false
         }
-      ]
+      ],
+      "@bacons/apple-targets"
     ],
     "experiments": {
       "typedRoutes": true,

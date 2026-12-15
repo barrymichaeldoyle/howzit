@@ -261,6 +261,18 @@ export default defineSchema({
     targetProteinG: v.optional(v.number()),
   }).index('by_profile_and_day', ['profileId', 'day']),
 
+  // Keys that let the home screen widgets and the watch read today's
+  // figures and send the coach a message, without a Clerk session. Only a
+  // hash is kept. Kept by `glance.ts`.
+  glanceKeys: defineTable({
+    profileId: v.id('profiles'),
+    // SHA-256 of the key, base64url.
+    hash: v.string(),
+    usedAt: v.optional(v.number()),
+  })
+    .index('by_profile', ['profileId'])
+    .index('by_hash', ['hash']),
+
   // One row per phone that can receive pushes. Kept by `push.ts`.
   pushTokens: defineTable({
     profileId: v.id('profiles'),
