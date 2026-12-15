@@ -18,13 +18,14 @@ import { Composer, type Starter } from '@/components/composer'
 import { LogList } from '@/components/log-list'
 import { NutrientTiles } from '@/components/nutrient-tiles'
 import { PlanList, type PlanItem } from '@/components/plan-list'
+import { openMeals } from '@/lib/meals'
 import { HealthPrompt } from '@/components/health-prompt'
 import { HideKeyboard } from '@/components/hide-keyboard'
 import { LifestylePrompt } from '@/components/lifestyle-prompt'
 import { offersLifestyle } from '@/convex/lib/person'
 import { HealthTiles } from '@/components/health-tiles'
 import { explainBlocked } from '@/components/reminders-card'
-import { Ring } from '@/components/ring'
+import { PlannedSwatch, Ring } from '@/components/ring'
 import { Screen } from '@/components/screen'
 import { ThemedText } from '@/components/themed-text'
 import { WinsCard } from '@/components/wins'
@@ -158,13 +159,16 @@ function Gauge({
         </ThemedText>
       </ThemedText>
       {quiet !== '' && (
-        <ThemedText
-          type="small"
-          themeColor="textSecondary"
-          style={styles.centred}
-        >
-          {quiet}
-        </ThemedText>
+        <View style={styles.quiet}>
+          {ahead > 0 && <PlannedSwatch color={theme[color]} />}
+          <ThemedText
+            type="small"
+            themeColor="textSecondary"
+            style={styles.centred}
+          >
+            {quiet}
+          </ThemedText>
+        </View>
       )}
     </View>
   )
@@ -262,19 +266,6 @@ function HomeComposer({
 }
 
 const NO_MEALS = { energyKj: 0, proteinG: 0 }
-
-/** What the meals still to come in a list of plans add up to. */
-function openMeals(plans: PlanItem[]): { energyKj: number; proteinG: number } {
-  let energyKj = 0
-  let proteinG = 0
-  for (const plan of plans) {
-    if (plan.kind === 'meal' && !plan.done) {
-      energyKj += plan.energyKj
-      proteinG += plan.proteinG
-    }
-  }
-  return { energyKj, proteinG }
-}
 
 /** What a later day's planned meals add up to. */
 function PlannedTotals({
@@ -919,6 +910,12 @@ const styles = StyleSheet.create({
   // Equal halves, so a long caption wraps inside its own column.
   gauge: { alignItems: 'center', gap: Spacing.one, flex: 1 },
   centred: { textAlign: 'center' },
+  quiet: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.one + 2,
+  },
   dayKind: { textAlign: 'center', marginTop: -Spacing.one },
   // The centre of the ring, a raised disc holding the icon.
   medallion: {

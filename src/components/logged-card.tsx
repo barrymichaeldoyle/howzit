@@ -8,16 +8,18 @@ import {
   CardRow,
   ChatCard,
 } from '@/components/chat-card'
-import { Ring } from '@/components/ring'
+import { PlannedSwatch, Ring } from '@/components/ring'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
 import type { Id } from '@/convex/_generated/dataModel'
 import { formatEnergy, type EnergyUnit } from '@/convex/lib/energy'
 import { useDay } from '@/hooks/use-day'
 import { useRemoveEntry } from '@/hooks/use-log'
+import { usePlans } from '@/hooks/use-plans'
 import { useProfile } from '@/hooks/use-profile'
 import { useTheme } from '@/hooks/use-theme'
 import { useToday } from '@/hooks/use-today'
+import { openMeals } from '@/lib/meals'
 import { problemText } from '@/lib/problem'
 
 type LoggedEntry = {
@@ -141,6 +143,9 @@ function DaySoFar({ today, unit }: { today: string; unit: EnergyUnit }) {
   const theme = useTheme()
   const day = useDay(today)
   const profile = useProfile()
+  // Meals planned for later today, drawn dashed as on Today, so the two
+  // screens agree about what is eaten and what is only planned.
+  const still = openMeals(usePlans(today, 1)?.[0]?.plans ?? [])
   const energyTarget = day?.target?.energyKj ?? profile?.targetEnergyKj
   const proteinTarget = profile?.targetProteinG
   if (
@@ -153,11 +158,22 @@ function DaySoFar({ today, unit }: { today: string; unit: EnergyUnit }) {
   }
   const energy = `${formatEnergy(day.energyKj, unit).split(' ')[0] ?? ''} of ${formatEnergy(energyTarget, unit)}`
   const protein = `${Math.round(day.proteinG)} of ${Math.round(proteinTarget)} g`
+  const energyAhead =
+    still.energyKj > 0
+      ? `${formatEnergy(still.energyKj, unit).split(' ')[0] ?? ''} planned`
+      : null
+  const proteinAhead =
+    still.proteinG > 0 ? `${Math.round(still.proteinG)} planned` : null
   return (
     <View
       style={[styles.day, { borderTopColor: theme.separator }]}
       accessible
-      accessibilityLabel={`Today so far: ${energy}, ${protein} protein`}
+      accessibilityLabel={[
+        `Today so far: ${energy}`,
+        ...(energyAhead === null ? [] : [`${energyAhead} more`]),
+        `${protein} protein`,
+        ...(proteinAhead === null ? [] : [`${proteinAhead} more`]),
+      ].join(', ')}
     >
       <ThemedText type="small" themeColor="textSecondary">
         Today so far
@@ -168,29 +184,55 @@ function DaySoFar({ today, unit }: { today: string; unit: EnergyUnit }) {
             size={34}
             stroke={6}
             progress={day.energyKj / energyTarget}
+            planned={(day.energyKj + still.energyKj) / energyTarget}
             color={theme.energy}
           />
-          <ThemedText type="small" numeric style={styles.figure}>
-            {energy}
-          </ThemedText>
+          <Figures text={energy} ahead={energyAhead} color={theme.energy} />
         </View>
         <View style={styles.meter}>
           <Ring
             size={34}
             stroke={6}
             progress={day.proteinG / proteinTarget}
+            planned={(day.proteinG + still.proteinG) / proteinTarget}
             color={theme.protein}
           />
-          <ThemedText type="small" numeric style={styles.figure}>
-            {protein}
-          </ThemedText>
+          <Figures text={protein} ahead={proteinAhead} color={theme.protein} />
         </View>
       </View>
     </View>
   )
 }
 
+/** A small ring's figure, with what is planned under it when anything is. */
+function Figures({
+  text,
+  ahead,
+  color,
+}: {
+  text: string
+  ahead: string | null
+  color: string
+}) {
+  return (
+    <View style={styles.figure}>
+      <ThemedText type="small" numeric>
+        {text}
+      </ThemedText>
+      {ahead !== null && (
+        <View style={styles.ahead}>
+          <PlannedSwatch color={color} />
+          <ThemedText type="small" themeColor="textSecondary" numeric>
+            {ahead}
+          </ThemedText>
+        </View>
+      )}
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
+  ahead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   day: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: Spacing.two,

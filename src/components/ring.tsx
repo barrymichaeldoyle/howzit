@@ -65,8 +65,7 @@ export function Ring({
       circumference * Math.min(reach.value, 1),
       circumference * 2,
     ],
-    strokeOpacity:
-      Math.min(reach.value, 1) > shown.value + 0.002 ? PLANNED_OPACITY : 0,
+    strokeOpacity: Math.min(reach.value, 1) > shown.value + 0.002 ? 1 : 0,
   }))
 
   // What is planned past the target: a second lap on top, from where the
@@ -132,8 +131,30 @@ export function Ring({
     fillOpacity: Math.max(shown.value, reach.value) > 1.002 ? NOTCH_OPACITY : 0,
   }))
 
-  const maskId = `over${useId().replaceAll(/[^a-zA-Z0-9]/g, '')}`
+  const id = useId().replaceAll(/[^a-zA-Z0-9]/g, '')
+  const maskId = `over${id}`
+  const planId = `plan${id}`
+  const planOverId = `planover${id}`
   const segment = circumference / SEGMENTS
+  // What is planned is drawn dashed, as pencilled in. A faded solid arc
+  // read as food already eaten. The dashes are cut out of a full dashed
+  // ring by a mask, so they hold still while the arc sweeps.
+  const dash = Math.max(stroke * DASH, 2.5)
+  const centre = size / 2
+  const dashed = (stroke2: string, opacity: number) => (
+    <Circle
+      cx={centre}
+      cy={centre}
+      r={radius}
+      stroke={stroke2}
+      strokeOpacity={opacity}
+      strokeWidth={stroke}
+      fill="none"
+      strokeDasharray={[dash, dash * GAP]}
+      transform={`rotate(-90 ${centre} ${centre})`}
+    />
+  )
+  const planColour = mixHex(color, '#808080', PLANNED_GREY)
 
   return (
     <View style={{ width: size, height: size }}>
@@ -147,17 +168,49 @@ export function Ring({
           strokeWidth={stroke}
           fill="none"
         />
-        <AnimatedCircle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          stroke={mixHex(color, '#808080', PLANNED_GREY)}
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          fill="none"
-          animatedProps={plannedArc}
-          transform={`rotate(-90 ${size / 2} ${size / 2})`}
-        />
+        <Defs>
+          <Mask
+            id={planId}
+            maskUnits="userSpaceOnUse"
+            x={0}
+            y={0}
+            width={size}
+            height={size}
+          >
+            <AnimatedCircle
+              cx={centre}
+              cy={centre}
+              r={radius}
+              stroke="#FFFFFF"
+              strokeWidth={stroke}
+              strokeLinecap="round"
+              fill="none"
+              animatedProps={plannedArc}
+              transform={`rotate(-90 ${centre} ${centre})`}
+            />
+          </Mask>
+          <Mask
+            id={planOverId}
+            maskUnits="userSpaceOnUse"
+            x={0}
+            y={0}
+            width={size}
+            height={size}
+          >
+            <AnimatedCircle
+              cx={centre}
+              cy={centre}
+              r={radius}
+              stroke="#FFFFFF"
+              strokeWidth={stroke}
+              strokeLinecap="round"
+              fill="none"
+              animatedProps={plannedOver}
+              transform={`rotate(-90 ${centre} ${centre})`}
+            />
+          </Mask>
+        </Defs>
+        <G mask={`url(#${planId})`}>{dashed(planColour, PLANNED_OPACITY)}</G>
         <AnimatedCircle
           cx={size / 2}
           cy={size / 2}
@@ -228,21 +281,9 @@ export function Ring({
             transform={`rotate(-90 ${size / 2} ${size / 2})`}
           />
         </G>
-        <AnimatedCircle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          stroke={mixHex(
-            mixHex(color, '#808080', PLANNED_GREY),
-            '#000000',
-            PLANNED_OVER_DARK,
-          )}
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          fill="none"
-          animatedProps={plannedOver}
-          transform={`rotate(-90 ${size / 2} ${size / 2})`}
-        />
+        <G mask={`url(#${planOverId})`}>
+          {dashed(mixHex(planColour, '#000000', PLANNED_OVER_DARK), 1)}
+        </G>
         <AnimatedCircle
           r={stroke / 2}
           fill="#000000"
@@ -267,7 +308,13 @@ export function Ring({
 // that read as part of the fill, while lime dimmed to a clear olive. Greying
 // the planned arc first makes both read as a ghost of their ring.
 const TRACK_OPACITY = 0.15
-const PLANNED_OPACITY = 0.5
+// Dashes let more of the track through than a solid arc, so the planned
+// colour is stronger than the old faded fill.
+const PLANNED_OPACITY = 0.85
+// A dash's length as a share of the stroke width, and the gap after it as
+// a share of the dash.
+const DASH = 1
+const GAP = 0.5
 const PLANNED_GREY = 0.4
 // Planned food past the target lies on top of the bright fill, where
 // fading would barely show, so it is greyed and darkened instead.
@@ -293,6 +340,29 @@ function shadeAt(at: number, lap: number): number {
   return lap <= 0 ? DEEPEST : DEEPEST * (1 - Math.min(at / lap, 1))
 }
 
+/**
+ * A key for the dashed planned arc, to sit beside the words "planned" so
+ * the two are read together.
+ */
+export function PlannedSwatch({ color }: { color: string }) {
+  const tint = mixHex(color, '#808080', PLANNED_GREY)
+  return (
+    <View style={styles.swatch} accessible={false}>
+      {[0, 1, 2].map((index) => (
+        <View
+          key={index}
+          style={[
+            styles.dash,
+            { backgroundColor: tint, opacity: PLANNED_OPACITY },
+          ]}
+        />
+      ))}
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
   centre: { alignItems: 'center', justifyContent: 'center' },
+  swatch: { flexDirection: 'row', gap: 2 },
+  dash: { width: 5, height: 4, borderRadius: 1 },
 })
