@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatEnergy, kcalToKj, kjToKcal } from './energy'
+import { formatEnergy, inUnit, kcalToKj, kjToKcal } from './energy'
 
 describe('kcalToKj', () => {
   it('converts with the thermochemical calorie', () => {
@@ -27,5 +27,12 @@ describe('formatEnergy', () => {
 
   it('formats zero', () => {
     expect(formatEnergy(0, 'kcal')).toBe('0 kcal')
+  })
+})
+
+describe('inUnit', () => {
+  it('leaves kilojoules alone and converts to kcal unrounded', () => {
+    expect(inUnit(2928.8, 'kJ')).toBe(2928.8)
+    expect(inUnit(2928.8, 'kcal')).toBeCloseTo(700, 5)
   })
 })

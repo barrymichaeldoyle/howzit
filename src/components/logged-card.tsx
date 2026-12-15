@@ -8,11 +8,11 @@ import {
   CardRow,
   ChatCard,
 } from '@/components/chat-card'
-import { Ring } from '@/components/ring'
+import { TargetBar } from '@/components/target-bar'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
 import type { Id } from '@/convex/_generated/dataModel'
-import { formatEnergy, type EnergyUnit } from '@/convex/lib/energy'
+import { formatEnergy, inUnit, type EnergyUnit } from '@/convex/lib/energy'
 import { useDay } from '@/hooks/use-day'
 import { useRemoveEntry } from '@/hooks/use-log'
 import { usePlans } from '@/hooks/use-plans'
@@ -20,6 +20,7 @@ import { useProfile } from '@/hooks/use-profile'
 import { useTheme } from '@/hooks/use-theme'
 import { useToday } from '@/hooks/use-today'
 import { openMeals } from '@/lib/meals'
+import { planName } from '@/lib/standing'
 import { problemText } from '@/lib/problem'
 
 type LoggedEntry = {
@@ -143,8 +144,8 @@ function DaySoFar({ today, unit }: { today: string; unit: EnergyUnit }) {
   const theme = useTheme()
   const day = useDay(today)
   const profile = useProfile()
-  // Meals planned for later today, in words beside the figure as on Today.
-  // The ring shows only what is eaten.
+  // Meals planned for later today, in violet after what is eaten, as on
+  // Today, so the two screens agree.
   const still = openMeals(usePlans(today, 1)?.[0]?.plans ?? [])
   const energyTarget = day?.target?.energyKj ?? profile?.targetEnergyKj
   const proteinTarget = profile?.targetProteinG
@@ -156,64 +157,37 @@ function DaySoFar({ today, unit }: { today: string; unit: EnergyUnit }) {
   ) {
     return null
   }
-  const energy = `${formatEnergy(day.energyKj, unit).split(' ')[0] ?? ''} of ${formatEnergy(energyTarget, unit)}`
-  const protein = `${Math.round(day.proteinG)} of ${Math.round(proteinTarget)} g`
-  const energyAhead =
-    still.energyKj > 0
-      ? `+ ${formatEnergy(still.energyKj, unit).split(' ')[0] ?? ''} planned`
-      : null
-  const proteinAhead =
-    still.proteinG > 0 ? `+ ${Math.round(still.proteinG)} g planned` : null
+  const range = day.target
   return (
-    <View
-      style={[styles.day, { borderTopColor: theme.separator }]}
-      accessible
-      accessibilityLabel={[
-        `Today so far: ${energy}`,
-        ...(energyAhead === null ? [] : [`${energyAhead.slice(2)} more`]),
-        `${protein} protein`,
-        ...(proteinAhead === null ? [] : [`${proteinAhead.slice(2)} more`]),
-      ].join(', ')}
-    >
+    <View style={[styles.day, { borderTopColor: theme.separator }]}>
       <ThemedText type="small" themeColor="textSecondary">
         Today so far
       </ThemedText>
-      <View style={styles.meters}>
-        <View style={styles.meter}>
-          <Ring
-            size={34}
-            stroke={6}
-            progress={day.energyKj / energyTarget}
-            color={theme.energy}
-          />
-          <Figures text={energy} ahead={energyAhead} />
-        </View>
-        <View style={styles.meter}>
-          <Ring
-            size={34}
-            stroke={6}
-            progress={day.proteinG / proteinTarget}
-            color={theme.protein}
-          />
-          <Figures text={protein} ahead={proteinAhead} />
-        </View>
-      </View>
-    </View>
-  )
-}
-
-/** A small ring's figure, with what is planned under it when anything is. */
-function Figures({ text, ahead }: { text: string; ahead: string | null }) {
-  return (
-    <View style={styles.figure}>
-      <ThemedText type="small" numeric>
-        {text}
-      </ThemedText>
-      {ahead !== null && (
-        <ThemedText type="small" themeColor="textSecondary" numeric>
-          {ahead}
-        </ThemedText>
-      )}
+      <TargetBar
+        compact
+        label="Energy"
+        eaten={inUnit(day.energyKj, unit)}
+        target={inUnit(energyTarget, unit)}
+        range={
+          range === undefined || range === null
+            ? undefined
+            : { min: inUnit(range.minKj, unit), max: inUnit(range.maxKj, unit) }
+        }
+        planned={inUnit(still.energyKj, unit)}
+        plannedAs={planName(still.titles)}
+        unit={unit}
+        color="energy"
+      />
+      <TargetBar
+        compact
+        label="Protein"
+        eaten={day.proteinG}
+        target={proteinTarget}
+        planned={still.proteinG}
+        plannedAs={planName(still.titles)}
+        unit="g"
+        color="protein"
+      />
     </View>
   )
 }
@@ -224,7 +198,4 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.two,
     gap: Spacing.two,
   },
-  meters: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
-  meter: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  figure: { flexShrink: 1 },
 })

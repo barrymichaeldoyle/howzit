@@ -11,7 +11,7 @@ import {
 } from 'react-native'
 import { Button } from '@/components/button'
 import { Card } from '@/components/card'
-import { Icon, type IconName } from '@/components/icon'
+import { Icon } from '@/components/icon'
 import { MAX_WAITING, waitingBehind } from '@/convex/lib/chat'
 import { CoachNote } from '@/components/coach-note'
 import { Composer, type Starter } from '@/components/composer'
@@ -19,17 +19,18 @@ import { LogList } from '@/components/log-list'
 import { NutrientTiles } from '@/components/nutrient-tiles'
 import { PlanList, type PlanItem } from '@/components/plan-list'
 import { openMeals } from '@/lib/meals'
+import { planName } from '@/lib/standing'
 import { HealthPrompt } from '@/components/health-prompt'
 import { HideKeyboard } from '@/components/hide-keyboard'
 import { LifestylePrompt } from '@/components/lifestyle-prompt'
 import { offersLifestyle } from '@/convex/lib/person'
 import { HealthTiles } from '@/components/health-tiles'
 import { explainBlocked } from '@/components/reminders-card'
-import { Ring } from '@/components/ring'
 import { Screen } from '@/components/screen'
+import { TargetBar } from '@/components/target-bar'
 import { ThemedText } from '@/components/themed-text'
 import { WinsCard } from '@/components/wins'
-import { Spacing, type ThemeColor } from '@/constants/theme'
+import { Spacing } from '@/constants/theme'
 import { daysBetween, shiftDay } from '@/convex/lib/day'
 import { countdown } from '@/convex/lib/event'
 import { LOAD_TEXT } from '@/convex/lib/dayTarget'
@@ -37,7 +38,7 @@ import { dayWins } from '@/convex/lib/game'
 import { isEvening } from '@/convex/lib/greeting'
 import { liftText } from '@/convex/lib/coach'
 import { bodyWeightText, unitOf } from '@/convex/lib/weight'
-import { formatEnergy, kjToKcal, type EnergyUnit } from '@/convex/lib/energy'
+import { formatEnergy, inUnit, type EnergyUnit } from '@/convex/lib/energy'
 import { useMessages, useSendMessage, type Photo } from '@/hooks/use-coach'
 import { useDay } from '@/hooks/use-day'
 import { useEvents, useRemoveEvent } from '@/hooks/use-events'
@@ -61,141 +62,6 @@ import { useHour, useToday } from '@/hooks/use-today'
 import { dayLabel, longDay } from '@/lib/format'
 import { foodEmoji } from '@/lib/food-icon'
 import { problemText } from '@/lib/problem'
-
-type GaugeProps = {
-  label: string
-  icon: IconName
-  eaten: number
-  target: number | undefined
-  unit: string
-  color: ThemeColor
-  // What the meals still planned for the day add. Said in words under the
-  // ring, never drawn on it, so the ring only ever shows food eaten.
-  planned?: number | undefined
-  // The span around the target that counts as on target, when there is one.
-  range?: { min: number; max: number } | undefined
-}
-
-/**
- * A ring showing how much of a daily target is eaten. The large figure is
- * eaten out of the target. Meals still planned are only ever words under
- * it: drawn on the ring they read as food already eaten. With a range, a
- * day inside it reads as on target, and "over" counts from the top of it.
- */
-function Gauge({
-  label,
-  icon,
-  eaten,
-  target,
-  unit,
-  color,
-  planned = 0,
-  range,
-}: GaugeProps) {
-  const theme = useTheme()
-  const ate = Math.round(eaten)
-  const ahead = Math.round(planned)
-  // The quiet line adds only what the figure cannot: being on target or
-  // over, and where the day ends if the plan is eaten too.
-  const status = standing(eaten, target, range)
-  const withIt = ahead > 0 ? standing(eaten + planned, target, range) : ''
-  return (
-    <View
-      style={styles.gauge}
-      accessible
-      accessibilityLabel={[
-        `${label}: ${ate}${target === undefined ? '' : ` of ${Math.round(target)}`} ${unit} eaten`,
-        ...(status === '' ? [] : [status]),
-        ...(ahead > 0 ? [`${ahead} more planned`] : []),
-        ...(withIt === '' ? [] : [`with it, ${withIt}`]),
-      ].join(', ')}
-    >
-      <Ring
-        size={132}
-        stroke={14}
-        progress={target === undefined ? 0 : eaten / target}
-        color={theme[color]}
-      >
-        <View
-          style={[
-            styles.medallion,
-            {
-              backgroundColor: theme.raised,
-              borderColor: theme.separator,
-            },
-          ]}
-        >
-          <Icon name={icon} color={theme[color]} size={36} />
-        </View>
-      </Ring>
-      <ThemedText type="label" style={styles.centred}>
-        {label}
-      </ThemedText>
-      <ThemedText style={styles.centred} maxFontSizeMultiplier={1.6}>
-        <ThemedText type="figure" style={{ color: theme[color] }}>
-          {ate}
-        </ThemedText>
-        <ThemedText type="label" themeColor="textSecondary">
-          {target === undefined
-            ? ` ${unit}`
-            : ` / ${Math.round(target)} ${unit}`}
-        </ThemedText>
-      </ThemedText>
-      {ahead > 0 ? (
-        <View style={styles.quiet}>
-          <View style={[styles.plan, { borderColor: theme.separator }]}>
-            <ThemedText type="small" themeColor="textSecondary" numeric>
-              {`+ ${ahead} planned`}
-            </ThemedText>
-          </View>
-          {withIt !== '' && (
-            <ThemedText
-              type="small"
-              themeColor="textSecondary"
-              style={styles.centred}
-            >
-              {`With it: ${withIt}`}
-            </ThemedText>
-          )}
-        </View>
-      ) : (
-        // Under the target, the figure already says how much is left.
-        status !== '' &&
-        !status.endsWith('left') && (
-          <ThemedText
-            type="small"
-            themeColor="textSecondary"
-            style={styles.centred}
-          >
-            {status.charAt(0).toUpperCase() + status.slice(1)}
-          </ThemedText>
-        )
-      )}
-    </View>
-  )
-}
-
-/**
- * Where an amount leaves the day against its target: "on target", "N
- * over", or "N left". Empty with no target.
- */
-function standing(
-  amount: number,
-  target: number | undefined,
-  range: { min: number; max: number } | undefined,
-): string {
-  if (target === undefined) {
-    return ''
-  }
-  const top = range?.max ?? target
-  if (range !== undefined && amount >= range.min && amount <= range.max) {
-    return 'on target'
-  }
-  if (amount > top) {
-    return `${Math.round(amount - top)} over`
-  }
-  return `${Math.round(target - amount)} left`
-}
 
 // How far ahead the screen goes, to show what is planned.
 const DAYS_AHEAD = 7
@@ -288,7 +154,7 @@ function HomeComposer({
   )
 }
 
-const NO_MEALS = { energyKj: 0, proteinG: 0 }
+const NO_MEALS = { energyKj: 0, proteinG: 0, titles: [] }
 
 /** What a later day's planned meals add up to. */
 function PlannedTotals({
@@ -427,10 +293,6 @@ function ReminderPrompt() {
       </View>
     </Card>
   )
-}
-
-function inUnit(kj: number, unit: EnergyUnit): number {
-  return unit === 'kJ' ? kj : kjToKcal(kj)
 }
 
 function confirmRemove(name: string, remove: () => Promise<null>) {
@@ -646,10 +508,10 @@ export default function TodayScreen() {
       {day !== undefined && day !== null && !future && (
         <>
           <Card style={styles.gauges}>
-            <Gauge
+            <TargetBar
               label="Energy"
-              icon="flame"
               planned={inUnit(still.energyKj, unit)}
+              plannedAs={planName(still.titles)}
               eaten={inUnit(day.energyKj, unit)}
               target={
                 energyTarget !== null
@@ -669,10 +531,10 @@ export default function TodayScreen() {
               unit={unit}
               color="energy"
             />
-            <Gauge
+            <TargetBar
               label="Protein"
-              icon="protein"
               planned={still.proteinG}
+              plannedAs={planName(still.titles)}
               eaten={day.proteinG}
               target={profile.targetProteinG}
               unit="g"
@@ -925,31 +787,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dimmed: { opacity: 0.35 },
-  gauges: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingVertical: Spacing.four,
-  },
-  // Equal halves, so a long caption wraps inside its own column.
-  gauge: { alignItems: 'center', gap: Spacing.one, flex: 1 },
-  centred: { textAlign: 'center' },
-  quiet: { alignItems: 'center', gap: Spacing.one },
-  plan: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 999,
-    paddingHorizontal: Spacing.two,
-    paddingVertical: 1,
-  },
+  gauges: { gap: Spacing.four, paddingVertical: Spacing.four },
   dayKind: { textAlign: 'center', marginTop: -Spacing.one },
-  // The centre of the ring, a raised disc holding the icon.
-  medallion: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   section: { gap: Spacing.two },
   planned: { gap: Spacing.two, marginTop: Spacing.two },
   prompt: { gap: Spacing.two },

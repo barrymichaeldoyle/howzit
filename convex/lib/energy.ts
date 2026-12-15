@@ -20,6 +20,10 @@ export function kjToKcal(kj: number): number {
  * not accurate enough to justify decimals.
  */
 export function formatEnergy(kj: number, unit: EnergyUnit): string {
-  const value = unit === 'kJ' ? kj : kjToKcal(kj)
-  return `${Math.round(value)} ${unit}`
+  return `${Math.round(inUnit(kj, unit))} ${unit}`
+}
+
+/** Kilojoules in the person's unit, unrounded, for sums and bars. */
+export function inUnit(kj: number, unit: EnergyUnit): number {
+  return unit === 'kJ' ? kj : kjToKcal(kj)
 }
