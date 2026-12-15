@@ -1,7 +1,7 @@
 // General guides for adults, matching the coach's prompt in
 // `convex/lib/coach.ts`.
-export const SAT_FAT_LIMIT_G = 20
-export const FIBRE_AIM_G = { min: 25, max: 30 }
+const SAT_FAT_LIMIT_G = 20
+const FIBRE_AIM_G = { min: 25, max: 30 }
 
 export type Meter = {
   // Rounded grams, as shown.
