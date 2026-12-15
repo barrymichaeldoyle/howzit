@@ -45,14 +45,16 @@ export function useGlance() {
       .catch(() => {})
   }, [issue])
 
-  const eatenKj = day?.energyKj
-  const targetKj = day?.target?.energyKj
-  const proteinG = day?.proteinG
+  // What the widgets show, so they reload only when it changes.
+  const shown =
+    day === undefined || day === null
+      ? null
+      : `${day.energyKj}|${day.proteinG}|${day.target?.energyKj ?? ''}`
   useEffect(() => {
-    if (eatenKj !== undefined) {
+    if (shown !== null) {
       glance?.reload()
     }
-  }, [eatenKj, targetKj, proteinG])
+  }, [shown])
 }
 
 /** Signs the widgets and the watch out, and stops their key working. */
