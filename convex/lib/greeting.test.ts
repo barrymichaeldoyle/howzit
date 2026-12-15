@@ -89,8 +89,10 @@ describe('welcomeText', () => {
     )
   })
 
-  it('asks for food as it happens during the day', () => {
-    expect(welcomeText(base)).toContain('Tell me what you eat as you go')
+  it('asks for what was eaten before the app was opened', () => {
+    const text = welcomeText(base)
+    expect(text).toMatch(/^Howzit, Thandi\. What have you eaten so far today\?/)
+    expect(text).toContain('tell me as you go')
   })
 
   it('points at tomorrow in the evening and keeps today optional', () => {

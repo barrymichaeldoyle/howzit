@@ -181,6 +181,13 @@ const PLAN_ASKS = [
 
 const PLAN_TOMORROW: Starter = { label: 'Plan tomorrow…', text: 'Tomorrow ' }
 
+// A day that starts empty is usually one where food happened before the
+// app was opened, most of all on someone's first day.
+const SO_FAR: Starter = {
+  label: 'So far today…',
+  text: "So far today I've had ",
+}
+
 const STARTERS: Starter[] = [
   { label: 'I just ate…', text: 'I just ate ' },
   { label: "I'm about to eat…", text: "I'm about to eat " },
@@ -195,10 +202,13 @@ const STARTERS: Starter[] = [
 function HomeComposer({
   onSend,
   tomorrowFirst,
+  catchUp,
 }: {
   onSend: () => void
   // Late in a day with nothing logged, planning tomorrow is offered first.
   tomorrowFirst: boolean
+  // Earlier in a day with nothing logged, catching up on it is.
+  catchUp: boolean
 }) {
   const messages = useMessages()
   const sendMessage = useSendMessage()
@@ -237,7 +247,13 @@ function HomeComposer({
       <Composer
         disabled={(waitingBehind(messages ?? []) ?? 0) >= MAX_WAITING}
         suggest={!keyboardVisible}
-        starters={tomorrowFirst ? [PLAN_TOMORROW, ...STARTERS] : STARTERS}
+        starters={
+          tomorrowFirst
+            ? [PLAN_TOMORROW, ...STARTERS]
+            : catchUp
+              ? [SO_FAR, ...STARTERS]
+              : STARTERS
+        }
         placeholder="Tell the coach"
         onSend={send}
       />
@@ -472,6 +488,12 @@ export default function TodayScreen() {
     game !== null &&
     !loggedToday &&
     isEvening(hour)
+  const catchUp =
+    back === 0 &&
+    game !== undefined &&
+    game !== null &&
+    !loggedToday &&
+    !isEvening(hour)
   const lastActive = game?.days.last ?? null
   // The day's own target and range. A backend from before day targets
   // sends none, and the ring then counts towards the average.
@@ -519,6 +541,7 @@ export default function TodayScreen() {
       footer={
         <HomeComposer
           tomorrowFirst={lookAhead}
+          catchUp={catchUp}
           onSend={() => {
             setBack(0)
             // The page starts under the header, so its top is that far
