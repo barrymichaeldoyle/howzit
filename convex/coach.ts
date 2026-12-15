@@ -22,6 +22,7 @@ import {
   parseTopic,
   parseWorkoutInput,
   pastReply,
+  sentOn,
   wholeReply,
   FULL_MODEL,
   HAND_OVER,
@@ -352,9 +353,7 @@ export const reply = internalAction({
           content:
             message.role === 'assistant'
               ? pastReply(message.text, earlier.length - index)
-              : message.imageId === null
-                ? message.text
-                : `(Sent a photo.) ${message.text}`,
+              : `${sentOn(message.day, args.day)}${message.imageId === null ? '' : '(Sent a photo.) '}${message.text}`,
         }))
       // The API requires the conversation to open with a user message.
       while (messages[0]?.role === 'assistant') {

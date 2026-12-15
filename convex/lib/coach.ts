@@ -208,6 +208,15 @@ export function pastReply(text: string, age: number): string {
   return `${text.slice(0, PAST_REPLY_CHARACTERS).trimEnd()} (cut short)`
 }
 
+/**
+ * A note before a past message from an earlier day. Without it, "I had
+ * eggs and toast" from Sunday reads as today's breakfast, and the coach
+ * logs it again when today's log does not show it.
+ */
+export function sentOn(day: string, today: string): string {
+  return day === today ? '' : `(Sent ${day}.) `
+}
+
 const PREAMBLE_CHARACTERS = 200
 
 /**

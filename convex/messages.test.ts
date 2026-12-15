@@ -690,7 +690,13 @@ describe('coach data', () => {
       day: at.day,
     })
     expect(state?.history).toEqual([
-      { role: 'user', text: 'Two eggs', imageId: null, unanswered: true },
+      {
+        role: 'user',
+        text: 'Two eggs',
+        day: at.day,
+        imageId: null,
+        unanswered: true,
+      },
     ])
   })
 })

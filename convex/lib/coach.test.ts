@@ -11,6 +11,7 @@ import {
   parseWorkoutInput,
   parseLiftInput,
   pastReply,
+  sentOn,
   wholeReply,
   QUICK_TOOLS,
   TOOLS,
@@ -623,6 +624,16 @@ describe('TOOLS', () => {
       'report_gap',
       'send_to_garmin',
     ])
+  })
+})
+
+describe('sentOn', () => {
+  it('dates a message from an earlier day', () => {
+    expect(sentOn('2026-12-13', '2026-12-15')).toBe('(Sent 2026-12-13.) ')
+  })
+
+  it('leaves today alone', () => {
+    expect(sentOn('2026-12-15', '2026-12-15')).toBe('')
   })
 })
 

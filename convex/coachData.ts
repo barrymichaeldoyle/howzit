@@ -371,6 +371,7 @@ export const context = internalQuery({
         .map((message) => ({
           role: message.role,
           text: message.text,
+          day: message.day,
           imageId: message.imageId ?? null,
           // Sent since the coach last replied, so still to be answered.
           unanswered:
