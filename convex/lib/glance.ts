@@ -25,6 +25,8 @@ export type Glance = {
     status: 'pending' | 'done' | 'error'
     text: string
     at: number
+    // What the coach is doing while the reply has no words yet.
+    activity: string | null
   } | null
 }
 
@@ -127,6 +129,10 @@ export function glanceOf(input: {
                 ? `${text.slice(0, MAX_REPLY - 1).trimEnd()}…`
                 : text,
             at: input.latest._creationTime,
+            activity:
+              input.latest.status === 'pending'
+                ? (input.latest.activity ?? null)
+                : null,
           },
   }
 }

@@ -87,7 +87,7 @@ struct TodayView: View {
       } else {
         HStack(spacing: 6) {
           ProgressView().frame(width: 20)
-          Text("The coach is replying")
+          Text(latest.activity ?? "The coach is thinking")
             .font(.footnote)
             .foregroundStyle(.secondary)
         }

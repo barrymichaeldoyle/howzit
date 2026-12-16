@@ -99,6 +99,7 @@
           "background": false
         }
       ],
+      "./plugins/with-app-shortcuts.js",
       "@bacons/apple-targets"
     ],
     "experiments": {

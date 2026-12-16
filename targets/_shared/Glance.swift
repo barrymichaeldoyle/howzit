@@ -31,6 +31,8 @@ struct Glance: Codable {
     let status: String
     let text: String
     let at: Double
+    // Absent from older servers.
+    var activity: String? = nil
   }
 
   let day: String
