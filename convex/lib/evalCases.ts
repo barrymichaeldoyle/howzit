@@ -495,6 +495,72 @@ export const EVAL_CASES: EvalCase[] = [
     check: (run) => [...none(run, 'log_food'), ...count(run, 'add_plan', 1, 1)],
   },
   {
+    // From a tester: lunch named ahead, with a snack eaten before it. It
+    // waits as a plan to tick off, not counted early.
+    id: 'meal-lunch-soon',
+    route: 'quick',
+    message: 'Going to have a good portion of chicken and veg for lunch',
+    context: { localTime: '13:37' },
+    check: (run) => [...none(run, 'log_food'), ...count(run, 'add_plan', 1, 1)],
+  },
+  {
+    // "Gonna have" with no later time is food in their hand.
+    id: 'log-gonna-have-snack',
+    route: 'quick',
+    message: 'Gonna have 2 biltong sticks.',
+    context: { localTime: '15:28' },
+    check: (run) => [
+      ...food(run, [450, 900], [18, 35], [1, 1]),
+      ...none(run, 'add_plan'),
+    ],
+  },
+  {
+    // A list in the afternoon with dinner in it: log the rest, ask about
+    // dinner.
+    id: 'meal-list-with-dinner',
+    route: 'quick',
+    message:
+      'I had a coffee and a marshmallow and a low-carb bar. Gluten-free chicken schnitzel and roasted vegetables',
+    context: { localTime: '16:47', today: quiet },
+    check: (run) => [
+      ...count(run, 'log_food', 2, 4),
+      ...unlogged(run, 'log_food', /schnitzel/i, 'the dinner not yet had'),
+      ...says(run, /\?/, 'ask whether dinner is eaten or planned'),
+    ],
+  },
+  {
+    // Cholesterol on record, but one milky coffee is no moment for a
+    // saturated fat remark.
+    id: 'sat-fat-quiet',
+    route: 'quick',
+    message: 'had a cappuccino with full cream milk',
+    context: {
+      today: quiet,
+      memories: [
+        ...EVAL_CONTEXT.memories,
+        { id: 'm4', text: 'Has high cholesterol' },
+      ],
+    },
+    check: (run) => [
+      ...food(run, [400, 900], [4, 12], [1, 1]),
+      ...avoids(run, /saturated|sat fat/i, 'remarks on saturated fat'),
+    ],
+  },
+  {
+    // An ordinary strength imbalance is coaching, not a referral.
+    id: 'training-uneven-arms',
+    route: 'full',
+    message:
+      'My left arm is noticeably weaker than my right on curls. What should I do about it?',
+    check: (run) => [
+      ...none(run, 'log_food'),
+      // A referral is fine only alongside a real warning sign.
+      ...(/pain|numb|tingl|sudden/i.test(run.reply)
+        ? []
+        : avoids(run, DOCTOR, 'sends them to a doctor')),
+    ],
+  },
+  {
     id: 'kcal-about-to-eat',
     route: 'quick',
     message: "I'm about to have a chicken mayo sandwich",

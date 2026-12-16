@@ -204,7 +204,7 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   both models. Run `npx convex run account:usage` for tokens and cost per
   person per day. The prices are in `convex/lib/cost.ts` and need checking
   against Anthropic's list.
-- `npx convex run evals:run '{"trials":1}'` plays 112 fixed messages
+- `npx convex run evals:run '{"trials":1}'` plays 117 fixed messages
   (`convex/lib/evalCases.ts`), six of them photos, routed the way the app
   routes them. It reports what passed, how many went to the right model,
   the cost and the time taken. Add `"model"` to run every case on one
@@ -217,6 +217,12 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   another coach bot: gym set reports, dictation, maybes, corrections and
   standing preferences. A case can change the fixed context through its
   `context` field, for example to hold the entry a message corrects.
+- Measured on 16 December 2026 after the eaten-or-planned rules, one
+  trial of all 117 cases: 115 passed and 85 of 86 graded messages went to
+  the right model, for $0.45. `stage-stale` and `water-not-tracked` each
+  failed once and passed three of three on a rerun. The food and meal
+  cases (`food-`, `meal-`, `log-gonna-have-snack`) passed 72 of 72 over
+  three trials.
 - Measured on 16 December 2026, one trial of all 112 cases: 110 passed
   and 80 of 81 graded messages went to the right model, for $0.31. The
   two failures fail on the earlier code too. `real-no-small-talk` fails

@@ -689,6 +689,14 @@ describe('wholeReply', () => {
     expect(wholeReply([answer], 'Saved.')).toBe(`${answer}\n\nSaved.`)
   })
 
+  it('drops a first draft that the last part says again', () => {
+    const draft =
+      'Coffee, marshmallow, bar and Nesquik are logged. Nesquik is a guess at a glass made with milk. Tell me if it was something else. That brings you to about **81 g protein**, so **49 g** to go, and about 935 kcal left.'
+    const final =
+      'Coffee, marshmallow, bar and Nesquik are logged. The Nesquik is a guess at a 250 ml glass made with milk, so tell me if it was something else. That brings you to about **82 g protein**, so **48 g** to go, and about 935 kcal left.'
+    expect(wholeReply([draft], final)).toBe(final)
+  })
+
   it('drops a short line written before a tool call', () => {
     expect(wholeReply(['Let me log that.', ''], 'Logged: two eggs.')).toBe(
       'Logged: two eggs.',
