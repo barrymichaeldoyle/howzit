@@ -27,6 +27,7 @@ import type * as glance from "../glance.js";
 import type * as health from "../health.js";
 import type * as http from "../http.js";
 import type * as lib_access from "../lib/access.js";
+import type * as lib_activity from "../lib/activity.js";
 import type * as lib_appIcon from "../lib/appIcon.js";
 import type * as lib_assistant from "../lib/assistant.js";
 import type * as lib_auth from "../lib/auth.js";
@@ -114,6 +115,7 @@ declare const fullApi: ApiFromModules<{
   health: typeof health;
   http: typeof http;
   "lib/access": typeof lib_access;
+  "lib/activity": typeof lib_activity;
   "lib/appIcon": typeof lib_appIcon;
   "lib/assistant": typeof lib_assistant;
   "lib/auth": typeof lib_auth;

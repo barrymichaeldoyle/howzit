@@ -960,10 +960,10 @@ async function notifyReply(ctx: MutationCtx, profileId: Id<'profiles'>) {
 /** Shows what the coach is doing while a reply has no words yet. */
 export const activity = internalMutation({
   args: { replyId: v.id('messages'), activity: v.string() },
-  handler: async (ctx, { replyId, activity }) => {
-    const reply = await ctx.db.get(replyId)
+  handler: async (ctx, args) => {
+    const reply = await ctx.db.get(args.replyId)
     if (reply !== null && reply.status === 'pending') {
-      await ctx.db.patch(replyId, { activity })
+      await ctx.db.patch(args.replyId, { activity: args.activity })
     }
     return null
   },
