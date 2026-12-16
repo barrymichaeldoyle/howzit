@@ -29,6 +29,9 @@ export default defineSchema({
     // The phone's timezone as minutes east of UTC, as of the last launch.
     // Requests from an assistant carry no clock, so this sets their day.
     utcOffsetMinutes: v.optional(v.number()),
+    // The phone's region as an ISO 3166 country code, as of the last
+    // launch. The coach uses it for local brands, pack sizes and dishes.
+    region: v.optional(v.string()),
     // Everything below is filled in by onboarding. `onboardedAt` marks it
     // done, and the app shows onboarding until it is set.
     onboardedAt: v.optional(v.number()),

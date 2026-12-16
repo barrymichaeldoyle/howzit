@@ -250,6 +250,13 @@ describe('buildContext', () => {
     )
   })
 
+  it('names the country when the phone gave one', () => {
+    expect(buildContext(empty)).not.toContain('Lives in')
+    expect(buildContext({ ...empty, region: 'ZA' })).toContain(
+      'Lives in: South Africa',
+    )
+  })
+
   it('says so when nothing is known or logged', () => {
     const context = buildContext(empty)
     expect(context).toContain('Local date and time: 2026-12-11 08:15')

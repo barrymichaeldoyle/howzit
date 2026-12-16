@@ -6,7 +6,7 @@ const KILOJOULE_REGIONS = new Set(['ZA', 'AU', 'NZ'])
 const IMPERIAL_REGIONS = new Set(['US', 'LR', 'MM'])
 
 /** The country in a locale tag such as `en-ZA` or `zh-Hans-CN`, if any. */
-function regionOf(locale: string): string | null {
+export function regionOf(locale: string): string | null {
   const region = locale.split(/[-_]/).find((part) => /^[A-Z]{2}$/.test(part))
   return region ?? null
 }

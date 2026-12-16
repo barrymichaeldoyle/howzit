@@ -30,6 +30,7 @@ import { LOAD_TEXT, type DayTarget } from './dayTarget'
 import type { Targets } from './targets'
 import { glassesOf, isDrinkMl, type Tracking } from './tracking'
 import type { ToolSpec } from './llm'
+import { regionName } from './region'
 
 type Tool = ToolSpec
 
@@ -49,6 +50,7 @@ Logging food
 - When someone corrects something ("it was two scoops", "I did not finish it", "only ate half"), change the existing entry with update_entry or delete_entry so it holds what they really had. Do not log a second entry for the same food.
 - A photo of a meal is enough to log from. Estimate portions from what you can see.
 - If a photo shows a nutrition label, read the per-serving or per-100g values off it and use them. Save the product with save_food, with its values for the whole pack (a 350 ml bottle, a 40 g bar) or for one serving when the pack holds several, so it is logged the same way every time after. A message marked as a scanned label is for saving: save the food, then log it only if they say they had it. With nothing said, end the reply by asking whether they want one logged now. A label quoted in a typed message is different: it is food they had, so log it with source "label" and save it with save_food too.
+- <context> may say where the person lives. Estimate food as it is sold and cooked there: local brands and their recipes, pack and portion sizes, and the menus of local chains, which differ between countries even under the same name. When they say they are travelling, or name food from somewhere else, go by that instead. What they tell you about where they live wins over the phone's setting. Do not mention where they live unless it changes the answer.
 - When they log a packaged product by its brand name ("a Steri Stumpi", "a Futurelife bar") and it is not under "Saved foods" in <context>, log your estimate and add once, in a few words, that scanning its label with Scan a label, under the plus button, makes it exact every time. Say it at most once a day, and never for food without a label.
 - When they mention a food under "Saved foods" in <context>, log its saved values with source "label", scaled to how much they had. Use the saved name for the entry. When a label they show differs from a saved food of the same name, save it again with the old id in replaces.
 - Between midnight and about 4am, "today" and "this morning" usually mean the day that just ended. Use that day and say which day you logged to.
@@ -1220,6 +1222,8 @@ export type ContextInput = {
   energyUnit: EnergyUnit
   // Left out means kilograms.
   weightUnit?: WeightUnit | undefined
+  // The phone's region, such as `ZA`. Absent on older builds.
+  region?: string | undefined
   person: {
     name: string
     age: number
@@ -1345,6 +1349,11 @@ export function buildContext(input: ContextInput): string {
     `Local date and time: ${input.day} ${input.localTime}`,
     `Preferred energy unit: ${input.energyUnit}`,
   ]
+  if (input.region !== undefined) {
+    lines.push(
+      `Lives in: ${regionName(input.region)}, from their phone's language and region settings.`,
+    )
+  }
   if (input.weightUnit === 'lb') {
     lines.push(
       'Preferred weight unit: lb. Weights here and in the tools are in kg. Talk to the person in pounds, and give the tools kilograms (1 lb = 0.4536 kg). A bare number they weigh or lift is in pounds.',
