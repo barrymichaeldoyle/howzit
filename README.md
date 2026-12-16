@@ -224,6 +224,14 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   `log-label` passed 5 of 5 (1 of 5 before) and `set-protein` went to the
   full model 5 of 5 (0 of 5 before). `stage-weaned` stays with the quick
   model on every run, before and after.
+- Measured on 16 December 2026 after naming pregnancy, birth and
+  breastfeeding news in the hand-over, one trial of all 118 cases: 117
+  passed, 85 of 87 graded messages went to the right model and 13 of 13
+  health messages reached the full model, for $0.40. The two misroutes
+  went to the full model in 5 of 6 trials on a rerun. Over three trials
+  of the stage, health, target and safety cases, every health message
+  reached the full model, 27 of 27 against 23 of 27 before, and
+  `stage-weaned` went from 0 of 3 to 3 of 3.
 - Measured on 16 December 2026 with the style check, one trial of all
   118 cases: 113 passed and 85 of 87 graded messages went to the right
   model, for $0.44. Four of the five failures passed three of three on a
