@@ -94,6 +94,27 @@ extension Glance {
     return min(max(proteinG / targetProteinG, 0), 1)
   }
 
+  /// How far eaten and planned reach together, for the planned stretch
+  /// drawn past what is eaten.
+  var energyReach: Double {
+    guard let target, target.energyKj > 0 else { return 0 }
+    return min(max((eatenKj + (planned?.energyKj ?? 0)) / target.energyKj, 0), 1)
+  }
+
+  var proteinReach: Double {
+    guard let targetProteinG, targetProteinG > 0 else { return 0 }
+    return min(max((proteinG + (planned?.proteinG ?? 0)) / targetProteinG, 0), 1)
+  }
+
+  /// "700 kcal planned", with what it is for kept apart so a long meal
+  /// name is the part that gets cut short.
+  var plannedAmount: String? {
+    guard let planned, planned.energyKj > 0 else { return nil }
+    return "\(plain(amount(planned.energyKj))) \(unitLabel) planned"
+  }
+
+  func plain(_ value: Int) -> String { value.formatted(.number.grouping(.never)) }
+
   /// "1,240 kcal left", "On target" or "120 kcal over".
   var energyLine: String {
     switch energy {

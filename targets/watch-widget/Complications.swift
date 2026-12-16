@@ -16,7 +16,8 @@ struct GlanceProvider: TimelineProvider {
       glance: Glance(
         day: "", unit: "kcal",
         target: .init(energyKj: 9200, minKj: 8800, maxKj: 9600),
-        eatenKj: 4100, proteinG: 62, targetProteinG: 140, lastFood: nil, latest: nil
+        eatenKj: 4100, proteinG: 62, targetProteinG: 140, lastFood: nil, latest: nil,
+        planned: .init(energyKj: 2900, proteinG: 35, title: "Dinner")
       )
     )
   }

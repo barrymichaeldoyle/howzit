@@ -5,14 +5,27 @@ import SwiftUI
 
 /// One ring. The track is a dim wash of the ring's own colour, as in the
 /// app, so a ring reads as its kind even when nothing is filled.
+/// A planned stretch can run on past the filled part, in its own colour
+/// or, on faces drawn in one tint, a half-strength wash of the ring's.
 struct ProgressRing: View {
   let progress: Double
   let color: Color
   var width: CGFloat = 8
+  var reach: Double = 0
+  var reachColor: Color? = nil
 
   var body: some View {
     ZStack {
       Circle().stroke(color.opacity(0.22), lineWidth: width)
+      if reach > progress {
+        Circle()
+          .trim(from: 0, to: reach)
+          .stroke(
+            reachColor ?? color.opacity(0.5),
+            style: StrokeStyle(lineWidth: width, lineCap: .round)
+          )
+          .rotationEffect(.degrees(-90))
+      }
       Circle()
         .trim(from: 0, to: max(progress, 0.001))
         .stroke(color, style: StrokeStyle(lineWidth: width, lineCap: .round))
@@ -23,19 +36,27 @@ struct ProgressRing: View {
 }
 
 /// Energy outside and protein inside, with one figure in the middle.
+/// Meals planned for later today run on past each ring's fill.
 struct NestedRings: View {
   let glance: Glance
   let energy: Color
   let protein: Color
+  var planned: Color? = nil
   var width: CGFloat = 10
   var figure: Font = .system(.title2, design: .rounded, weight: .bold)
 
   var body: some View {
     ZStack {
-      ProgressRing(progress: glance.energyProgress, color: energy, width: width)
+      ProgressRing(
+        progress: glance.energyProgress, color: energy, width: width,
+        reach: glance.energyReach, reachColor: planned
+      )
       if glance.targetProteinG != nil {
-        ProgressRing(progress: glance.proteinProgress, color: protein, width: width)
-          .padding(width + 3)
+        ProgressRing(
+          progress: glance.proteinProgress, color: protein, width: width,
+          reach: glance.proteinReach, reachColor: planned
+        )
+        .padding(width + 3)
       }
       VStack(spacing: 0) {
         Text(glance.energyFigure)

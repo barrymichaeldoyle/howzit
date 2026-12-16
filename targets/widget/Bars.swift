@@ -40,15 +40,6 @@ extension Glance {
 
   var plannedEnergy: Double { planned?.energyKj ?? 0 }
   var plannedProtein: Double { planned?.proteinG ?? 0 }
-
-  /// "700 kcal planned", with what it is for kept apart so a long meal
-  /// name is the part that gets cut short.
-  var plannedAmount: String? {
-    guard let planned, planned.energyKj > 0 else { return nil }
-    return "\(plain(amount(planned.energyKj))) \(unitLabel) planned"
-  }
-
-  func plain(_ value: Int) -> String { value.formatted(.number.grouping(.never)) }
 }
 
 /// Eaten in the kind's colour, planned after it in violet, and a line at

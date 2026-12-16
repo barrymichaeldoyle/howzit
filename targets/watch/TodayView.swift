@@ -52,7 +52,8 @@ struct TodayView: View {
   private func figures(_ glance: Glance) -> some View {
     VStack(spacing: 6) {
       NestedRings(
-        glance: glance, energy: Color("energy"), protein: Color("protein"), width: 11,
+        glance: glance, energy: Color("energy"), protein: Color("protein"),
+        planned: Color("planned"), width: 11,
         figure: .system(.title2, design: .rounded, weight: .bold)
       )
       .frame(width: 132, height: 132)
@@ -61,6 +62,13 @@ struct TodayView: View {
         Label(protein, systemImage: "fish.fill")
           .font(.footnote.weight(.semibold))
           .foregroundStyle(Color("protein"))
+      }
+      if let amount = glance.plannedAmount, let title = glance.planned?.title {
+        Text("\(title) · \(amount)")
+          .font(.footnote.weight(.semibold))
+          .foregroundStyle(Color("planned"))
+          .multilineTextAlignment(.center)
+          .lineLimit(2)
       }
       if let food = glance.lastFood {
         Text("Last: \(food.description)")
