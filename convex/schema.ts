@@ -296,6 +296,9 @@ export default defineSchema({
     // When the app was last open on this phone.
     seenAt: v.number(),
     nudgedAt: v.optional(v.number()),
+    // Set by app versions that hide a "coach replied" push while the chat
+    // is open. Older ones would show it mid-conversation, so get none.
+    replies: v.optional(v.boolean()),
   })
     .index('by_profile', ['profileId'])
     .index('by_token', ['token']),

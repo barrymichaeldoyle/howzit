@@ -935,6 +935,29 @@ export const progress = internalMutation({
 })
 
 /** Fills in the pending assistant message once the coach is done. */
+/**
+ * Tells the person's phones the coach has answered. The app hides it while
+ * the chat is on screen. The words pass through Expo and Apple, so they say
+ * nothing about the reply itself.
+ */
+async function notifyReply(ctx: MutationCtx, profileId: Id<'profiles'>) {
+  const phones = await ctx.db
+    .query('pushTokens')
+    .withIndex('by_profile', (q) => q.eq('profileId', profileId))
+    .take(5)
+  for (const phone of phones) {
+    if (phone.replies !== true) {
+      continue
+    }
+    await ctx.scheduler.runAfter(0, internal.push.send, {
+      token: phone.token,
+      title: 'Howzit',
+      body: 'The coach has replied.',
+      open: 'coach',
+    })
+  }
+}
+
 export const finish = internalMutation({
   args: {
     replyId: v.id('messages'),
@@ -974,6 +997,9 @@ export const finish = internalMutation({
       .order('desc')
       .first()
     if (sentSince === null || sentSince.role !== 'user') {
+      if (fields.status === 'done') {
+        await notifyReply(ctx, reply.profileId)
+      }
       return
     }
     const nextId = await ctx.db.insert('messages', {

@@ -20,7 +20,11 @@ const BATCH = 100
  * phone's push token against the caller and notes that the app was open.
  */
 export const register = mutation({
-  args: { token: v.string(), utcOffsetMinutes: v.number() },
+  args: {
+    token: v.string(),
+    utcOffsetMinutes: v.number(),
+    replies: v.optional(v.boolean()),
+  },
   handler: async (ctx, args) => {
     if (!isPushToken(args.token) || !isUtcOffset(args.utcOffsetMinutes)) {
       throw new ConvexError('That is not a push token')
@@ -33,6 +37,7 @@ export const register = mutation({
       profileId: profile._id,
       utcOffsetMinutes: args.utcOffsetMinutes,
       seenAt: Date.now(),
+      replies: args.replies === true,
     }
     const existing = await ctx.db
       .query('pushTokens')
@@ -141,8 +146,14 @@ export const drop = internalMutation({
  * `npx convex run push:send '{"token":"...","title":"Hi","body":"Test"}'`
  */
 export const send = internalAction({
-  args: { token: v.string(), title: v.string(), body: v.string() },
-  handler: async (ctx, { token, title, body }) => {
+  args: {
+    token: v.string(),
+    title: v.string(),
+    body: v.string(),
+    // The screen a tap opens. Only `coach` for now.
+    open: v.optional(v.literal('coach')),
+  },
+  handler: async (ctx, { token, title, body, open }) => {
     const response = await fetch(EXPO_PUSH_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -152,6 +163,7 @@ export const send = internalAction({
         body,
         sound: 'default',
         channelId: 'reminders',
+        ...(open === undefined ? {} : { data: { open } }),
       }),
     })
     const text = await response.text()

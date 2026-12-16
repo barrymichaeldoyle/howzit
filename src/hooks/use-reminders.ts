@@ -1,6 +1,7 @@
 import { useMutation } from 'convex/react'
 import Constants from 'expo-constants'
 import * as Notifications from 'expo-notifications'
+import { useFocusEffect, useRouter } from 'expo-router'
 import { useEffect } from 'react'
 import { Platform } from 'react-native'
 import { api } from '@/convex/_generated/api'
@@ -28,15 +29,47 @@ export const NO_REMINDERS: Reminders = {
   weighIn: false,
 }
 
-// A reminder that fires while the app is open still shows as a banner.
+// Whether the coach chat is on screen, kept by `useCoachOnScreen`.
+let coachOnScreen = false
+
+// A reminder that fires while the app is open still shows as a banner. A
+// "coach replied" push does not when the reply is already in front of them.
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: false,
-    shouldSetBadge: false,
-  }),
+  handleNotification: async (notification) => {
+    const hide =
+      notification.request.content.data?.['open'] === 'coach' && coachOnScreen
+    return {
+      shouldShowBanner: !hide,
+      shouldShowList: !hide,
+      shouldPlaySound: false,
+      shouldSetBadge: false,
+    }
+  },
 })
+
+/** Marks the coach chat as on screen while the calling screen is focused. */
+export function useCoachOnScreen() {
+  useFocusEffect(() => {
+    coachOnScreen = true
+    return () => {
+      coachOnScreen = false
+    }
+  })
+}
+
+/** A tap on a "coach replied" push opens the chat. */
+export function useNotificationTaps() {
+  const router = useRouter()
+  const response = Notifications.useLastNotificationResponse()
+  const open = response?.notification.request.content.data?.['open']
+  const id = response?.notification.request.identifier
+  useEffect(() => {
+    if (open === 'coach' && id !== undefined) {
+      router.navigate('/coach')
+      void Notifications.clearLastNotificationResponseAsync()
+    }
+  }, [open, id, router])
+}
 
 // Android files a notification under a fallback channel when the one it
 // names does not exist yet, so every path that schedules calls this first.
@@ -180,14 +213,17 @@ async function pushToken(): Promise<string | null> {
 
 /**
  * Tells the server this phone can be pushed to, each time the app opens.
- * The server uses it only to nudge someone who has been away for a week,
- * after the reminders scheduled on the phone have run out.
+ * The server uses it to say the coach has replied, and to nudge someone
+ * who has been away for a week, after the reminders scheduled on the phone
+ * have run out.
  */
 export function usePushRegistration() {
   const today = useToday()
   const profile = useProfile()
   const register = useMutation(api.push.register)
-  const allowed = profile?.reminders !== undefined
+  // Coach replies need the token too, so any signed-in person with
+  // notifications allowed is registered. Nudges still check their settings.
+  const allowed = profile !== undefined && profile !== null
 
   useEffect(() => {
     if (!allowed) {
@@ -199,6 +235,7 @@ export function usePushRegistration() {
         await register({
           token,
           utcOffsetMinutes: -new Date().getTimezoneOffset(),
+          replies: true,
         }).catch(() => {
           // Not worth an error screen. The next open tries again.
         })

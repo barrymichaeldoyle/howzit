@@ -9,7 +9,11 @@ import { GlanceLink } from '@/components/glance-link'
 import { useHealthSync } from '@/hooks/use-health'
 import { useEnsureProfile, useProfile } from '@/hooks/use-profile'
 import { usePurchaseIdentity } from '@/hooks/use-purchases'
-import { usePushRegistration, useReminderSchedule } from '@/hooks/use-reminders'
+import {
+  useNotificationTaps,
+  usePushRegistration,
+  useReminderSchedule,
+} from '@/hooks/use-reminders'
 import { useTheme } from '@/hooks/use-theme'
 
 export default function AppLayout() {
@@ -23,6 +27,7 @@ export default function AppLayout() {
   usePurchaseIdentity(profile?._id)
   useReminderSchedule()
   usePushRegistration()
+  useNotificationTaps()
   useHealthSync(
     profile?.appleHealth === true,
     profile?.healthBackfilledAt !== undefined,

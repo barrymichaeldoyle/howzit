@@ -21,6 +21,7 @@ import { MAX_WAITING, waitingBehind } from '@/convex/lib/chat'
 import { useMessages, useSendMessage, type Photo } from '@/hooks/use-coach'
 import { useKeyboardVisible } from '@/hooks/use-keyboard-visible'
 import { useTheme } from '@/hooks/use-theme'
+import { useCoachOnScreen } from '@/hooks/use-reminders'
 import { problemText } from '@/lib/problem'
 
 const SEND_FAILED = 'That did not send. Check your connection and try again.'
@@ -40,6 +41,7 @@ function Welcome() {
 
 export default function CoachScreen() {
   const theme = useTheme()
+  useCoachOnScreen()
   const messages = useMessages()
   const sendMessage = useSendMessage()
   const [error, setError] = useState<string | null>(null)
