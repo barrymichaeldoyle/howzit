@@ -15,7 +15,7 @@ import {
   useReminderSchedule,
 } from '@/hooks/use-reminders'
 import { useTheme } from '@/hooks/use-theme'
-import { deviceLocale, regionOf } from '@/lib/units'
+import { deviceRegion } from '@/lib/device-region'
 
 export default function AppLayout() {
   const { isLoaded, isSignedIn } = useAuth({ treatPendingAsSignedOut: false })
@@ -38,7 +38,7 @@ export default function AppLayout() {
     if (isAuthenticated) {
       // Minutes east of UTC, so an assistant's requests land on the
       // person's own day. The region lets the coach estimate local food.
-      const region = regionOf(deviceLocale())
+      const region = deviceRegion()
       void ensureProfile({
         utcOffsetMinutes: -new Date().getTimezoneOffset(),
         ...(region === null ? {} : { region }),

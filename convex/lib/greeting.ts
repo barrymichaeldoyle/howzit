@@ -104,6 +104,8 @@ type WelcomeInput = {
   evening: boolean
   // Whether they are training for an event, which the coach asks about.
   event: boolean
+  // Whether they told onboarding what they usually eat.
+  usual?: boolean
 }
 
 /** The coach's first message, sent when onboarding is finished. */
@@ -113,13 +115,17 @@ export function welcomeText({
   protein,
   evening,
   event,
+  usual = false,
 }: WelcomeInput): string {
   const ask = event ? ' Which event are you training for, and when is it?' : ''
+  const example = usual
+    ? '“my usual breakfast, then a chicken wrap”'
+    : '“oats and a coffee, then a chicken wrap”'
   const targets = `Your starting target is ${energy} and ${protein.min} to ${protein.max} g of protein a day.`
   if (evening) {
-    return `Howzit, ${name}. ${targets} It is late in the day, so tomorrow is a good place to start. Tell me what you would like it to look like and I will help you plan it. If you want today counted too, tell me what you ate. You can ask me to change the targets at any time.${ask}`
+    return `Howzit, ${name}. ${targets} It is late in the day, so tomorrow is a good place to start. Tell me what you would like it to look like and I will help you plan it. If you want today counted too, tell me what you ate${usual ? ', and “my usual” is enough for the meals you told me about' : ''}. You can ask me to change the targets at any time.${ask}`
   }
   // The question comes first, since Today shows only the start of this
   // and the rings already show the targets.
-  return `Howzit, ${name}. What have you eaten so far today? Tell me in one go, like “oats and a coffee, then a chicken wrap”, and I will add it all. ${targets} You can ask me to change it at any time. From then on, tell me as you go, by typing, talking or sending a photo.${ask}`
+  return `Howzit, ${name}. What have you eaten so far today? Tell me in one go, like ${example}, and I will add it all. ${targets} You can ask me to change it at any time. From then on, tell me as you go, by typing, talking or sending a photo.${ask}`
 }

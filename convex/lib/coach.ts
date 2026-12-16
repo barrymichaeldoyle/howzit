@@ -356,10 +356,10 @@ const SLOP: [RegExp, string][] = [
   ],
 ]
 
-// Things a person can say they avoid. When a memory says so, a reply that
-// names it unprompted reads as a warning or a reassurance they asked not
-// to get.
-const AVOIDED = ['gluten', 'dairy', 'lactose', 'meat']
+// Things a person can say they avoid. When a memory or their profile
+// notes say so, a reply that names it unprompted reads as a warning or a
+// reassurance they asked not to get.
+const AVOIDED = ['gluten', 'dairy', 'lactose', 'meat', 'pork', 'shellfish']
 
 /**
  * What in a reply breaks the voice rules, worded for the rewrite request.

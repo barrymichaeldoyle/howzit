@@ -105,6 +105,19 @@ describe('onboarding', () => {
     expect(await asBarry.query(api.memories.list)).toEqual([])
   })
 
+  it('keeps what they usually eat as a memory', async () => {
+    const t = convexTest(schema, modules)
+    const asBarry = t.withIdentity(barry)
+    await asBarry.mutation(api.profiles.completeOnboarding, {
+      ...answers,
+      usual: ' Oats and coffee most mornings ',
+    })
+    const memories = await asBarry.query(api.memories.list)
+    expect(memories.map(({ text }) => text)).toEqual([
+      'What they usually eat, in their words when signing up: Oats and coffee most mornings',
+    ])
+  })
+
   it('runs once', async () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)

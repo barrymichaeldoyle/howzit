@@ -948,6 +948,16 @@ describe('styleProblems', () => {
     ).toHaveLength(1)
   })
 
+  it('reads profile notes like a memory', () => {
+    expect(
+      styleProblems(
+        'Three pork-free dinners:',
+        [{ text: 'Halal, no pork' }],
+        '',
+      ),
+    ).toHaveLength(1)
+  })
+
   it('allows it when they asked, or when no memory says they avoid it', () => {
     expect(
       styleProblems(

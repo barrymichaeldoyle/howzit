@@ -541,7 +541,13 @@ export const reply = internalAction({
               quick && request === 0 ? pleasantryReaction(text) : null
             const problems =
               reaction === null && !last && !checkedStyle
-                ? styleProblems(text, state.memories, said)
+                ? styleProblems(
+                    text,
+                    state.person?.notes === undefined
+                      ? state.memories
+                      : [...state.memories, { text: state.person.notes }],
+                    said,
+                  )
                 : []
             if (problems.length > 0) {
               checkedStyle = true

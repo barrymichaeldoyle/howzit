@@ -95,6 +95,16 @@ describe('welcomeText', () => {
     expect(text).toContain('tell me as you go')
   })
 
+  it('shows "my usual" once they said what they usually eat', () => {
+    expect(welcomeText(base)).not.toContain('my usual')
+    expect(welcomeText({ ...base, usual: true })).toContain(
+      '“my usual breakfast, then a chicken wrap”',
+    )
+    expect(welcomeText({ ...base, usual: true, evening: true })).toContain(
+      '“my usual” is enough',
+    )
+  })
+
   it('points at tomorrow in the evening and keeps today optional', () => {
     const text = welcomeText({ ...base, evening: true })
     expect(text).toContain('tomorrow is a good place to start')

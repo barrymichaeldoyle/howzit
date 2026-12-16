@@ -271,6 +271,8 @@ export const completeOnboarding = mutation({
     stageNotes: v.optional(v.string()),
     // How they like to exercise and what they have to do it with.
     moves: v.optional(v.string()),
+    // What they eat most days, in their own words. Kept as a memory.
+    usual: v.optional(v.string()),
     // Left out by app versions from before these were asked.
     lifestyle: v.optional(lifestyle),
     // What to see past energy and protein. Left out by app versions from
@@ -290,6 +292,7 @@ export const completeOnboarding = mutation({
     const notes = cleanNotes(args.notes)
     const stageNotes = cleanStageNotes(details.lifeStage, args.stageNotes)
     const moves = cleanNotes(args.moves)
+    const usual = cleanNotes(args.usual)
     const profile = await requireProfile(ctx)
     if (profile.onboardedAt !== undefined) {
       throw new ConvexError('You have already set up your profile')
@@ -326,6 +329,12 @@ export const completeOnboarding = mutation({
         ),
       })
     }
+    if (usual !== '') {
+      await ctx.db.insert('memories', {
+        profileId: profile._id,
+        text: `What they usually eat, in their words when signing up: ${usual}`,
+      })
+    }
     await ctx.db.insert('messages', {
       profileId: profile._id,
       day: args.day,
@@ -345,6 +354,7 @@ export const completeOnboarding = mutation({
         protein: proteinRange(targets.proteinG),
         evening: args.evening === true,
         event: aimOf(details).event,
+        usual: usual !== '',
       }),
     })
   },

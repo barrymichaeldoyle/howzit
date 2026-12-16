@@ -90,7 +90,8 @@ import {
   readRecentActivity,
 } from '@/lib/health'
 import { problemText } from '@/lib/problem'
-import { deviceLocale, unitsFor } from '@/lib/units'
+import { deviceRegion } from '@/lib/device-region'
+import { unitsFor } from '@/lib/units'
 
 type Step =
   | 'welcome'
@@ -107,6 +108,7 @@ type Step =
   | 'focus'
   | 'moves'
   | 'notes'
+  | 'usual'
   | 'unit'
   | 'track'
   | 'summary'
@@ -126,6 +128,7 @@ const STEPS: readonly Step[] = [
   'focus',
   'moves',
   'notes',
+  'usual',
   'unit',
   'track',
   'summary',
@@ -152,6 +155,9 @@ type Answers = {
   stageNotes: string
   moves: string
   notes: string
+  // What they eat most days, in their own words. Saved as a memory, so
+  // "my usual breakfast" works from the first day.
+  usual: string
   // How they sleep, and why when it is not well.
   sleep: SleepKind | null
   sleepNotes: string
@@ -296,10 +302,14 @@ const NOTE_GROUPS = [
     ideas: [
       'Vegetarian',
       'Vegan',
+      'Pescatarian',
       'Halal',
+      'Kosher',
       'Gluten free',
+      'Dairy free',
       'Lactose intolerant',
       'Nut allergy',
+      'Shellfish allergy',
     ],
   },
   {
@@ -390,6 +400,7 @@ const TITLES: Record<Step, string> = {
   habits: 'Do you drink or smoke?',
   moves: 'How do you like to move?',
   notes: 'Anything I should know?',
+  usual: 'What do you usually eat?',
   unit: 'How do you count energy?',
   track: 'Anything else to keep an eye on?',
   summary: 'Your starting targets',
@@ -414,6 +425,8 @@ const HINTS: Partial<Record<Step, string>> = {
     'Rest changes appetite and how hard to train. If nights are rough, I plan around them.',
   habits:
     'No judgement, and you can skip this. Drinks carry energy and smoking changes appetite, so it helps me get your numbers right.',
+  usual:
+    'Most people eat the same few things. Tell me yours and "my usual breakfast" is enough to log it.',
   focus: 'Pick any that fit, or none.',
   track:
     'Energy and protein are always there. Add any of these if you like, or none. You can change it in Profile.',
@@ -457,7 +470,7 @@ function fromProfile(
   editing: boolean,
 ): Answers {
   // The phone's region is the first guess at units. Both can be changed.
-  const units = unitsFor(deviceLocale())
+  const units = unitsFor(deviceRegion())
   // Once chosen, the person's own choice wins over the region's.
   const metric =
     editing && profile.weightUnit !== undefined
@@ -495,6 +508,7 @@ function fromProfile(
     stageNotes: '',
     moves: profile.moves ?? '',
     notes: profile.notes ?? '',
+    usual: '',
     sleep: profile.sleep ?? null,
     sleepNotes: profile.sleepNotes ?? '',
     alcohol: profile.alcohol ?? null,
@@ -627,7 +641,7 @@ function Questions({
     setAnswers((before) => ({ ...before, ...change }))
   // One recogniser for the screen, writing into the box it was started
   // from. Only one free-text box shows at a time.
-  const dictating = useRef<'notes' | 'moves'>('notes')
+  const dictating = useRef<'notes' | 'moves' | 'usual'>('notes')
   const dictation = useDictation((text) =>
     set({ [dictating.current]: text.slice(0, LIMITS.notes.max) }),
   )
@@ -673,7 +687,7 @@ function Questions({
     'goal',
     'focus',
     'moves',
-    ...(editing ? [] : (['unit', 'track'] as const)),
+    ...(editing ? [] : (['usual', 'unit', 'track'] as const)),
     'summary',
   ]
   const steps = everyStep.filter(
@@ -698,6 +712,7 @@ function Questions({
     habits: answers.habitNotes.length <= LIMITS.notes.max,
     notes: answers.notes.length <= LIMITS.notes.max,
     moves: answers.moves.length <= LIMITS.notes.max,
+    usual: answers.usual.length <= LIMITS.notes.max,
     unit: true,
     track: true,
     summary: details !== null && problem === null,
@@ -899,6 +914,7 @@ function Questions({
           notes: answers.notes,
           ...stageNotes,
           ...(answers.moves.trim() === '' ? {} : { moves: answers.moves }),
+          ...(answers.usual.trim() === '' ? {} : { usual: answers.usual }),
           lifestyle,
           tracking: {
             fibre: answers.track.includes('fibre'),
@@ -945,7 +961,7 @@ function Questions({
 
   /** A free-text answer with shortcuts that add to it. */
   const ideaBox = (
-    field: 'notes' | 'moves',
+    field: 'notes' | 'moves' | 'usual',
     groups: { title: string; ideas: string[] }[],
     label: string,
     placeholder: string,
@@ -1484,6 +1500,14 @@ function Questions({
         'For example: allergic to shellfish, no pork, knee surgery in March and still in physio',
       )
       break
+    case 'usual':
+      body = ideaBox(
+        'usual',
+        [],
+        'What you usually eat',
+        'For example: oats and coffee most mornings, a chicken wrap at work, and whatever is cooking for dinner',
+      )
+      break
     case 'moves':
       body = ideaBox(
         'moves',
@@ -1526,7 +1550,7 @@ function Questions({
               onPress={() => choose({ energyUnit: value })}
             />
           ))}
-          {unitsFor(deviceLocale()).labelsInKj && (
+          {unitsFor(deviceRegion()).labelsInKj && (
             <ThemedText type="small" themeColor="textSecondary">
               Labels here are in kilojoules. Tell me a label either way and I
               will convert it.
@@ -1885,6 +1909,7 @@ function Questions({
                           : 'Skip'
                         : (step === 'notes' && answers.notes.trim() === '') ||
                             (step === 'moves' && answers.moves.trim() === '') ||
+                            (step === 'usual' && answers.usual.trim() === '') ||
                             (step === 'sleep' && answers.sleep === null) ||
                             (step === 'habits' &&
                               answers.alcohol === null &&

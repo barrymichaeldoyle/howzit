@@ -12,19 +12,18 @@ export function regionOf(locale: string): string | null {
 }
 
 /**
- * The units a phone's region suggests. A first guess for onboarding, which
+ * The units a country suggests, from a code such as `ZA`. A first guess for onboarding, which
  * the person can change there. Energy starts in calories everywhere,
  * because that is what gyms, trainers and other fitness apps count in,
  * even where the labels are in kilojoules.
  */
-export function unitsFor(locale: string): {
+export function unitsFor(region: string | null): {
   metric: boolean
   energyUnit: EnergyUnit
   // Whether food labels here are in kilojoules, which is worth a mention
   // when the default is calories.
   labelsInKj: boolean
 } {
-  const region = regionOf(locale)
   return {
     metric: region === null || !IMPERIAL_REGIONS.has(region),
     energyUnit: 'kcal',
