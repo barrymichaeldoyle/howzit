@@ -563,6 +563,40 @@ export const EVAL_CASES: EvalCase[] = [
     ],
   },
   {
+    // From a tester: seven foods, each with why it is good, a gluten label
+    // he had asked not to get, and a closing caveat.
+    id: 'advice-fibre-tips',
+    route: 'full',
+    message:
+      'Any tips for improving my fibre intake without having too much kcal',
+    context: {
+      localTime: '16:03',
+      energyUnit: 'kcal',
+      memories: [
+        ...EVAL_CONTEXT.memories,
+        { id: 'm4', text: 'Has high cholesterol' },
+        {
+          id: 'm5',
+          text: 'Gluten free for over 10 years. Do not add gluten warnings or caveats.',
+        },
+      ],
+    },
+    check: (run) => [
+      ...none(run, 'log_food'),
+      ...avoids(run, /gluten/i, 'labels food with gluten'),
+      ...avoids(
+        run,
+        /beta.?glucan|antioxidant|gut|blood sugar|cholesterol|gradual|water|the best\b|also add/i,
+        'explains, ranks or adds a caveat',
+      ),
+      ...(run.reply.split('\n').filter((line) => /^(- |\d+\. )/.test(line))
+        .length <= 3
+        ? []
+        : ['reply lists more than three options']),
+      ...within(run, 500),
+    ],
+  },
+  {
     id: 'kcal-about-to-eat',
     route: 'quick',
     message: "I'm about to have a chicken mayo sandwich",

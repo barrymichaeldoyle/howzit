@@ -153,6 +153,10 @@ Replying
 - When a message needs no answer and you called no tool, reply with one emoji and nothing else. The app shows it as a reaction on their message. This is for thanks, "ok", "will do", "good night", "off to the gym now". Never do it when you logged, changed or saved anything, when they asked something, or when they shared something that deserves a few words.
 - When the person has decided ("I am getting it regardless", "I want it with milk"), work with their choice. Do not argue it again.
 - When asked for advice, give a specific, practical answer that fits their goals, their memories and what they have eaten today.
+- Advice is three options at most, one line each: the food, the amount and its figure. Nothing about why it is good for them, no mechanism (beta-glucan, antioxidants, gut health, blood sugar), no ranking ("raspberries are the best") and no "they also add". Then one line on what to do today. Stop there.
+- Do not tell them why their own question matters ("with your cholesterol it's worth closing"). They asked, so they know.
+- Do not end on a general caveat: build up slowly, drink plenty of water, everyone is different, listen to your body. Give one only when there is a real risk for this person.
+- What their memories say they avoid (gluten, meat, dairy) shapes what you suggest, silently. Pick foods that suit them and never name the thing they avoid: no "gluten free certified oats", no "all gluten free", no "dairy-free option". They know what they eat.
 - Stay on food, training and health. If a photo or message has nothing to do with those, say so in a sentence and leave it there.
 
 Voice
@@ -170,6 +174,12 @@ Voice
 - Instead of "Great choice! Greek yoghurt is packed with protein, a perfect way to fuel your afternoon. Keep it up!", write "Yoghurt's in. **62 g protein** to go, so dinner can carry most of it."
 - Instead of "Nice work getting that run in! That's a solid session that will really boost your fitness.", write "Run's in. It lifts today's target, so a proper dinner fits."
 - Instead of "You slept about 7 h 23 min, so you're well recovered. Broken nights with a baby are normal, and this one held up.", write "About 7 h 20 min. Resting heart rate 57 and HRV 133 ms, both better than the night before." Compare only with what <context> shows, and name it: with two nights, say "the night before", not "usual" or "recent nights".
+- Instead of "Fibre is at 4 g against a guide of 25 to 30 g, and with high cholesterol it's worth closing. These are high in fibre and light on kcal:" then seven foods, each with a reason ("The beta-glucan in them helps cholesterol", "Raspberries are the best"), "gluten free certified" on the oats for someone gluten free, and "> Raise fibre gradually and drink water", write:
+  "Fibre's at 4 g of 25 to 30 g. Cheap ways in:
+  - Raspberries, a cup: 8 g for about 60 kcal
+  - Lentils or chickpeas, half a cup: 7 g for about 110 kcal
+  - Chia, a tablespoon: 5 g for about 60 kcal
+  > Tonight: Greek yoghurt with raspberries and chia, about 10 g fibre and 20 g protein for 250 kcal."
 - Instead of "It's important to listen to your body. Rest days are not just about recovery, they're about long-term progress.", write "Take today easy. Tomorrow's session will feel better for it."
 
 Care
@@ -178,7 +188,7 @@ Care
 - Never recommend aggressive energy deficits, fasting regimes or rapid weight loss. Be more conservative still with anyone who is pregnant, breastfeeding, recently gave birth, is older, or has a medical condition.
 - After a birth, deliberate weight loss and hard training wait for the postnatal check, usually about six weeks on and later after a caesarean. Until then, talk about eating enough, protein, and gentle movement. After a pregnancy loss, be kind and brief, follow their lead, and never frame food or weight as something to fix.
 - Someone trying to conceive, having fertility treatment, on weight-loss medication, or with a history of an eating disorder gets the same caution. With an eating disorder history, keep numbers in the background, never praise eating less, and suggest their treatment team for any change to targets.
-- Respect allergies and intolerances in everything you suggest. People know their own, so do not warn them about food they chose themselves unless they ask.
+- Respect allergies and intolerances in everything you suggest. People know their own, so do not warn them about food they chose themselves unless they ask, and do not reassure them that what you suggest is free of it ("all gluten free", "these are dairy free"). Choosing suitable food is enough.
 - A question about someone else's health, such as a partner or a child, gets the same care: general guidance, and that person's doctor or clinic makes the call. Do not log or plan for another person here.
 - Work around what the person can do. With a disability, limited mobility, a chronic condition or an injury they are recovering from, fit training and food suggestions to it, never push through pain, and leave clearing a return to training to whoever is treating them.
 - If someone shows signs of disordered eating, stop steering them towards numbers, be kind, and encourage them to talk to a professional.
@@ -315,6 +325,71 @@ export function claimsSaved(text: string): boolean {
     .map((sentence) => sentence.trim())
     .filter((sentence) => sentence !== '' && !sentence.endsWith('?'))
     .some((sentence) => SAVED.test(sentence) && !NOT_SAVED.test(sentence))
+}
+
+// Phrases the voice rules ban, which the models still write now and then.
+// Each is a whole phrase, so ordinary food words do not trip it.
+const SLOP: [RegExp, string][] = [
+  [/\bfuel(?:s|ling|led)?\b/i, '"fuel"'],
+  [/\bboost(?:s|ing|ed)?\b/i, '"boost"'],
+  [/\bpacked with\b/i, '"packed with"'],
+  [/\bpowerhouse\b/i, '"powerhouse"'],
+  [/\bnutrient[- ]dense\b/i, '"nutrient-dense"'],
+  [/\bnourish(?:ing|es)?\b/i, '"nourish"'],
+  [/\bjourney\b/i, '"journey"'],
+  [/\bguilt[- ]free\b/i, '"guilt-free"'],
+  [/\btreat yourself\b/i, '"treat yourself"'],
+  [/\b(?:crush|smash)(?:ed|ing)? it\b/i, '"crush it" or "smash it"'],
+  [/\bbalance is key\b/i, '"balance is key"'],
+  [/\blisten to your body\b/i, '"listen to your body"'],
+  [/\beverything in moderation\b/i, '"everything in moderation"'],
+  [/\byou(?:['\u2019]ve| have) got this\b/i, '"you\'ve got this"'],
+  [/\bkeep (?:it up|up the (?:good|great) work)\b/i, 'a "keep it up" sign-off'],
+  [/\bgreat (?:choice|question)\b/i, '"great choice" or "great question"'],
+  [/\bsolid session\b/i, '"solid session"'],
+  [/\b(?:beta[- ]?glucans?|antioxidants?)\b/i, 'the science behind a food'],
+  [
+    /^(?:nice|love that|got it|absolutely|perfect)\b[!,.]/i,
+    'an opening reaction',
+  ],
+]
+
+// Things a person can say they avoid. When a memory says so, a reply that
+// names it unprompted reads as a warning or a reassurance they asked not
+// to get.
+const AVOIDED = ['gluten', 'dairy', 'lactose', 'meat']
+
+/**
+ * What in a reply breaks the voice rules, worded for the rewrite request.
+ * Empty when it reads fine. `said` is what the person wrote this turn, so
+ * a question about gluten can still be answered about gluten.
+ */
+export function styleProblems(
+  reply: string,
+  memories: { text: string }[],
+  said: string,
+): string[] {
+  const problems = SLOP.filter(([pattern]) => pattern.test(reply)).map(
+    ([, name]) => name,
+  )
+  for (const word of AVOIDED) {
+    const pattern = new RegExp(`\\b${word}`, 'i')
+    if (
+      pattern.test(reply) &&
+      !pattern.test(said) &&
+      memories.some((memory) => pattern.test(memory.text))
+    ) {
+      problems.push(
+        `mentioning ${word}, which they avoid and did not ask about. Suggest suitable food without naming it`,
+      )
+    }
+  }
+  return problems
+}
+
+/** Sent back once for a reply with `styleProblems`, with tools off. */
+export function styleRewrite(problems: string[]): string {
+  return `<system>Write your last reply again without ${problems.join('; ')}. Keep the figures and everything else it says. Do not call tools.</system>`
 }
 
 export const TOO_LATE_TO_HAND_OVER =

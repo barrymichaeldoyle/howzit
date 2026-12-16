@@ -204,7 +204,7 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   both models. Run `npx convex run account:usage` for tokens and cost per
   person per day. The prices are in `convex/lib/cost.ts` and need checking
   against Anthropic's list.
-- `npx convex run evals:run '{"trials":1}'` plays 117 fixed messages
+- `npx convex run evals:run '{"trials":1}'` plays 118 fixed messages
   (`convex/lib/evalCases.ts`), six of them photos, routed the way the app
   routes them. It reports what passed, how many went to the right model,
   the cost and the time taken. Add `"model"` to run every case on one
@@ -224,6 +224,11 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   `log-label` passed 5 of 5 (1 of 5 before) and `set-protein` went to the
   full model 5 of 5 (0 of 5 before). `stage-weaned` stays with the quick
   model on every run, before and after.
+- Measured on 16 December 2026 with the style check, one trial of all
+  118 cases: 113 passed and 85 of 87 graded messages went to the right
+  model, for $0.44. Four of the five failures passed three of three on a
+  rerun, and `log-no-repeat` two of three. The check sent 2 of 118
+  replies back, both for naming gluten unasked.
 - Measured on 16 December 2026 after the eaten-or-planned rules, one
   trial of all 117 cases: 115 passed and 85 of 86 graded messages went to
   the right model, for $0.45. `stage-stale` and `water-not-tracked` each

@@ -16,6 +16,7 @@ import {
   pastReply,
   sentOn,
   wholeReply,
+  styleProblems,
   QUICK_TOOLS,
   TOOLS,
   type ContextInput,
@@ -905,5 +906,49 @@ describe('saved foods', () => {
         fibre_g: 1,
       }),
     ).toThrow('serving')
+  })
+})
+
+describe('styleProblems', () => {
+  const glutenFree = [
+    { text: 'Gluten free for over 10 years. No gluten warnings.' },
+  ]
+
+  it('passes a plain reply', () => {
+    expect(
+      styleProblems('Yoghurt is in. **62 g protein** to go.', glutenFree, ''),
+    ).toEqual([])
+  })
+
+  it('catches banned phrases and the science behind a food', () => {
+    expect(
+      styleProblems(
+        'Oats are packed with fibre. The beta-glucan in them helps.',
+        [],
+        '',
+      ),
+    ).toEqual(['"packed with"', 'the science behind a food'])
+  })
+
+  it('catches an opening reaction', () => {
+    expect(styleProblems('Perfect, logged.', [], '')).toHaveLength(1)
+    expect(styleProblems('Logged. Perfect portion.', [], '')).toEqual([])
+  })
+
+  it('catches naming what they avoid when they did not ask', () => {
+    expect(
+      styleProblems('Cheap ways in, all gluten free:', glutenFree, 'fibre?'),
+    ).toHaveLength(1)
+  })
+
+  it('allows it when they asked, or when no memory says they avoid it', () => {
+    expect(
+      styleProblems(
+        'Yes, most rice cakes are gluten free.',
+        glutenFree,
+        'are rice cakes gluten free?',
+      ),
+    ).toEqual([])
+    expect(styleProblems('Oats can carry gluten.', [], '')).toEqual([])
   })
 })

@@ -31,6 +31,8 @@ import {
   TOOLS,
   UNSAVED_CLAIM,
   claimsSaved,
+  styleProblems,
+  styleRewrite,
   wholeReply,
 } from './lib/coach'
 import type { Topic } from './lib/access'
@@ -241,13 +243,18 @@ async function attempt(
   // As the app does, a reply claiming a save without a tool goes back once.
   let ranTool = false
   let checkedClaim = false
+  // As the app does, a reply that breaks the voice rules goes back once,
+  // and is written again without tools.
+  let checkedStyle = false
+  let rewriting = false
+  const memories = { ...EVAL_CONTEXT, ...item.context }.memories
   for (let request = 0; request < MAX_REQUESTS; request++) {
     const response = await chat({
       model,
       system: quick ? QUICK_SYSTEM : SYSTEM,
       tools: quick ? QUICK_TOOLS : TOOLS,
       turns,
-      toolsAllowed: true,
+      toolsAllowed: !rewriting,
       fallback: false,
     })
     const used = spend.get(model) ?? noUsage()
@@ -276,6 +283,21 @@ async function attempt(
       }
       // As the app does: a bare pleasantry becomes a reaction.
       const reaction = quick && request === 0 ? pleasantryReaction(text) : null
+      const problems =
+        reaction === null && request < MAX_REQUESTS - 1 && !checkedStyle
+          ? styleProblems(text, memories, item.message)
+          : []
+      if (problems.length > 0) {
+        checkedStyle = true
+        rewriting = true
+        console.log(`Sent back for style: ${problems.join('; ')}`)
+        turns.push(response.turn)
+        turns.push({
+          role: 'user',
+          parts: [{ type: 'text', text: styleRewrite(problems) }],
+        })
+        continue
+      }
       return {
         calls,
         // Graded as the person reads it, without the quick answers.

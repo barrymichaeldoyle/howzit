@@ -35,6 +35,8 @@ import {
   TOO_LATE_TO_HAND_OVER,
   TOOLS,
   claimsSaved,
+  styleProblems,
+  styleRewrite,
   UNSAVED_CLAIM,
 } from './lib/coach'
 import { pleasantryReaction, reactionOf } from './lib/chat'
@@ -366,6 +368,9 @@ export const reply = internalAction({
         throw new Error('No user message to reply to')
       }
 
+      // What the person wrote this turn, for `styleProblems`.
+      const said = unanswered.map((message) => message.text).join('\n')
+
       // Earlier turns go in as plain text. Only what is being answered
       // carries its photo, since resending every old photo would cost more
       // each turn.
@@ -458,6 +463,10 @@ export const reply = internalAction({
         // one has already been sent back, see `UNSAVED_CLAIM`.
         let ranTool = false
         let checkedClaim = false
+        // Whether a reply that broke the voice rules has gone back for a
+        // rewrite, see `styleProblems`. The rewrite runs without tools.
+        let checkedStyle = false
+        let rewriting = false
         for (let request = 0; request < MAX_REQUESTS; request++) {
           const last = request === MAX_REQUESTS - 1
           if (last) {
@@ -476,7 +485,7 @@ export const reply = internalAction({
             // The last request may only talk. Otherwise its tool calls
             // would be written and then reported as a failure, and a retry
             // would log everything twice.
-            toolsAllowed: !last,
+            toolsAllowed: !last && !rewriting,
             // The quick model has no fallback, and hands a refusal to the
             // full model instead.
             fallback: !quick,
@@ -530,6 +539,20 @@ export const reply = internalAction({
             // "You're welcome" against its instructions.
             const reaction =
               quick && request === 0 ? pleasantryReaction(text) : null
+            const problems =
+              reaction === null && !last && !checkedStyle
+                ? styleProblems(text, state.memories, said)
+                : []
+            if (problems.length > 0) {
+              checkedStyle = true
+              rewriting = true
+              turn.push(response.turn)
+              turn.push({
+                role: 'user',
+                parts: [{ type: 'text', text: styleRewrite(problems) }],
+              })
+              continue
+            }
             return { text: reaction ?? wholeReply(beforeTools, text) }
           }
 
