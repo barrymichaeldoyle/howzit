@@ -1,11 +1,14 @@
 import { undash } from '@/convex/lib/voice'
 
-// `tone` marks an energy or protein figure, drawn in the ring's colour so
-// "84 g protein" in a reply reads as the green on the Today screen.
+// `tone` marks an energy, protein, fibre or saturated fat figure, drawn in
+// its colour on the Today screen so "84 g protein" reads as the green ring
+// and "6 g fibre" as the teal bar.
+type Tone = 'energy' | 'protein' | 'fibre' | 'satFat'
+
 export type ReplySpan = {
   text: string
   bold: boolean
-  tone?: 'energy' | 'protein'
+  tone?: Tone
 }
 
 // "about 550 kcal", "2150 to 2600 kJ", "1,200kcal".
@@ -15,18 +18,25 @@ const ENERGY = /\d[\d,.]*(?:\s?(?:to|-)\s?\d[\d,.]*)?\s?(?:kcal|kJ)\b/g
 const PROTEIN =
   /\d[\d.]*(?:\s?(?:to|-)\s?\d[\d.]*)?\s?g(?:\s+of)?\s+protein\b/gi
 
-/** Splits one piece of text on the energy and protein figures in it. */
+// "8 g fibre", "8 g of fiber". As with protein, the word has to follow.
+const FIBRE =
+  /\d[\d.]*(?:\s?(?:to|-)\s?\d[\d.]*)?\s?g(?:\s+of)?\s+fib(?:re|er)\b/gi
+// "14 g saturated fat", "3 g of sat fat".
+const SAT_FAT =
+  /\d[\d.]*(?:\s?(?:to|-)\s?\d[\d.]*)?\s?g(?:\s+of)?\s+sat(?:urated|\.)?\s+fat\b/gi
+
+const FIGURES: [RegExp, Tone][] = [
+  [ENERGY, 'energy'],
+  [PROTEIN, 'protein'],
+  [FIBRE, 'fibre'],
+  [SAT_FAT, 'satFat'],
+]
+
+/** Splits one piece of text on the figures in it that have a colour. */
 function toned(text: string, bold: boolean): ReplySpan[] {
-  const found = [
-    ...[...text.matchAll(ENERGY)].map((match) => ({
-      match,
-      tone: 'energy' as const,
-    })),
-    ...[...text.matchAll(PROTEIN)].map((match) => ({
-      match,
-      tone: 'protein' as const,
-    })),
-  ].sort((one, two) => one.match.index - two.match.index)
+  const found = FIGURES.flatMap(([pattern, tone]) =>
+    [...text.matchAll(pattern)].map((match) => ({ match, tone })),
+  ).sort((one, two) => one.match.index - two.match.index)
   const spans: ReplySpan[] = []
   let from = 0
   for (const { match, tone } of found) {

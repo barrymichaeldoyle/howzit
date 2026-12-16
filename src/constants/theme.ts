@@ -16,10 +16,14 @@ export const Colors = {
     onAccent: '#FFFFFF',
     energy: '#FF5A0A',
     protein: '#1E9E3A',
-    // The same two hues dark enough for body text, for energy and protein
-    // figures in the coach's words. They clear 4.5:1 on every surface.
-    energyInk: '#C73E06',
+    // The same hues dark enough for body text, for figures in the coach's
+    // words: energy, protein, and fibre and saturated fat in the hues of
+    // their bars on Today (`weighed` and `gold`). They clear 4.5:1 on every
+    // surface, the accent-tinted tip note included.
+    energyInk: '#B13705',
     proteinInk: '#136B27',
+    fibreInk: '#096C62',
+    satFatInk: '#875800',
     track: '#E5E5EA',
     gold: '#946000',
     goldSoft: '#FFF1CC',
@@ -58,6 +62,8 @@ export const Colors = {
     protein: '#A8F000',
     energyInk: '#FF6A1A',
     proteinInk: '#A8F000',
+    fibreInk: '#3DD6C4',
+    satFatInk: '#FFD60A',
     track: '#2C2C2E',
     gold: '#FFD60A',
     goldSoft: '#332B00',

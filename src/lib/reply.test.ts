@@ -122,6 +122,28 @@ describe('figure tones', () => {
     ])
   })
 
+  it('marks fibre and saturated fat figures', () => {
+    expect(
+      replySpans(
+        'Raspberries add **8 g fibre**, and today has 14 g of saturated fat, 3 g sat fat in the milk',
+      ),
+    ).toEqual([
+      { text: 'Raspberries add ', bold: false },
+      { text: '8 g fibre', bold: true, tone: 'fibre' },
+      { text: ', and today has ', bold: false },
+      { text: '14 g of saturated fat', bold: false, tone: 'satFat' },
+      { text: ', ', bold: false },
+      { text: '3 g sat fat', bold: false, tone: 'satFat' },
+      { text: ' in the milk', bold: false },
+    ])
+  })
+
+  it('leaves a weight of food alone', () => {
+    expect(replySpans('a cup of berries, 150 g, is high in fibre')).toEqual([
+      { text: 'a cup of berries, 150 g, is high in fibre', bold: false },
+    ])
+  })
+
   it('takes a range as one figure', () => {
     expect(replySpans('2150 to 2600 kJ')).toEqual([
       { text: '2150 to 2600 kJ', bold: false, tone: 'energy' },
