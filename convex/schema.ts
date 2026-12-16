@@ -300,6 +300,31 @@ export default defineSchema({
     .index('by_profile', ['profileId'])
     .index('by_token', ['token']),
 
+  // Push tokens WidgetKit hands the home screen widgets and the watch
+  // complications, so a change on the server reloads them at once. Kept by
+  // `widgetPush.ts`.
+  widgetTokens: defineTable({
+    profileId: v.id('profiles'),
+    // Hex APNs token. It names one device's widgets, not a person.
+    token: v.string(),
+    device: v.union(v.literal('phone'), v.literal('watch')),
+    // Debug builds get their pushes from the APNs sandbox.
+    sandbox: v.boolean(),
+    updatedAt: v.number(),
+    // Set while a push is waiting to go, so a burst of edits sends one.
+    queuedAt: v.optional(v.number()),
+    sentAt: v.optional(v.number()),
+  })
+    .index('by_profile', ['profileId'])
+    .index('by_token', ['token']),
+
+  // The signed APNs provider token, reused for up to 40 minutes. Apple
+  // turns away a sender that signs a new one too often.
+  apnsAuth: defineTable({
+    jwt: v.string(),
+    issuedAt: v.number(),
+  }),
+
   // Durable facts the coach has learned about a person: goals, allergies,
   // what "my usual shake" means. Sent to the model on every turn.
   memories: defineTable({

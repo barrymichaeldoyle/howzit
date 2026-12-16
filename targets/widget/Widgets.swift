@@ -24,6 +24,7 @@ struct GlanceProvider: TimelineProvider {
     Task {
       let now = Date.now
       let entry = await entry()
+      await GlanceClient.syncWidgetPush()
       // The phone asks for a reload whenever the log changes. This covers
       // a meal logged from the watch, and midnight, when the day starts
       // again from nothing.
@@ -152,16 +153,36 @@ struct GlanceView: View {
   }
 }
 
+private let todayFamilies: [WidgetFamily] = [
+  .systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline,
+]
+
+private func today(kind: String, families: [WidgetFamily]) -> some WidgetConfiguration {
+  StaticConfiguration(kind: kind, provider: GlanceProvider()) { entry in
+    GlanceView(entry: entry)
+  }
+  .configurationDisplayName("Today")
+  .description("What is left of today's energy and protein.")
+  .supportedFamilies(families)
+}
+
+// A widget bundle cannot choose between two widgets by OS version, only
+// add one. So before iOS 26 this is the widget, and from 26 it steps
+// aside, hidden under another kind, for the one that takes pushes.
 struct TodayWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "today", provider: GlanceProvider()) { entry in
-      GlanceView(entry: entry)
-    }
-    .configurationDisplayName("Today")
-    .description("What is left of today's energy and protein.")
-    .supportedFamilies([
-      .systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline,
-    ])
+    today(
+      kind: WidgetPushes.available ? "today.unpushed" : "today",
+      families: WidgetPushes.available ? [] : todayFamilies
+    )
+  }
+}
+
+@available(iOS 26.0, *)
+struct PushedTodayWidget: Widget {
+  var body: some WidgetConfiguration {
+    today(kind: "today", families: todayFamilies)
+      .pushHandler(GlancePushHandler.self)
   }
 }
 
@@ -182,6 +203,9 @@ struct CoachControl: ControlWidget {
 struct HowzitWidgets: WidgetBundle {
   var body: some Widget {
     TodayWidget()
+    if #available(iOS 26.0, *) {
+      PushedTodayWidget()
+    }
     if #available(iOS 18.0, *) {
       CoachControl()
     }

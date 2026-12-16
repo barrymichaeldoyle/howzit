@@ -86,6 +86,45 @@ http.route({
   }),
 })
 
+// The push token WidgetKit gave a widget extension on the phone or the
+// watch, so changes on the server reload the widgets straight away.
+http.route({
+  path: '/glance/widget-token',
+  method: 'POST',
+  handler: httpAction(async (ctx, request) => {
+    const profileId = await glanceOwner(ctx, request)
+    if (profileId === null) {
+      return json({ error: 'signed-out' }, 401)
+    }
+    let body: unknown
+    try {
+      body = await request.json()
+    } catch {
+      return json({ error: 'Send JSON' }, 400)
+    }
+    const { token, device, sandbox, widgets } = (body ?? {}) as Record<
+      string,
+      unknown
+    >
+    if (
+      typeof token !== 'string' ||
+      (device !== 'phone' && device !== 'watch') ||
+      typeof sandbox !== 'boolean' ||
+      typeof widgets !== 'number'
+    ) {
+      return json({ error: 'Send token, device, sandbox and widgets' }, 400)
+    }
+    const stored = await ctx.runMutation(internal.widgetPush.register, {
+      profileId,
+      token,
+      device,
+      sandbox,
+      widgets,
+    })
+    return stored ? json({ ok: true }) : json({ error: 'bad-token' }, 400)
+  }),
+})
+
 // The icon Garmin shows when someone connects their account to Howzit.
 http.route({
   path: '/garmin/icon.png',

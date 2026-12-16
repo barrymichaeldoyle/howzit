@@ -13,6 +13,8 @@ module.exports = (config) => ({
     planned: { light: '#6A3FD0', dark: '#B48CFF' },
   },
   entitlements: {
+    // WidgetKit push reloads. Export switches this to production.
+    'aps-environment': 'development',
     'com.apple.security.application-groups':
       config.ios.entitlements['com.apple.security.application-groups'],
   },

@@ -1,4 +1,5 @@
 import Foundation
+import WidgetKit
 
 // Shared by the app, the home screen widgets, the watch app and its
 // complications. The phone app writes the key into this group, and the
@@ -185,6 +186,45 @@ enum GlanceClient {
     let glance = try JSONDecoder().decode(Glance.self, from: data)
     defaults?.set(data, forKey: "glanceCache")
     return glance
+  }
+
+  /// Hands the server the token WidgetKit gave these widgets, so it can
+  /// push a reload when today changes. Sent again only when the token or
+  /// the key changes. A count of zero widgets drops the token.
+  static func registerWidgetPush(token: Data, widgets: Int) async {
+    let hex = token.map { String(format: "%02x", $0) }.joined()
+    let sent = "\(hex)|\(key ?? "")|\(widgets > 0)"
+    guard defaults?.string(forKey: "widgetPushSent") != sent,
+      var request = try? request("glance/widget-token")
+    else { return }
+    #if os(watchOS)
+      let device = "watch"
+    #else
+      let device = "phone"
+    #endif
+    #if DEBUG
+      let sandbox = true
+    #else
+      let sandbox = false
+    #endif
+    request.httpMethod = "POST"
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.httpBody = try? JSONSerialization.data(withJSONObject: [
+      "token": hex, "device": device, "sandbox": sandbox, "widgets": widgets,
+    ])
+    guard let (_, response) = try? await URLSession.shared.data(for: request),
+      (response as? HTTPURLResponse)?.statusCode == 200
+    else { return }
+    defaults?.set(sent, forKey: "widgetPushSent")
+  }
+
+  /// For a timeline reload: a widget is placed, so make sure the server
+  /// has its push token. Covers a token that arrived before the key did.
+  static func syncWidgetPush() async {
+    guard #available(iOS 26.0, watchOS 26.0, *),
+      let info = await WidgetCenter.shared.currentPushInfo
+    else { return }
+    await registerWidgetPush(token: info.token, widgets: 1)
   }
 
   static func say(_ text: String, at date: Date = .now) async throws {

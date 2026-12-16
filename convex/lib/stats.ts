@@ -1,5 +1,6 @@
 import type { Id } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
+import { queueWidgetPush } from '../widgetPush'
 import { dayTargetOf, trainingOn } from './dayEnergy'
 
 /**
@@ -45,6 +46,7 @@ export async function refreshDay(
   ) {
     if (existing !== null) {
       await ctx.db.delete(existing._id)
+      await queueWidgetPush(ctx, profileId, day)
     }
     return
   }
@@ -86,4 +88,7 @@ export async function refreshDay(
   } else {
     await ctx.db.replace(existing._id, stat)
   }
+  // Plans do not change the totals but do show on the widgets, so this
+  // runs on every refresh rather than only when a figure moved.
+  await queueWidgetPush(ctx, profileId, day)
 }

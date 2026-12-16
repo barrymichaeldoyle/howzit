@@ -12,6 +12,8 @@ module.exports = (config) => ({
     protein: '#A8F000',
   },
   entitlements: {
+    // WidgetKit push reloads. Export switches this to production.
+    'aps-environment': 'development',
     'com.apple.security.application-groups':
       config.ios.entitlements['com.apple.security.application-groups'],
   },

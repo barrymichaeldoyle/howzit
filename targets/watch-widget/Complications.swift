@@ -33,6 +33,7 @@ struct GlanceProvider: TimelineProvider {
     Task {
       let now = Date.now
       let entry = await entry()
+      await GlanceClient.syncWidgetPush()
       let soon = now.addingTimeInterval(30 * 60)
       let midnight = Calendar.current.startOfDay(for: now.addingTimeInterval(24 * 60 * 60))
       completion(Timeline(entries: [entry], policy: .after(min(soon, midnight.addingTimeInterval(60)))))
@@ -87,14 +88,45 @@ struct ComplicationView: View {
   }
 }
 
-@main
-struct HowzitComplication: Widget {
+private let todayFamilies: [WidgetFamily] = [
+  .accessoryCircular, .accessoryRectangular, .accessoryInline, .accessoryCorner,
+]
+
+private func today(kind: String, families: [WidgetFamily]) -> some WidgetConfiguration {
+  StaticConfiguration(kind: kind, provider: GlanceProvider()) { entry in
+    ComplicationView(entry: entry)
+  }
+  .configurationDisplayName("Today")
+  .description("What is left of today's energy.")
+  .supportedFamilies(families)
+}
+
+// A widget bundle cannot choose between two widgets by OS version, only
+// add one. So before watchOS 26 this is the complication, and from 26 it
+// steps aside, hidden under another kind, for the one that takes pushes.
+struct TodayComplication: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "today", provider: GlanceProvider()) { entry in
-      ComplicationView(entry: entry)
+    today(
+      kind: WidgetPushes.available ? "today.unpushed" : "today",
+      families: WidgetPushes.available ? [] : todayFamilies
+    )
+  }
+}
+
+@available(watchOS 26.0, *)
+struct PushedTodayComplication: Widget {
+  var body: some WidgetConfiguration {
+    today(kind: "today", families: todayFamilies)
+      .pushHandler(GlancePushHandler.self)
+  }
+}
+
+@main
+struct HowzitComplications: WidgetBundle {
+  var body: some Widget {
+    TodayComplication()
+    if #available(watchOS 26.0, *) {
+      PushedTodayComplication()
     }
-    .configurationDisplayName("Today")
-    .description("What is left of today's energy.")
-    .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline, .accessoryCorner])
   }
 }
