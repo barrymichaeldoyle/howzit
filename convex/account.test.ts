@@ -140,4 +140,24 @@ describe('account.usage', () => {
       },
     ])
   })
+
+  it('leaves out a welcome that no model wrote', async () => {
+    const t = convexTest(schema, modules)
+    await fill(t, barry)
+    await t.run(async (ctx) => {
+      const profile = await ctx.db.query('profiles').first()
+      if (profile === null) {
+        throw new Error('No profile')
+      }
+      await ctx.db.insert('messages', {
+        profileId: profile._id,
+        day,
+        role: 'assistant',
+        text: 'Welcome.',
+        status: 'done',
+      })
+    })
+    const rows = await t.query(internal.account.usage, {})
+    expect(rows).toMatchObject([{ day, replies: 1, costUsd: 0.0222 }])
+  })
 })

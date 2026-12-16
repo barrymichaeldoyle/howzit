@@ -245,7 +245,12 @@ export const usage = internalQuery({
       if (message._creationTime < since) {
         break
       }
-      if (message.role !== 'assistant') {
+      // The welcome written at sign-up is an assistant message that no
+      // model wrote. Counted, it made the day's cost unknown.
+      if (
+        message.role !== 'assistant' ||
+        (message.model === undefined && message.inputTokens === undefined)
+      ) {
         continue
       }
       const key = `${message.profileId} ${message.day}`
