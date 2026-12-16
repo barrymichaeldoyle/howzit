@@ -59,7 +59,9 @@ struct ComplicationView: View {
       if let glance = entry.glance {
         switch family {
         case .accessoryRectangular:
-          AccessoryLines(glance: glance, energy: Color("energy"), protein: Color("protein"))
+          AccessoryLines(
+            glance: glance, energy: Color("energy"), protein: Color("protein"),
+            planned: Color("planned"))
         case .accessoryInline:
           Text(glance.energyLine)
         case .accessoryCorner:
@@ -79,7 +81,9 @@ struct ComplicationView: View {
               .tint(Color("energy"))
             }
         default:
-          AccessoryRings(glance: glance, energy: Color("energy"), protein: Color("protein"))
+          AccessoryRings(
+            glance: glance, energy: Color("energy"), protein: Color("protein"),
+            planned: Color("planned"))
         }
       } else {
         Image(systemName: "fork.knife")

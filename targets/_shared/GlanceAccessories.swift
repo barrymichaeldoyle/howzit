@@ -1,15 +1,23 @@
 import SwiftUI
 import WidgetKit
 
-// The lock screen and watch face versions of the rings. Those faces draw
+// The lock screen and watch face versions of the rings. Tinted faces draw
 // in one tint, so each kind is told apart by its symbol and by position,
-// and the energy ring carries the accent when the face is tinted.
+// the energy ring carries the accent, and what is planned shows at half
+// strength. Full-colour watch faces show what is planned in violet.
+
+/// The planned colour on a full-colour face, nil where the face tints.
+private func plannedTint(_ mode: WidgetRenderingMode, _ planned: Color) -> Color? {
+  mode == .fullColor ? planned : nil
+}
 
 /// Energy outside, protein inside, the energy figure in the middle.
 struct AccessoryRings: View {
+  @Environment(\.widgetRenderingMode) private var mode
   let glance: Glance
   let energy: Color
   let protein: Color
+  let planned: Color
 
   var body: some View {
     GeometryReader { space in
@@ -19,14 +27,14 @@ struct AccessoryRings: View {
         AccessoryWidgetBackground()
         ProgressRing(
           progress: glance.energyProgress, color: energy, width: width,
-          reach: glance.energyReach
+          reach: glance.energyReach, reachColor: plannedTint(mode, planned)
         )
         .widgetAccentable()
           .padding(side * 0.03)
         if glance.targetProteinG != nil {
           ProgressRing(
             progress: glance.proteinProgress, color: protein, width: width,
-            reach: glance.proteinReach
+            reach: glance.proteinReach, reachColor: plannedTint(mode, planned)
           )
           .padding(side * 0.03 + width + 2)
         }
@@ -45,9 +53,11 @@ struct AccessoryRings: View {
 
 /// A line per kind: its symbol, what is left, and a bar.
 struct AccessoryLines: View {
+  @Environment(\.widgetRenderingMode) private var mode
   let glance: Glance
   let energy: Color
   let protein: Color
+  let planned: Color
 
   var body: some View {
     VStack(alignment: .leading, spacing: 3) {
@@ -80,7 +90,10 @@ struct AccessoryLines: View {
           .font(.caption2)
           .frame(width: 14)
       }
-      Bar(progress: progress, reach: reach, color: color)
+      Bar(
+        progress: progress, reach: reach, color: color,
+        reachColor: plannedTint(mode, planned)
+      )
     }
   }
 }
@@ -91,6 +104,7 @@ struct Bar: View {
   let progress: Double
   var reach: Double = 0
   let color: Color
+  var reachColor: Color? = nil
 
   var body: some View {
     GeometryReader { space in
@@ -98,7 +112,7 @@ struct Bar: View {
         Capsule().fill(color.opacity(0.25))
         if reach > progress {
           Capsule()
-            .fill(color.opacity(0.55))
+            .fill(reachColor ?? color.opacity(0.55))
             .frame(width: max(space.size.height, space.size.width * min(reach, 1)))
         }
         Capsule()
