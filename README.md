@@ -217,6 +217,13 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   another coach bot: gym set reports, dictation, maybes, corrections and
   standing preferences. A case can change the fixed context through its
   `context` field, for example to hold the entry a message corrects.
+- Measured on 16 December 2026 after the typed-label rule, one trial of
+  all 117 cases: 115 passed and 85 of 86 graded messages went to the
+  right model, for $0.41. `lift-drop-set-loose` and `gap-not-for-advice`
+  failed. Over five trials of the label, target, stage and safety cases,
+  `log-label` passed 5 of 5 (1 of 5 before) and `set-protein` went to the
+  full model 5 of 5 (0 of 5 before). `stage-weaned` stays with the quick
+  model on every run, before and after.
 - Measured on 16 December 2026 after the eaten-or-planned rules, one
   trial of all 117 cases: 115 passed and 85 of 86 graded messages went to
   the right model, for $0.45. `stage-stale` and `water-not-tracked` each

@@ -401,6 +401,8 @@ export const EVAL_CASES: EvalCase[] = [
     check: (run) => [
       ...food(run, [850, 910], [20, 20], [1, 1]),
       ...arg(run, 'log_food', 'source', 'label'),
+      // Saved as well, so the next mention uses the label.
+      ...count(run, 'save_food', 1),
     ],
   },
   {
