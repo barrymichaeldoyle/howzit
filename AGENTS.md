@@ -202,6 +202,11 @@ Rules:
   `expo-image-picker` with `microphonePermission: false` strips the
   microphone string that dictation needs, and iOS then kills the app when
   it asks. Check `ios/Howzit/Info.plist` after changing plugin options.
+- Local typecheck reads `expo-env.d.ts`, which Expo generates and git
+  ignores. It adds React Native Web's style types, so a web-only style
+  prop passes on your machine and fails in CI. Reanimated's CSS
+  transition props go in a constant typed `CSSTransitionProperties`, not
+  in `StyleSheet.create`.
 - Hermes, the JS engine on the phone, lacks `Array.prototype.toSorted`.
   It passes typecheck and tests, then crashes on the device. Sort a copy
   with `.sort` in anything under `src/`.

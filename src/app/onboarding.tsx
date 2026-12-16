@@ -19,6 +19,7 @@ import {
   View,
 } from 'react-native'
 import Animated, {
+  type CSSTransitionProperties,
   FadeInDown,
   FadeInLeft,
   FadeInRight,
@@ -1785,6 +1786,7 @@ function Questions({
               <Animated.View
                 style={[
                   styles.bar,
+                  BAR_TRANSITION,
                   { backgroundColor: theme.accent },
                   { width: `${(place / asked.length) * 100}%` },
                 ]}
@@ -1906,6 +1908,14 @@ function Questions({
   )
 }
 
+// Reanimated runs CSS transitions on an Animated view. They stay out of
+// StyleSheet.create, whose types know only React Native's own style props.
+const BAR_TRANSITION: CSSTransitionProperties = {
+  transitionProperty: 'width',
+  transitionDuration: 380,
+  transitionTimingFunction: 'ease-out',
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   header: {
@@ -1918,13 +1928,7 @@ const styles = StyleSheet.create({
   back: { width: 24, alignItems: 'center' },
   hidden: { opacity: 0 },
   track: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
-  bar: {
-    height: 6,
-    borderRadius: 3,
-    transitionProperty: 'width',
-    transitionDuration: 380,
-    transitionTimingFunction: 'ease-out',
-  },
+  bar: { height: 6, borderRadius: 3 },
   content: { padding: Spacing.four, flexGrow: 1 },
   step: { gap: Spacing.three },
   body: { gap: Spacing.three, marginTop: Spacing.three },
