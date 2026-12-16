@@ -97,7 +97,14 @@ struct TodayView: View {
 
   private func refresh() async {
     do {
-      glance = try await GlanceClient.today()
+      let fresh = try await GlanceClient.today()
+      // The complications may still show older figures, so catch them up.
+      if fresh.eatenKj != glance?.eatenKj || fresh.proteinG != glance?.proteinG
+        || fresh.day != glance?.day
+      {
+        WidgetCenter.shared.reloadAllTimelines()
+      }
+      glance = fresh
       problem = nil
     } catch GlanceError.signedOut {
       problem = "Open Howzit on your iPhone to sign in again."

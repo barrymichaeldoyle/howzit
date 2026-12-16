@@ -34,6 +34,29 @@ final class WatchLink: NSObject, WCSessionDelegate {
     try? session.updateApplicationContext(context)
   }
 
+  /// Tells the watch the figures changed so its complications reload now
+  /// rather than at their next scheduled refresh. A complication transfer
+  /// wakes the watch app in the background, but only while a Howzit
+  /// complication is on the active face, and watchOS allows about 50 a day.
+  func nudge() {
+    guard WCSession.isSupported() else { return }
+    let session = WCSession.default
+    guard session.activationState == .activated, session.isPaired,
+      session.isWatchAppInstalled
+    else { return }
+    // Only the newest nudge matters, so drop any still queued.
+    for transfer in session.outstandingUserInfoTransfers
+    where transfer.userInfo["reload"] != nil {
+      transfer.cancel()
+    }
+    let info: [String: Any] = ["reload": Date.now.timeIntervalSince1970]
+    if session.isComplicationEnabled, session.remainingComplicationUserInfoTransfers > 0 {
+      session.transferCurrentComplicationUserInfo(info)
+    } else {
+      session.transferUserInfo(info)
+    }
+  }
+
   func session(
     _ session: WCSession,
     activationDidCompleteWith activationState: WCSessionActivationState,
@@ -93,6 +116,7 @@ public class HowzitGlanceModule: Module {
 
     Function("reload") {
       WidgetCenter.shared.reloadAllTimelines()
+      WatchLink.shared.nudge()
     }
   }
 }
