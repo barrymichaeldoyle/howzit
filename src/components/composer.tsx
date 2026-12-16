@@ -105,8 +105,15 @@ export function Composer({
           <Image
             source={{ uri: photo.uri }}
             style={styles.thumbnail}
-            accessibilityLabel="Photo to send"
+            accessibilityLabel={
+              photo.label === true ? 'Nutrition label to send' : 'Photo to send'
+            }
           />
+          {photo.label === true && (
+            <ThemedText type="label" themeColor="textSecondary">
+              Nutrition label
+            </ThemedText>
+          )}
           <Pressable
             accessibilityRole="button"
             onPress={() => setPhoto(null)}
@@ -187,11 +194,12 @@ export function Composer({
         </ScrollView>
       )}
       {choosing && (
-        <View style={styles.sources}>
+        <View style={[styles.sources, styles.wrap]}>
           {(
             [
               ['camera', 'Take photo'],
               ['library', 'Choose from library'],
+              ['label', 'Scan a label'],
             ] as const
           ).map(([source, label]) => (
             <Pressable
@@ -336,6 +344,7 @@ const styles = StyleSheet.create({
   preview: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   thumbnail: { width: 56, height: 56, borderRadius: 10 },
   sources: { flexDirection: 'row', gap: Spacing.two },
+  wrap: { flexWrap: 'wrap' },
   bleed: { marginHorizontal: -Spacing.three },
   inset: { paddingHorizontal: Spacing.three },
   source: {

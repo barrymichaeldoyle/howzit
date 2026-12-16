@@ -19,6 +19,7 @@ import type * as days from "../days.js";
 import type * as evals from "../evals.js";
 import type * as events from "../events.js";
 import type * as feedback from "../feedback.js";
+import type * as foods from "../foods.js";
 import type * as game from "../game.js";
 import type * as gaps from "../gaps.js";
 import type * as garmin from "../garmin.js";
@@ -107,6 +108,7 @@ declare const fullApi: ApiFromModules<{
   evals: typeof evals;
   events: typeof events;
   feedback: typeof feedback;
+  foods: typeof foods;
   game: typeof game;
   gaps: typeof gaps;
   garmin: typeof garmin;

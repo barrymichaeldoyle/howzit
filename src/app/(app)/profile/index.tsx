@@ -41,6 +41,7 @@ import {
   unitOf,
   type WeightUnit,
 } from '@/convex/lib/weight'
+import { useFoods, useRemoveFood } from '@/hooks/use-foods'
 import { useMemories, useRemoveMemory } from '@/hooks/use-memories'
 import {
   useDeleteEverything,
@@ -295,6 +296,53 @@ function TrackingGroup() {
   )
 }
 
+/**
+ * Packaged foods read off a label. Hidden until there is one, since the
+ * way in is "Scan a label" in the chat.
+ */
+function FoodsGroup({ unit }: { unit: EnergyUnit }) {
+  const foods = useFoods()
+  const removeFood = useRemoveFood()
+  if (foods === undefined || foods.length === 0) {
+    return null
+  }
+  return (
+    <SettingsGroup
+      title="Saved foods"
+      footer="Read off their labels. The coach logs these figures whenever you mention one."
+    >
+      {foods.map((food) => (
+        <SettingsRow
+          key={food._id}
+          label={food.name}
+          detail={`${food.serving}, ${formatEnergy(food.energyKj, unit)}, ${Math.round(food.proteinG)} g protein`}
+          accessory={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${food.name}`}
+              hitSlop={8}
+              onPress={() =>
+                Alert.alert('Remove this food?', food.name, [
+                  {
+                    text: 'Remove',
+                    style: 'destructive',
+                    onPress: () => void removeFood({ foodId: food._id }),
+                  },
+                  { text: 'Cancel', style: 'cancel' },
+                ])
+              }
+            >
+              <ThemedText type="label" themeColor="accent">
+                Remove
+              </ThemedText>
+            </Pressable>
+          }
+        />
+      ))}
+    </SettingsGroup>
+  )
+}
+
 function MemoriesGroup() {
   const router = useRouter()
   const memories = useMemories()
@@ -460,6 +508,8 @@ export default function ProfileScreen() {
       <GarminGroup />
 
       <MemoriesGroup />
+
+      <FoodsGroup unit={profile.energyUnit} />
 
       <SettingsGroup>
         <SettingsRow

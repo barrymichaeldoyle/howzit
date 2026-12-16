@@ -121,6 +121,7 @@ export const send = mutation({
     day: v.string(),
     localTime: v.string(),
     imageId: v.optional(v.id('_storage')),
+    scan: v.optional(v.literal('label')),
   },
   handler: async (ctx, args) => {
     await sendMessage(ctx, await requireProfile(ctx), args)

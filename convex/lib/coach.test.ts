@@ -4,6 +4,7 @@ import {
   claimsSaved,
   parseEntryInput as parseEntry,
   parseEventInput,
+  parseFoodInput,
   parseGoal,
   parseTargetsInput,
   parseReplaces,
@@ -20,6 +21,7 @@ import {
   type ContextInput,
 } from './coach'
 import { EVAL_CONTEXT, EVAL_DAY } from './evalCases'
+import { kcalToKj } from './energy'
 
 const TODAY = '2026-12-11'
 const parseEntryInput = (raw: unknown) => parseEntry(raw, TODAY)
@@ -626,12 +628,15 @@ describe('TOOLS', () => {
       'delete_lift',
       'delete_workout',
       'forget',
+      'forget_food',
       'log_lift',
       'remember',
       'remove_event',
       'remove_plan',
       'remove_water',
       'report_gap',
+      // Over the grammar limit as strict. parseFoodInput checks its figures.
+      'save_food',
       'send_to_garmin',
     ])
   })
@@ -855,5 +860,42 @@ describe('claimsSaved', () => {
     'Most of it came from what you logged at lunch.',
   ])('leaves alone: %s', (text) => {
     expect(claimsSaved(text)).toBe(false)
+  })
+})
+
+describe('saved foods', () => {
+  it('reads a save_food call into one pack', () => {
+    expect(
+      parseFoodInput({
+        name: 'Steri Stumpi chocolate',
+        serving: '350 ml bottle',
+        energy: 250,
+        energy_unit: 'kcal',
+        protein_g: 12,
+        sat_fat_g: 3,
+        fibre_g: 0,
+      }),
+    ).toEqual({
+      name: 'Steri Stumpi chocolate',
+      serving: '350 ml bottle',
+      energyKj: kcalToKj(250),
+      proteinG: 12,
+      satFatG: 3,
+      fibreG: 0,
+    })
+  })
+
+  it('refuses a food without a serving', () => {
+    expect(() =>
+      parseFoodInput({
+        name: 'Bar',
+        serving: ' ',
+        energy: 800,
+        energy_unit: 'kJ',
+        protein_g: 1,
+        sat_fat_g: 1,
+        fibre_g: 1,
+      }),
+    ).toThrow('serving')
   })
 })

@@ -8,6 +8,7 @@ import {
   buildContext,
   type ContextInput,
   parseEntryInput,
+  parseFoodInput,
   parseEventInput,
   parseFlag,
   parseGoal,
@@ -125,6 +126,7 @@ export function contextText(
     tracking: state.tracking,
     waterMl: state.waterMl,
     memories: state.memories,
+    foods: state.foods,
     today: state.today,
     yesterday: state.yesterday,
     week: state.week,
@@ -224,6 +226,17 @@ export async function runTool(
         profileId,
         text: parseTextField(input, 'fact'),
         replaces: parseReplaces(input),
+      })
+    case 'save_food':
+      return await ctx.runMutation(internal.coachData.saveFood, {
+        profileId,
+        ...parseFoodInput(input),
+        replaces: parseReplaces(input),
+      })
+    case 'forget_food':
+      return await ctx.runMutation(internal.coachData.forgetFood, {
+        profileId,
+        foodId: parseTextField(input, 'food_id'),
       })
     case 'report_gap':
       return await ctx.runMutation(internal.coachData.reportGap, {
@@ -387,6 +400,12 @@ export const reply = internalAction({
       for (const message of unanswered) {
         if (message.imageId !== null) {
           content.push(await imageBlock(ctx, message.imageId))
+          if (message.scan === 'label') {
+            content.push({
+              type: 'text',
+              text: '(Scanned a nutrition label to save.)',
+            })
+          }
         }
         if (message.text !== '') {
           content.push({ type: 'text', text: message.text })
@@ -581,10 +600,15 @@ export const reply = internalAction({
         throw new Error(`No final reply after ${MAX_REQUESTS} requests`)
       }
 
-      // A photo goes straight to the full model. Everything else gets the
-      // quick model first, which answers or hands over.
+      // A meal photo goes straight to the full model. Everything else,
+      // scanned labels included, gets the quick model first, which answers
+      // or hands over.
       let about: Topic | 'photo' = 'photo'
-      if (unanswered.every((message) => message.imageId === null)) {
+      if (
+        unanswered.every(
+          (message) => message.imageId === null || message.scan === 'label',
+        )
+      ) {
         const first = await converse(QUICK_MODEL, true)
         if ('text' in first) {
           await finish('done', first.text)

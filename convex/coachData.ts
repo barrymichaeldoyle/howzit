@@ -192,6 +192,10 @@ export const context = internalQuery({
       .withIndex('by_profile', (q) => q.eq('profileId', profileId))
       .order('desc')
       .take(MEMORY_LIMIT)
+    const foods = await ctx.db
+      .query('foods')
+      .withIndex('by_profile', (q) => q.eq('profileId', profileId))
+      .take(FOOD_LIMIT)
     const recent = await ctx.db
       .query('messages')
       .withIndex('by_profile', (q) =>
@@ -339,6 +343,15 @@ export const context = internalQuery({
         id: memory._id,
         text: memory.text,
       })),
+      foods: foods.map((food) => ({
+        id: food._id,
+        name: food.name,
+        serving: food.serving,
+        energyKj: food.energyKj,
+        proteinG: food.proteinG,
+        satFatG: food.satFatG,
+        fibreG: food.fibreG,
+      })),
       today: await dayLog(ctx, profileId, day),
       yesterday: await dayLog(ctx, profileId, shiftDay(day, -1)),
       week,
@@ -383,6 +396,7 @@ export const context = internalQuery({
           text: message.text,
           day: message.day,
           imageId: message.imageId ?? null,
+          scan: message.scan ?? null,
           // Sent since the coach last replied, so still to be answered.
           unanswered:
             message.role === 'user' &&
@@ -743,6 +757,57 @@ export const remember = internalMutation({
         : `Remembered, in place of ${merged} older ${merged === 1 ? 'memory' : 'memories'}.`,
       missing.length === 0 ? '' : ` No memory with id ${missing.join(', ')}.`,
     ].join('')
+  },
+})
+
+// Enough for the cans, bars and tubs one person buys. Past it the coach
+// estimates as before.
+export const FOOD_LIMIT = 100
+
+export const saveFood = internalMutation({
+  args: {
+    profileId: v.id('profiles'),
+    name: v.string(),
+    serving: v.string(),
+    energyKj: v.number(),
+    proteinG: v.number(),
+    satFatG: v.number(),
+    fibreG: v.number(),
+    replaces: v.array(v.string()),
+  },
+  handler: async (ctx, { profileId, replaces, ...food }) => {
+    if (await gone(ctx, profileId)) {
+      return GONE
+    }
+    for (const raw of replaces) {
+      const id = ctx.db.normalizeId('foods', raw)
+      const old = id === null ? null : await ctx.db.get(id)
+      if (old !== null && old.profileId === profileId) {
+        await ctx.db.delete(old._id)
+      }
+    }
+    const saved = await ctx.db
+      .query('foods')
+      .withIndex('by_profile', (q) => q.eq('profileId', profileId))
+      .take(FOOD_LIMIT)
+    if (saved.length >= FOOD_LIMIT) {
+      return `Not saved: ${FOOD_LIMIT} foods are saved already. Ask which to remove.`
+    }
+    await ctx.db.insert('foods', { profileId, ...food })
+    return 'Saved.'
+  },
+})
+
+export const forgetFood = internalMutation({
+  args: { profileId: v.id('profiles'), foodId: v.string() },
+  handler: async (ctx, { profileId, foodId }) => {
+    const id = ctx.db.normalizeId('foods', foodId)
+    const food = id === null ? null : await ctx.db.get(id)
+    if (food === null || food.profileId !== profileId) {
+      return `No saved food with id ${foodId}.`
+    }
+    await ctx.db.delete(food._id)
+    return 'Removed.'
   },
 })
 

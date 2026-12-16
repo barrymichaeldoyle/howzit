@@ -17,6 +17,8 @@ const LABELS: Record<string, string> = {
   set_life_stage: 'Updating your profile',
   remember: 'Making a note',
   forget: 'Forgetting that',
+  save_food: 'Saving the label',
+  forget_food: 'Removing a saved food',
   add_plan: 'Adding to your plan',
   remove_plan: 'Changing your plan',
   complete_plan: 'Ticking off your plan',

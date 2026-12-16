@@ -3,7 +3,12 @@ import { api } from '@/convex/_generated/api'
 import type { Id } from '@/convex/_generated/dataModel'
 import { localDay, localTime } from '@/convex/lib/day'
 
-export type Photo = { uri: string; mimeType: string }
+export type Photo = {
+  uri: string
+  mimeType: string
+  // Taken with "Scan a label": read by the quick model and saved as a food.
+  label?: boolean
+}
 
 /** The conversation, oldest first. `undefined` while loading. */
 export function useMessages() {
@@ -39,6 +44,9 @@ export function useSendMessage() {
       day: localDay(now),
       localTime: localTime(now),
       ...(imageId === null ? {} : { imageId }),
+      ...(imageId !== null && photo?.label === true
+        ? { scan: 'label' as const }
+        : {}),
     })
   }
 }

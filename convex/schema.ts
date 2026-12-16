@@ -335,6 +335,19 @@ export default defineSchema({
     text: v.string(),
   }).index('by_profile', ['profileId']),
 
+  // Packaged foods read off a nutrition label, so the same can or bar is
+  // logged with the label's figures every time after. Values are for the
+  // serving named, usually the whole pack.
+  foods: defineTable({
+    profileId: v.id('profiles'),
+    name: v.string(),
+    serving: v.string(),
+    energyKj: v.number(),
+    proteinG: v.number(),
+    satFatG: v.number(),
+    fibreG: v.number(),
+  }).index('by_profile', ['profileId']),
+
   // Personal access tokens, which let an AI assistant act for one person
   // through the MCP endpoint, see `mcp.ts`. Only a hash is stored: the
   // token itself is shown once, when it is made.
@@ -382,6 +395,9 @@ export default defineSchema({
     role: v.union(v.literal('user'), v.literal('assistant')),
     text: v.string(),
     imageId: v.optional(v.id('_storage')),
+    // The photo was taken with "Scan a label", so the quick model reads it
+    // and it does not use up a coach reply.
+    scan: v.optional(v.literal('label')),
     // An assistant message is inserted as `pending` when the user sends, and
     // filled in when the coach action finishes.
     status: v.union(

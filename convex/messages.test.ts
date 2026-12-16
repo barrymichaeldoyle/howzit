@@ -705,6 +705,7 @@ describe('coach data', () => {
         text: 'Two eggs',
         day: at.day,
         imageId: null,
+        scan: null,
         unanswered: true,
       },
     ])

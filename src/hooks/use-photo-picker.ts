@@ -60,7 +60,7 @@ async function choosePhoto(): Promise<Photo | null> {
   return toPhoto(await ImagePicker.launchImageLibraryAsync(OPTIONS))
 }
 
-type PhotoSource = 'camera' | 'library'
+type PhotoSource = 'camera' | 'library' | 'label'
 
 /**
  * Opens the camera or the library and hands back the chosen photo. The
@@ -69,9 +69,9 @@ type PhotoSource = 'camera' | 'library'
  */
 export function usePhotoPicker(onPicked: (photo: Photo) => void) {
   return async (source: PhotoSource) => {
-    const photo = await (source === 'camera' ? takePhoto() : choosePhoto())
+    const photo = await (source === 'library' ? choosePhoto() : takePhoto())
     if (photo !== null) {
-      onPicked(photo)
+      onPicked(source === 'label' ? { ...photo, label: true } : photo)
     }
   }
 }

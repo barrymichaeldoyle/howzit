@@ -33,6 +33,7 @@ export async function sendMessage(
     day: string
     localTime: string
     imageId?: Id<'_storage'>
+    scan?: 'label'
   },
 ): Promise<Id<'messages'> | null> {
   const text = args.text.trim()
@@ -115,6 +116,10 @@ export async function sendMessage(
     text,
     status: 'done',
     ...(args.imageId === undefined ? {} : { imageId: args.imageId }),
+    // Only a photo can be a scanned label.
+    ...(args.imageId !== undefined && args.scan === 'label'
+      ? { scan: 'label' as const }
+      : {}),
   })
   if (queued) {
     return null

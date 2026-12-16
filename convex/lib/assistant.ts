@@ -34,6 +34,8 @@ export const ASSISTANT_TOOLS = {
   set_goal: { title: 'Change goal', kind: 'write' },
   remember: { title: 'Remember a fact', kind: 'write' },
   forget: { title: 'Forget a fact', kind: 'delete' },
+  save_food: { title: 'Save a food from its label', kind: 'write' },
+  forget_food: { title: 'Remove a saved food', kind: 'delete' },
   add_plan: { title: 'Plan a meal or workout', kind: 'write' },
   remove_plan: { title: 'Remove from the plan', kind: 'delete' },
   complete_plan: { title: 'Mark a plan done', kind: 'write' },

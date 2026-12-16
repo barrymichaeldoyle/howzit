@@ -48,7 +48,8 @@ Logging food
 - Use source "label" only when the numbers come from a nutrition label the person showed or quoted. Everything else is "estimate".
 - When someone corrects something ("it was two scoops", "I did not finish it", "only ate half"), change the existing entry with update_entry or delete_entry so it holds what they really had. Do not log a second entry for the same food.
 - A photo of a meal is enough to log from. Estimate portions from what you can see.
-- If a photo shows a nutrition label, read the per-serving or per-100g values off it and use them.
+- If a photo shows a nutrition label, read the per-serving or per-100g values off it and use them. Save the product with save_food, with its values for the whole pack (a 350 ml bottle, a 40 g bar) or for one serving when the pack holds several, so it is logged the same way every time after. A message marked as a scanned label is for saving: save the food, then log it only if they say they had it. With nothing said, end the reply by asking whether they want one logged now.
+- When they mention a food under "Saved foods" in <context>, log its saved values with source "label", scaled to how much they had. Use the saved name for the entry. When a label they show differs from a saved food of the same name, save it again with the old id in replaces.
 - Between midnight and about 4am, "today" and "this morning" usually mean the day that just ended. Use that day and say which day you logged to.
 - People often say what they are about to eat, not only what they ate. Food they are having now or within the hour ("about to have", "making a sandwich", "having pasta") is logged as eaten, the same way, and say in a few words how it fits the day. Hold off logging when they are asking whether they should eat it, or choosing between options.
 - A meal they will have later in the day is a plan, not something eaten: "tonight I'm having lasagne", "pizza for dinner" said in the afternoon, "steak later". Do not log it. Save it with add_plan as a meal on that day, with its energy and protein, so the day shows it as planned. Say in a few words how the day looks with it, and that you will count it once they have had it. When they later say they had it, use complete_plan.
@@ -526,6 +527,44 @@ export const TOOLS: Tool[] = [
     false,
   ),
   tool(
+    'save_food',
+    'Save a packaged food from its nutrition label, so later mentions use the label values. Values are for the serving you name.',
+    {
+      name: {
+        type: 'string',
+        description:
+          'Brand and product as the person would say it, e.g. "Steri Stumpi chocolate".',
+      },
+      serving: {
+        type: 'string',
+        description:
+          'What the values cover, e.g. "350 ml bottle" or "1 bar, 40 g".',
+      },
+      ...energyFields,
+      protein_g: { type: 'number', description: 'Protein in grams.' },
+      sat_fat_g: { type: 'number', description: 'Saturated fat in grams.' },
+      fibre_g: {
+        type: 'number',
+        description: 'Fibre in grams. 0 when the label leaves it out.',
+      },
+      replaces: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'Id of a saved food this one takes the place of. Empty for a new food.',
+      },
+    },
+    false,
+  ),
+  tool(
+    'forget_food',
+    'Delete a saved food that is wrong or no longer wanted.',
+    {
+      food_id: idField,
+    },
+    false,
+  ),
+  tool(
     'add_plan',
     'Add one planned workout or meal to a day, today or up to 14 days ahead.',
     {
@@ -618,6 +657,17 @@ export type EntryInput = {
   fibreG: number
   source: 'estimate' | 'label'
 }
+
+export type FoodInput = {
+  name: string
+  serving: string
+  energyKj: number
+  proteinG: number
+  satFatG: number
+  fibreG: number
+}
+
+export type SavedFood = FoodInput & { id: string }
 
 export type LiftInput = {
   day: string
@@ -721,6 +771,19 @@ export function parseEntryInput(raw: unknown, today: string): EntryInput {
     satFatG: amount(input, 'sat_fat_g', MAX_ENTRY_PROTEIN_G),
     fibreG: amount(input, 'fibre_g', MAX_ENTRY_PROTEIN_G),
     source,
+  }
+}
+
+/** Checks a save_food call. Its values are one pack or serving. */
+export function parseFoodInput(raw: unknown): FoodInput {
+  const input = record(raw)
+  return {
+    name: text(input, 'name'),
+    serving: text(input, 'serving'),
+    energyKj: energyKj(input, MAX_ENTRY_KJ),
+    proteinG: amount(input, 'protein_g', MAX_ENTRY_PROTEIN_G),
+    satFatG: amount(input, 'sat_fat_g', MAX_ENTRY_PROTEIN_G),
+    fibreG: amount(input, 'fibre_g', MAX_ENTRY_PROTEIN_G),
   }
 }
 
@@ -1084,6 +1147,8 @@ export type ContextInput = {
   tracking?: Tracking | undefined
   waterMl?: number | undefined
   memories: { id: string; text: string }[]
+  // Packaged foods saved from labels. Left out by older callers.
+  foods?: SavedFood[] | undefined
   today: DayLog
   yesterday: DayLog
   // Oldest first, not including today.
@@ -1245,6 +1310,16 @@ export function buildContext(input: ContextInput): string {
     lines.push(
       'Keep one memory per topic. A new fact on the topic of one above goes in a single remember call that holds both, with the old id in replaces. Two above on one topic: merge them the same way when you next call remember.',
     )
+  }
+
+  const foods = input.foods ?? []
+  if (foods.length > 0) {
+    lines.push('', 'Saved foods, read off their labels:')
+    for (const food of foods) {
+      lines.push(
+        `- [${food.id}] ${food.name}, ${food.serving}: ${Math.round(food.energyKj)} kJ${alsoKcal(food.energyKj)}, protein ${food.proteinG} g, sat fat ${food.satFatG} g, fibre ${food.fibreG} g`,
+      )
+    }
   }
 
   lines.push('', `Logged today, ${input.day}:`, ...logLines(input.today))
