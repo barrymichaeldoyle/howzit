@@ -23,6 +23,30 @@ type Logged =
   | { kind: 'workout'; id: Id<'workouts'> }
   | { kind: 'entry'; id: Id<'entries'> }
 
+// The meal a plan is for, which the Today list already shows by time.
+const MEAL = '(breakfast|lunch|dinner|supper|snack|dessert)'
+const MEAL_LABEL = new RegExp(`^${MEAL}\\s*:\\s*`, 'i')
+const MEAL_ONLY = new RegExp(`^${MEAL}\\s*:?$`, 'i')
+
+function capitalised(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/**
+ * A planned meal's name as it reads in the log: "Lunch: chicken and veg"
+ * becomes "Chicken and veg". The plan's notes stay with the plan, since
+ * they read as instructions, unless the title only names the meal, as in
+ * "Dinner" with "Chicken stir-fry" in the notes.
+ */
+export function loggedName(title: string, details: string): string {
+  const name = title.trim()
+  if (MEAL_ONLY.test(name)) {
+    const food = details.trim()
+    return food === '' ? name : `${name.replace(/:$/, '')}: ${food}`
+  }
+  return capitalised(name.replace(MEAL_LABEL, '').trim())
+}
+
 /**
  * Marks a plan done. With `log`, it also goes into the log as planned: a
  * workout with its minutes and energy, a meal with its energy and protein.
@@ -39,8 +63,6 @@ export async function completePlan(
     return null
   }
   let logged: Logged
-  const description =
-    plan.details === '' ? plan.title : `${plan.title}: ${plan.details}`
   if (plan.kind === 'workout') {
     const id = await ctx.db.insert('workouts', {
       profileId: plan.profileId,
@@ -54,7 +76,7 @@ export async function completePlan(
     const id = await ctx.db.insert('entries', {
       profileId: plan.profileId,
       day: plan.day,
-      description: description.slice(0, 200),
+      description: loggedName(plan.title, plan.details).slice(0, 200),
       energyKj: plan.energyKj,
       proteinG: plan.proteinG,
       source: 'estimate',
