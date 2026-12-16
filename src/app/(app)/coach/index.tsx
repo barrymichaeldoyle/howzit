@@ -18,7 +18,12 @@ import { MessageBubble } from '@/components/message-bubble'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
 import { MAX_WAITING, waitingBehind } from '@/convex/lib/chat'
-import { useMessages, useSendMessage, type Photo } from '@/hooks/use-coach'
+import {
+  useMessages,
+  useOnline,
+  useSendMessage,
+  type Photo,
+} from '@/hooks/use-coach'
 import { useKeyboardVisible } from '@/hooks/use-keyboard-visible'
 import { useTheme } from '@/hooks/use-theme'
 import { useCoachOnScreen } from '@/hooks/use-reminders'
@@ -44,6 +49,7 @@ export default function CoachScreen() {
   useCoachOnScreen()
   const messages = useMessages()
   const sendMessage = useSendMessage()
+  const online = useOnline()
   const [error, setError] = useState<string | null>(null)
   // A message started for the person, such as a change to an entry.
   const [draft, setDraft] = useState<{ text: string; id: number } | null>(null)
@@ -143,6 +149,17 @@ export default function CoachScreen() {
                     heldBack={item.heldBack}
                     activity={item.activity}
                   />
+                  {!online &&
+                    item.role === 'user' &&
+                    item.status === 'pending' && (
+                      <ThemedText
+                        type="small"
+                        themeColor="textSecondary"
+                        style={styles.waiting}
+                      >
+                        Waiting for signal
+                      </ThemedText>
+                    )}
                   {item.logged !== null && item.status === 'done' && (
                     <LoggedCard
                       entries={item.logged.entries}
@@ -196,6 +213,7 @@ export default function CoachScreen() {
 }
 
 const styles = StyleSheet.create({
+  waiting: { alignSelf: 'flex-end' },
   screen: { flex: 1 },
   messages: { padding: Spacing.three, gap: Spacing.two },
   turn: { gap: Spacing.two },
