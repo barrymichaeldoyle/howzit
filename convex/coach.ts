@@ -1,4 +1,3 @@
-import Anthropic, { APIError } from '@anthropic-ai/sdk'
 import { tellsIn, undash } from './lib/voice'
 import { v } from 'convex/values'
 import { internal } from './_generated/api'
@@ -44,10 +43,9 @@ import { parseGapInput } from './lib/gap'
 import { hideReplies, splitReplies } from './lib/rich'
 import { gate, heldBack, type Topic } from './lib/access'
 import { addUsage, costUsd, noUsage, type Usage } from './lib/cost'
+import type { ImageType, Part, Turn } from './lib/llm'
+import { apiErrorText, chat } from './providers'
 import { activityLabel } from './lib/activity'
-
-type MessageParam = Anthropic.Beta.BetaMessageParam
-type ContentBlockParam = Anthropic.Beta.BetaContentBlockParam
 
 // A turn is normally one or two requests: log, then confirm. The cap stops a
 // confused loop from spending without limit.
@@ -61,12 +59,12 @@ const OUT_OF_TOOLS =
 // reply that reads as live and work done per reply.
 const PROGRESS_INTERVAL_MS = 400
 
-const IMAGE_TYPES = [
+const IMAGE_TYPES: ImageType[] = [
   'image/jpeg',
   'image/png',
   'image/gif',
   'image/webp',
-] as const
+]
 const CHUNK = 0x8000
 
 export type Scope = {
@@ -90,7 +88,7 @@ function toBase64(bytes: Uint8Array): string {
 async function imageBlock(
   ctx: ActionCtx,
   imageId: Id<'_storage'>,
-): Promise<ContentBlockParam> {
+): Promise<Part> {
   const blob = await ctx.storage.get(imageId)
   const mediaType = IMAGE_TYPES.find((type) => type === blob?.type)
   if (blob === null || mediaType === undefined) {
@@ -98,11 +96,8 @@ async function imageBlock(
   }
   return {
     type: 'image',
-    source: {
-      type: 'base64',
-      media_type: mediaType,
-      data: toBase64(new Uint8Array(await blob.arrayBuffer())),
-    },
+    mediaType,
+    base64: toBase64(new Uint8Array(await blob.arrayBuffer())),
   }
 }
 
@@ -357,10 +352,6 @@ export const reply = internalAction({
     }
 
     try {
-      const apiKey = process.env.ANTHROPIC_API_KEY
-      if (apiKey === undefined) {
-        throw new Error('ANTHROPIC_API_KEY is not set on this deployment')
-      }
       const state = await ctx.runQuery(internal.coachData.context, {
         profileId: args.profileId,
         day: args.day,
@@ -378,20 +369,30 @@ export const reply = internalAction({
       // Earlier turns go in as plain text. Only what is being answered
       // carries its photo, since resending every old photo would cost more
       // each turn.
-      const messages: MessageParam[] = state.history
+      const messages: Turn[] = state.history
         .filter((message) => !message.unanswered)
-        .map((message, index, earlier) => ({
-          role: message.role,
-          content:
-            message.role === 'assistant'
-              ? pastReply(message.text, earlier.length - index)
-              : `${sentOn(message.day, args.day)}${message.imageId === null ? '' : '(Sent a photo.) '}${message.text}`,
-        }))
+        .map((message, index, earlier): Turn =>
+          message.role === 'assistant'
+            ? {
+                role: 'assistant',
+                text: pastReply(message.text, earlier.length - index),
+                calls: [],
+              }
+            : {
+                role: 'user',
+                parts: [
+                  {
+                    type: 'text',
+                    text: `${sentOn(message.day, args.day)}${message.imageId === null ? '' : '(Sent a photo.) '}${message.text}`,
+                  },
+                ],
+              },
+        )
       // The API requires the conversation to open with a user message.
       while (messages[0]?.role === 'assistant') {
         messages.shift()
       }
-      const content: ContentBlockParam[] = [
+      const content: Part[] = [
         {
           type: 'text',
           text: contextText(state, args.day, args.localTime),
@@ -411,9 +412,8 @@ export const reply = internalAction({
           content.push({ type: 'text', text: message.text })
         }
       }
-      messages.push({ role: 'user', content })
+      messages.push({ role: 'user', parts: content })
 
-      const client = new Anthropic({ apiKey })
       const scope = {
         profileId: args.profileId,
         day: args.day,
@@ -464,60 +464,45 @@ export const reply = internalAction({
             // Told plainly, because a model that cannot call a tool will
             // otherwise say it logged something when it did not.
             const tail = turn.at(-1)
-            if (tail !== undefined && Array.isArray(tail.content)) {
-              tail.content.push({ type: 'text', text: OUT_OF_TOOLS })
+            if (tail?.role === 'user') {
+              tail.parts.push({ type: 'text', text: OUT_OF_TOOLS })
             }
           }
-          const stream = client.beta.messages.stream({
+          const response = await chat({
             model,
-            max_tokens: 16000,
-            // If a safety classifier declines the request, the API retries
-            // it on another model inside the same call. The quick model has
-            // no such fallback, and hands a refusal to the full model.
-            ...(quick
-              ? {}
-              : {
-                  betas: ['server-side-fallback-2026-07-01' as const],
-                  fallbacks: 'default' as const,
-                }),
-            output_config: { effort: 'low' },
-            cache_control: { type: 'ephemeral' },
             system: quick ? QUICK_SYSTEM : SYSTEM,
             tools: quick ? QUICK_TOOLS : TOOLS,
+            turns: turn,
             // The last request may only talk. Otherwise its tool calls
             // would be written and then reported as a failure, and a retry
             // would log everything twice.
-            ...(last ? { tool_choice: { type: 'none' as const } } : {}),
-            messages: turn,
-          })
-          // Names the tool as soon as the model starts writing its call,
-          // so the wait before any words says what is happening.
-          stream.on('streamEvent', (event) => {
-            if (
-              event.type === 'content_block_start' &&
-              event.content_block.type === 'tool_use'
-            ) {
+            toolsAllowed: !last,
+            // The quick model has no fallback, and hands a refusal to the
+            // full model instead.
+            fallback: !quick,
+            // Names the tool as soon as the model starts writing its call,
+            // so the wait before any words says what is happening.
+            onToolStart: (name) => {
               void ctx
                 .runMutation(internal.coachData.activity, {
                   replyId: args.replyId,
-                  activity: activityLabel(event.content_block.name),
+                  activity: activityLabel(name),
                 })
                 .catch(() => null)
-            }
+            },
+            onText: (snapshot) => {
+              if (Date.now() - savedAt >= PROGRESS_INTERVAL_MS) {
+                show(wholeReply(beforeTools, snapshot))
+              }
+            },
           })
-          stream.on('text', (_delta, snapshot) => {
-            if (Date.now() - savedAt >= PROGRESS_INTERVAL_MS) {
-              show(wholeReply(beforeTools, snapshot))
-            }
-          })
-          const response = await stream.finalMessage()
           await saving
           const used = spent.get(response.model) ?? noUsage()
           addUsage(used, response.usage)
           spent.set(response.model, used)
           answeredBy = response.model
 
-          if (response.stop_reason === 'refusal') {
+          if (response.stop === 'refused') {
             // Handing over is only safe before anything has been saved.
             // A declined message is treated as health, so it is never
             // held back from the full model.
@@ -526,22 +511,17 @@ export const reply = internalAction({
               : { text: 'I cannot help with that one.' }
           }
 
-          const text = response.content
-            .flatMap((block) => (block.type === 'text' ? [block.text] : []))
-            .join('\n')
-            .trim()
-          if (response.stop_reason !== 'tool_use') {
+          const { text } = response
+          if (response.stop !== 'tools') {
             if (text === '') {
-              throw new Error(
-                `Empty reply (stop_reason ${response.stop_reason})`,
-              )
+              throw new Error(`Empty reply (stop_reason ${response.reason})`)
             }
             if (!last && !ranTool && !checkedClaim && claimsSaved(text)) {
               checkedClaim = true
-              turn.push({ role: 'assistant', content: response.content })
+              turn.push(response.turn)
               turn.push({
                 role: 'user',
-                content: [{ type: 'text', text: UNSAVED_CLAIM }],
+                parts: [{ type: 'text', text: UNSAVED_CLAIM }],
               })
               show(wholeReply(beforeTools, '').trim())
               continue
@@ -559,43 +539,41 @@ export const reply = internalAction({
           show(wholeReply(beforeTools, '').trim())
           await saving
 
-          const handOver = response.content.find(
-            (block) => block.type === 'tool_use' && block.name === HAND_OVER,
+          const handOver = response.calls.find(
+            (call) => call.name === HAND_OVER,
           )
           // Only before anything is saved. The full model starts the turn
           // again, and would log a second time whatever was logged here.
-          if (handOver?.type === 'tool_use' && request === 0) {
+          if (handOver !== undefined && request === 0) {
             return { handedOver: parseTopic(handOver.input) }
           }
 
           ranTool = true
-          // The whole content goes back unchanged, thinking blocks included.
-          turn.push({ role: 'assistant', content: response.content })
-          const results: Anthropic.Beta.BetaToolResultBlockParam[] = []
-          for (const block of response.content) {
-            if (block.type !== 'tool_use') {
-              continue
-            }
+          // The reply goes back as the provider sent it, thinking included.
+          turn.push(response.turn)
+          const results: Part[] = []
+          for (const call of response.calls) {
             try {
-              if (block.name === HAND_OVER) {
+              if (call.name === HAND_OVER) {
                 throw new Error(TOO_LATE_TO_HAND_OVER)
               }
               results.push({
                 type: 'tool_result',
-                tool_use_id: block.id,
-                content: await runTool(ctx, scope, block.name, block.input),
+                callId: call.id,
+                content: await runTool(ctx, scope, call.name, call.input),
+                isError: false,
               })
             } catch (error) {
               // The model reads the message and can correct its arguments.
               results.push({
                 type: 'tool_result',
-                tool_use_id: block.id,
+                callId: call.id,
                 content: error instanceof Error ? error.message : 'Tool failed',
-                is_error: true,
+                isError: true,
               })
             }
           }
-          turn.push({ role: 'user', content: results })
+          turn.push({ role: 'user', parts: results })
         }
         throw new Error(`No final reply after ${MAX_REQUESTS} requests`)
       }
@@ -641,11 +619,7 @@ export const reply = internalAction({
           : {},
       )
     } catch (error) {
-      if (error instanceof APIError) {
-        console.error(`Claude API error ${error.status}: ${error.message}`)
-      } else {
-        console.error(error)
-      }
+      console.error(apiErrorText(error) ?? error)
       await finish('error', 'I could not reply just now. Please try again.')
     }
   },

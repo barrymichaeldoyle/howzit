@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addUsage, costUsd, noUsage } from './cost'
+import { addUsage, anthropicUsage, costUsd, noUsage } from './cost'
 
 const usage = {
   inputTokens: 10_000,
@@ -38,14 +38,17 @@ describe('costUsd', () => {
 
   it('adds up responses, keeping hour-long writes apart', () => {
     const total = noUsage()
-    addUsage(total, {
-      input_tokens: 10,
-      output_tokens: 100,
-      cache_read_input_tokens: 500,
-      cache_creation_input_tokens: 2000,
-      cache_creation: { ephemeral_1h_input_tokens: 1500 },
-    })
-    addUsage(total, { input_tokens: 5, output_tokens: 50 })
+    addUsage(
+      total,
+      anthropicUsage({
+        input_tokens: 10,
+        output_tokens: 100,
+        cache_read_input_tokens: 500,
+        cache_creation_input_tokens: 2000,
+        cache_creation: { ephemeral_1h_input_tokens: 1500 },
+      }),
+    )
+    addUsage(total, anthropicUsage({ input_tokens: 5, output_tokens: 50 }))
     expect(total).toEqual({
       inputTokens: 2515,
       outputTokens: 150,

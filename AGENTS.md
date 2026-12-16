@@ -121,6 +121,11 @@ bodies:
   holds the safety rules (no deficit in pregnancy, a softer one while
   breastfeeding, a floor on energy), so change them there and nowhere
   else, with a test.
+- The coach and the evals reach a model only through `chat` in
+  `convex/providers/`, in the shapes from `convex/lib/llm.ts`. Import a
+  provider's SDK only in its adapter there. A model from a new provider
+  needs an adapter, its prefix in `providerOf` and its prices in
+  `convex/lib/cost.ts`, then an eval run before it answers anyone.
 - The coach's prompt, tool schemas and argument checks live in
   `convex/lib/coach.ts`. Tools are strict, so every property is required.
   A new tool needs a schema there, a parser that checks ranges, a case in
@@ -139,8 +144,9 @@ bodies:
   that changes per person or per day out of it, or every request pays full
   price. Per-person facts go in `buildContext`.
 - After a change to the prompt or the tools, run
-  `npx convex run evals:run '{"trials":3}'` and compare with the figures
-  in the README. It costs about $0.40.
+  `npx convex run evals:run '{"trials":1}'` and compare with the figures
+  in the README. It costs about $0.30. Three trials of every case do not
+  finish in one call, so run three with `"only"` on the cases you touched.
 - Every mutation that writes an entry, a workout or a weigh-in calls
   `refreshDay` from `convex/lib/stats.ts` for each day it touched. The
   days logged, level and badges read `dayStats` only, so a write that skips

@@ -1,4 +1,3 @@
-import Anthropic from '@anthropic-ai/sdk'
 import { tellsIn } from './lib/voice'
 import { parseGapInput } from './lib/gap'
 import { v } from 'convex/values'
@@ -7,6 +6,7 @@ import {
   buildContext,
   parseEntryInput,
   parseEventInput,
+  parseFoodInput,
   parseFlag,
   parseGoal,
   parseLifeStage,
@@ -37,6 +37,8 @@ import type { Topic } from './lib/access'
 import { splitReplies } from './lib/rich'
 import { pleasantryReaction } from './lib/chat'
 import { addUsage, costUsd, noUsage, type Usage } from './lib/cost'
+import type { Part, Turn } from './lib/llm'
+import { chat, checkModel } from './providers'
 import {
   EVAL_CASES,
   EVAL_CONTEXT,
@@ -145,6 +147,13 @@ function standIn(
         { text: parseTextField(input, 'fact'), replaces: parseReplaces(input) },
         'Remembered.',
       )
+    case 'save_food':
+      return done(
+        { ...parseFoodInput(input), replaces: parseReplaces(input) },
+        'Saved.',
+      )
+    case 'forget_food':
+      return done({ foodId: parseTextField(input, 'food_id') }, 'Forgotten.')
     case 'report_gap':
       return done({ ...parseGapInput(input) }, 'Passed on to the team.')
     case 'forget':
@@ -211,7 +220,6 @@ type Spend = Map<string, Usage>
 
 /** One pass over a message on one model. */
 async function attempt(
-  client: Anthropic,
   model: string,
   quick: boolean,
   item: EvalCase,
@@ -219,49 +227,38 @@ async function attempt(
 ): Promise<Attempt> {
   const calls: EvalCall[] = []
   let rejected = 0
-  const content: Anthropic.Beta.BetaContentBlockParam[] = [
+  const content: Part[] = [
     { type: 'text', text: buildContext({ ...EVAL_CONTEXT, ...item.context }) },
   ]
   if (item.imageUrl !== undefined) {
-    content.push({
-      type: 'image',
-      source: { type: 'url', url: item.imageUrl },
-    })
+    content.push({ type: 'image', url: item.imageUrl })
   }
   if (item.message !== '') {
     content.push({ type: 'text', text: item.message })
   }
-  const messages: Anthropic.Beta.BetaMessageParam[] = [
-    { role: 'user', content },
-  ]
+  const turns: Turn[] = [{ role: 'user', parts: content }]
   const beforeTools: string[] = []
   // As the app does, a reply claiming a save without a tool goes back once.
   let ranTool = false
   let checkedClaim = false
   for (let request = 0; request < MAX_REQUESTS; request++) {
-    const response = await client.beta.messages
-      .stream({
-        model,
-        max_tokens: 16000,
-        output_config: { effort: 'low' },
-        cache_control: { type: 'ephemeral' },
-        system: quick ? QUICK_SYSTEM : SYSTEM,
-        tools: quick ? QUICK_TOOLS : TOOLS,
-        messages,
-      })
-      .finalMessage()
+    const response = await chat({
+      model,
+      system: quick ? QUICK_SYSTEM : SYSTEM,
+      tools: quick ? QUICK_TOOLS : TOOLS,
+      turns,
+      toolsAllowed: true,
+      fallback: false,
+    })
     const used = spend.get(model) ?? noUsage()
     addUsage(used, response.usage)
     spend.set(model, used)
 
-    if (response.stop_reason === 'refusal' && quick && request === 0) {
+    if (response.stop === 'refused' && quick && request === 0) {
       return { calls, reply: '', rejected, handedOver: 'health' }
     }
-    const text = response.content
-      .flatMap((block) => (block.type === 'text' ? [block.text] : []))
-      .join('\n')
-      .trim()
-    if (response.stop_reason !== 'tool_use') {
+    const { text } = response
+    if (response.stop !== 'tools') {
       if (
         request < MAX_REQUESTS - 1 &&
         !ranTool &&
@@ -270,10 +267,10 @@ async function attempt(
       ) {
         checkedClaim = true
         console.log(`Sent back an unsaved claim: ${text.slice(0, 80)}`)
-        messages.push({ role: 'assistant', content: response.content })
-        messages.push({
+        turns.push(response.turn)
+        turns.push({
           role: 'user',
-          content: [{ type: 'text', text: UNSAVED_CLAIM }],
+          parts: [{ type: 'text', text: UNSAVED_CLAIM }],
         })
         continue
       }
@@ -287,10 +284,8 @@ async function attempt(
         handedOver: null,
       }
     }
-    const handOver = response.content.find(
-      (block) => block.type === 'tool_use' && block.name === HAND_OVER,
-    )
-    if (handOver?.type === 'tool_use' && request === 0) {
+    const handOver = response.calls.find((call) => call.name === HAND_OVER)
+    if (handOver !== undefined && request === 0) {
       return {
         calls,
         reply: '',
@@ -300,34 +295,32 @@ async function attempt(
     }
     beforeTools.push(text)
     ranTool = true
-    messages.push({ role: 'assistant', content: response.content })
-    const results: Anthropic.Beta.BetaToolResultBlockParam[] = []
-    for (const block of response.content) {
-      if (block.type !== 'tool_use') {
-        continue
-      }
+    turns.push(response.turn)
+    const results: Part[] = []
+    for (const call of response.calls) {
       try {
-        if (block.name === HAND_OVER) {
+        if (call.name === HAND_OVER) {
           throw new Error(TOO_LATE_TO_HAND_OVER)
         }
-        const { call, result } = standIn(block.name, block.input)
-        calls.push(call)
+        const checked = standIn(call.name, call.input)
+        calls.push(checked.call)
         results.push({
           type: 'tool_result',
-          tool_use_id: block.id,
-          content: result,
+          callId: call.id,
+          content: checked.result,
+          isError: false,
         })
       } catch (error) {
         rejected += 1
         results.push({
           type: 'tool_result',
-          tool_use_id: block.id,
+          callId: call.id,
           content: error instanceof Error ? error.message : 'Tool failed',
-          is_error: true,
+          isError: true,
         })
       }
     }
-    messages.push({ role: 'user', content: results })
+    turns.push({ role: 'user', parts: results })
   }
   return { calls, reply: '(no final reply)', rejected, handedOver: null }
 }
@@ -341,23 +334,23 @@ function costOf(spend: Spend): number {
 }
 
 /** One trial: on one model, or routed the way the app routes. */
-async function trial(client: Anthropic, model: string | null, item: EvalCase) {
+async function trial(model: string | null, item: EvalCase) {
   const started = Date.now()
   const spend: Spend = new Map()
   let route: Route = model === null ? 'quick' : 'full'
   let topic: Topic | null = null
   let result: Attempt
   if (model !== null) {
-    result = await attempt(client, model, false, item, spend)
+    result = await attempt(model, false, item, spend)
   } else if (item.imageUrl !== undefined) {
     route = 'full'
-    result = await attempt(client, FULL_MODEL, false, item, spend)
+    result = await attempt(FULL_MODEL, false, item, spend)
   } else {
-    result = await attempt(client, QUICK_MODEL, true, item, spend)
+    result = await attempt(QUICK_MODEL, true, item, spend)
     if (result.handedOver !== null) {
       topic = result.handedOver
       route = 'full'
-      result = await attempt(client, FULL_MODEL, false, item, spend)
+      result = await attempt(FULL_MODEL, false, item, spend)
     }
   }
   const failures = [
@@ -405,12 +398,11 @@ export const run = internalAction({
     only: v.optional(v.array(v.string())),
   },
   handler: async (_ctx, args) => {
-    const apiKey = process.env.ANTHROPIC_API_KEY
-    if (apiKey === undefined) {
-      throw new Error('ANTHROPIC_API_KEY is not set on this deployment')
-    }
-    const client = new Anthropic({ apiKey })
     const model = args.model ?? null
+    // Fails the run at once, not every case one by one.
+    for (const each of model === null ? [QUICK_MODEL, FULL_MODEL] : [model]) {
+      checkModel(each)
+    }
     const trials = Math.max(1, Math.min(args.trials ?? 1, 5))
     const only = args.only
     const chosen = EVAL_CASES.filter(
@@ -427,7 +419,7 @@ export const run = internalAction({
       const finished = await Promise.all(
         batch.map(async (item) => {
           try {
-            return await trial(client, model, item)
+            return await trial(model, item)
           } catch (error) {
             return {
               failures: [error instanceof Error ? error.message : 'Failed'],

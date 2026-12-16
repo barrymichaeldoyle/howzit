@@ -33,8 +33,8 @@ export function noUsage(): Usage {
   }
 }
 
-/** The usage block of one API response, as the API reports it. */
-type ApiUsage = {
+/** The usage block of one Claude API response, as the API reports it. */
+type AnthropicUsage = {
   input_tokens: number
   output_tokens: number
   cache_read_input_tokens?: number | null
@@ -42,17 +42,30 @@ type ApiUsage = {
   cache_creation?: { ephemeral_1h_input_tokens?: number } | null
 }
 
-/** Adds one response's tokens to a running total. */
-export function addUsage(total: Usage, usage: ApiUsage): void {
+/**
+ * A Claude response's tokens. Its `input_tokens` leaves out what was read
+ * from the cache or written to it, and `Usage` counts those too.
+ */
+export function anthropicUsage(usage: AnthropicUsage): Usage {
   const write = usage.cache_creation_input_tokens ?? 0
   const read = usage.cache_read_input_tokens ?? 0
-  total.inputTokens += usage.input_tokens + write + read
-  total.outputTokens += usage.output_tokens
-  total.cacheReadTokens += read
-  total.cacheWriteTokens += write
+  return {
+    inputTokens: usage.input_tokens + write + read,
+    outputTokens: usage.output_tokens,
+    cacheReadTokens: read,
+    cacheWriteTokens: write,
+    cacheWriteLongTokens: usage.cache_creation?.ephemeral_1h_input_tokens ?? 0,
+  }
+}
+
+/** Adds one response's tokens to a running total. */
+export function addUsage(total: Usage, usage: Usage): void {
+  total.inputTokens += usage.inputTokens
+  total.outputTokens += usage.outputTokens
+  total.cacheReadTokens += usage.cacheReadTokens
+  total.cacheWriteTokens += usage.cacheWriteTokens
   total.cacheWriteLongTokens =
-    (total.cacheWriteLongTokens ?? 0) +
-    (usage.cache_creation?.ephemeral_1h_input_tokens ?? 0)
+    (total.cacheWriteLongTokens ?? 0) + (usage.cacheWriteLongTokens ?? 0)
 }
 
 /**

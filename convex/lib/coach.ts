@@ -1,4 +1,3 @@
-import type Anthropic from '@anthropic-ai/sdk'
 import { daysBetween, isDay, shiftDay, WEEKDAYS, type Weekday } from './day'
 import { kcalToKj, kjToKcal, type EnergyUnit } from './energy'
 import { bodyWeight, liftWeight, type WeightUnit } from './weight'
@@ -30,8 +29,9 @@ import { MAX_DAYS_AHEAD, type PlanKind } from './plan'
 import { LOAD_TEXT, type DayTarget } from './dayTarget'
 import type { Targets } from './targets'
 import { glassesOf, isDrinkMl, type Tracking } from './tracking'
+import type { ToolSpec } from './llm'
 
-type Tool = Anthropic.Beta.BetaTool
+type Tool = ToolSpec
 
 const SYSTEM_PROMPT = `You are Howzit, a personal health coach inside a mobile app. People tell you what they ate and how they are doing, in their own words or with a photo. You keep their food log for them and help them towards their own goals.
 
@@ -179,21 +179,15 @@ Care
 - If someone shows signs of disordered eating, stop steering them towards numbers, be kind, and encourage them to talk to a professional.
 - If someone sends a photo of themselves, comment constructively on training and nutrition. Do not judge their appearance and do not give a body fat figure as if it were a measurement.`
 
-// The breakpoint caches the tools and the prompt together. They are the
-// same for every person, so one person's message warms the cache for the
-// next person's. It is kept for an hour, not five minutes: with messages
-// minutes apart, a five-minute cache had nearly always expired, and
-// rewriting the prompt was most of what a full-coach reply cost.
-const SHARED_CACHE = { type: 'ephemeral', ttl: '1h' } as const
-
-// The prompt as the API takes it.
-export const SYSTEM: Anthropic.Beta.BetaTextBlockParam[] = [
-  { type: 'text', text: SYSTEM_PROMPT, cache_control: SHARED_CACHE },
-]
+// The prompt in blocks. The provider caches them, with the tools, for
+// everyone at once.
+export const SYSTEM = [SYSTEM_PROMPT]
 
 // The one place the models are chosen. The quick model sees every
 // message without a photo first. It logs and answers what is simple, at a
-// fraction of the cost, and hands the rest to the full model.
+// fraction of the cost, and hands the rest to the full model. An id from
+// another provider works once `providerOf` in `lib/llm.ts` knows it and
+// `convex/providers/` has an adapter for it.
 export const QUICK_MODEL = 'claude-haiku-5-5'
 export const FULL_MODEL = 'claude-sonnet-5-5'
 
@@ -202,10 +196,7 @@ const QUICK_NOTE = `You are the quick first pass on this message. Deal with it y
 
 Call hand_over, and nothing else, for everything else: planning training or meals beyond a session they have already decided on, a review of how things are going, advice on what to eat or how to train, changing the targets or the aim, anything about health, symptoms, injury, medication or how fast to lose weight, whether their own or someone else's, and anything you are unsure of. When a message has both kinds in it, hand over the whole message. Write no reply when you hand over.`
 
-export const QUICK_SYSTEM: Anthropic.Beta.BetaTextBlockParam[] = [
-  { type: 'text', text: SYSTEM_PROMPT },
-  { type: 'text', text: QUICK_NOTE, cache_control: SHARED_CACHE },
-]
+export const QUICK_SYSTEM = [SYSTEM_PROMPT, QUICK_NOTE]
 
 const RECENT_MESSAGES = 2
 const PAST_REPLY_CHARACTERS = 500
