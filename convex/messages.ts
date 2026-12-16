@@ -61,6 +61,7 @@ export const list = query({
           role: message.role,
           text: rich === true ? message.text : plainText(message.text),
           status: message.status,
+          activity: message.activity ?? null,
           heldBack: message.heldBack === true,
           imageUrl:
             message.imageId === undefined

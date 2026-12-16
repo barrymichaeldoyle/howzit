@@ -102,8 +102,9 @@ const STARTERS: Starter[] = [
 ]
 
 /**
- * The box for telling the coach something without leaving the dashboard.
- * The reply shows in the coach's note at the top, and the numbers follow.
+ * The box for telling the coach something from the dashboard. Once the
+ * message lands it opens the chat, so the person watches the reply come in
+ * rather than wondering whether anything happened.
  */
 function HomeComposer({
   onSend,
@@ -119,6 +120,7 @@ function HomeComposer({
   // An afternoon with fibre well short offers ideas for more.
   fibreShort: boolean
 }) {
+  const router = useRouter()
   const messages = useMessages()
   const sendMessage = useSendMessage()
   const keyboardVisible = useKeyboardVisible()
@@ -139,6 +141,8 @@ function HomeComposer({
       )
       return false
     }
+    // Only after it landed, so a failure stays here beside its message.
+    router.navigate('/coach')
     return true
   }
   return (

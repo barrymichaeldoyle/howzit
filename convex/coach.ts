@@ -43,6 +43,7 @@ import { parseGapInput } from './lib/gap'
 import { hideReplies, splitReplies } from './lib/rich'
 import { gate, heldBack, type Topic } from './lib/access'
 import { addUsage, costUsd, noUsage, type Usage } from './lib/cost'
+import { activityLabel } from './lib/activity'
 
 type MessageParam = Anthropic.Beta.BetaMessageParam
 type ContentBlockParam = Anthropic.Beta.BetaContentBlockParam
@@ -469,6 +470,21 @@ export const reply = internalAction({
             // would log everything twice.
             ...(last ? { tool_choice: { type: 'none' as const } } : {}),
             messages: turn,
+          })
+          // Names the tool as soon as the model starts writing its call,
+          // so the wait before any words says what is happening.
+          stream.on('streamEvent', (event) => {
+            if (
+              event.type === 'content_block_start' &&
+              event.content_block.type === 'tool_use'
+            ) {
+              void ctx
+                .runMutation(internal.coachData.activity, {
+                  replyId: args.replyId,
+                  activity: activityLabel(event.content_block.name),
+                })
+                .catch(() => null)
+            }
           })
           stream.on('text', (_delta, snapshot) => {
             if (Date.now() - savedAt >= PROGRESS_INTERVAL_MS) {

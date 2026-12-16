@@ -414,6 +414,9 @@ export default defineSchema({
     workouts: v.optional(v.array(v.id('workouts'))),
     plans: v.optional(v.array(v.id('plans'))),
     weights: v.optional(v.array(v.id('weights'))),
+    // What the coach is doing while a pending reply has no words yet,
+    // e.g. "Logging food". See `lib/activity.ts`.
+    activity: v.optional(v.string()),
     // Short answers the coach offered to its own question, shown as
     // buttons under the newest reply. See `lib/rich.ts`.
     replies: v.optional(v.array(v.string())),

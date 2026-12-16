@@ -141,6 +141,7 @@ export default function CoachScreen() {
                     status={item.status}
                     imageUrl={item.imageUrl}
                     heldBack={item.heldBack}
+                    activity={item.activity}
                   />
                   {item.logged !== null && item.status === 'done' && (
                     <LoggedCard

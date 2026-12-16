@@ -18,6 +18,8 @@ type MessageBubbleProps = {
   imageUrl: string | null
   // The reply says the full coach was held back, so Plus is offered.
   heldBack?: boolean
+  // What the coach is doing while the reply has no words yet.
+  activity?: string | null
 }
 
 export function MessageBubble({
@@ -26,6 +28,7 @@ export function MessageBubble({
   status,
   imageUrl,
   heldBack = false,
+  activity = null,
 }: MessageBubbleProps) {
   const theme = useTheme()
   const router = useRouter()
@@ -66,7 +69,12 @@ export function MessageBubble({
         />
       )}
       {status === 'pending' && text === '' ? (
-        <TypingDots />
+        <View style={styles.working}>
+          <TypingDots />
+          <ThemedText type="small" themeColor="textSecondary">
+            {activity ?? 'Thinking'}
+          </ThemedText>
+        </View>
       ) : (
         text !== '' &&
         (mine ? (
@@ -202,6 +210,7 @@ function ReplyRow({ line, faded }: { line: ReplyLine; faded: boolean }) {
 
 const styles = StyleSheet.create({
   block: { gap: Spacing.one },
+  working: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   item: { flexDirection: 'row', gap: Spacing.two },
   marker: { minWidth: 16 },
   words: { flex: 1 },
