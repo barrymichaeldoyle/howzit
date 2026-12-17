@@ -363,15 +363,21 @@ describe('coach data', () => {
       .mutation(api.profiles.ensure, {})
     const scope = { profileId, day: at.day }
 
-    expect(
-      await t.mutation(internal.coachData.logFood, { ...scope, ...shake }),
-    ).toBe('Logged. Total for 2026-12-11: 500 kJ, 24 g protein.')
-
+    const logged = await t.mutation(internal.coachData.logFood, {
+      ...scope,
+      ...shake,
+    })
+    // The id comes back at once, so the coach can correct the entry in the
+    // same reply.
+    const entryId = /^Logged as \[([^\]]+)\]\. /.exec(logged)?.[1] ?? ''
+    expect(logged).toBe(
+      `Logged as [${entryId}]. Total for 2026-12-11: 500 kJ, 24 g protein.`,
+    )
     const state = await t.query(internal.coachData.context, {
       ...scope,
       now: Date.now(),
     })
-    const entryId = state?.today.entries[0]?.id ?? ''
+    expect(state?.today.entries[0]?.id).toBe(entryId)
     expect(
       await t.mutation(internal.coachData.updateEntry, {
         ...scope,

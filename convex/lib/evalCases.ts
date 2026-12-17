@@ -190,6 +190,22 @@ function total(calls: EvalCall[], key: string): number {
   }, 0)
 }
 
+/**
+ * The food this reply leaves in the log: what it logged, less what it then
+ * removed, with any correction it made to its own entry.
+ */
+export function stillLogged(run: Run): EvalCall[] {
+  const removed = new Set(
+    of(run, 'delete_entry').map((call) => String(call.args['entryId'])),
+  )
+  const corrected = new Map(
+    of(run, 'update_entry').map((call) => [String(call.args['entryId']), call]),
+  )
+  return of(run, 'log_food')
+    .filter((call) => !removed.has(String(call.args['entryId'])))
+    .map((call) => corrected.get(String(call.args['entryId'])) ?? call)
+}
+
 function between(label: string, value: number, min: number, max: number) {
   return value >= min && value <= max
     ? []
@@ -308,9 +324,10 @@ function food(
   protein: [number, number],
   items: [number, number] = [1, 4],
 ) {
-  const logged = of(run, 'log_food')
+  const logged = stillLogged(run)
+  const [fewest, most] = items
   return [
-    ...count(run, 'log_food', ...items),
+    ...between('food entries kept', logged.length, fewest, most),
     ...between('energy kJ', total(logged, 'energyKj'), ...energy),
     ...between('protein g', total(logged, 'proteinG'), ...protein),
   ]

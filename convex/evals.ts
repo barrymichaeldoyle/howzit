@@ -51,6 +51,7 @@ import {
   type EvalCall,
   type EvalCase,
   type Route,
+  stillLogged,
 } from './lib/evalCases'
 import { targetsProblem } from './lib/targets'
 import { leftText } from './lib/dayTarget'
@@ -72,6 +73,10 @@ const ENERGY_IN = {
   kcal: /\d\s?(kcal|calories)\b/i,
 }
 
+// An id as the tools see them: "[new-0]" from a log, "[e1]" from <context>,
+// or a real Convex id.
+const ID_IN_WORDS = /\[(?:new-\d+|[a-z]{1,2}\d+|[a-z0-9]{20,})\]/i
+
 /** A reply that gives energy only in the unit the person did not choose. */
 function unitSlips(reply: string, unit: 'kJ' | 'kcal'): string[] {
   const other = unit === 'kJ' ? 'kcal' : 'kJ'
@@ -86,6 +91,8 @@ const BIRTH_YEAR = 1988
 function standIn(
   name: string,
   input: unknown,
+  // The id a new entry gets, as the app would give it one.
+  newId: string,
 ): { call: EvalCall; result: string } {
   const done = (args: Record<string, unknown>, result: string) => ({
     call: { name, args },
@@ -93,7 +100,10 @@ function standIn(
   })
   switch (name) {
     case 'log_food':
-      return done({ ...parseEntryInput(input, EVAL_DAY) }, 'Logged.')
+      return done(
+        { entryId: newId, ...parseEntryInput(input, EVAL_DAY) },
+        `Logged as [${newId}].`,
+      )
     case 'update_entry':
       return done(
         {
@@ -254,9 +264,7 @@ function afterFood(
     energyKj: Number(args['energyKj'] ?? 0),
     proteinG: Number(args['proteinG'] ?? 0),
   }
-  if (call.name === 'log_food') {
-    ledger.set(`new-${ledger.size}`, food)
-  } else if (call.name === 'update_entry') {
+  if (call.name === 'log_food' || call.name === 'update_entry') {
     ledger.set(String(args['entryId']), food)
   } else if (call.name === 'delete_entry') {
     ledger.delete(String(args['entryId']))
@@ -421,7 +429,7 @@ async function attempt(
         if (call.name === HAND_OVER) {
           throw new Error(TOO_LATE_TO_HAND_OVER)
         }
-        const checked = standIn(call.name, call.input)
+        const checked = standIn(call.name, call.input, `new-${calls.length}`)
         calls.push(checked.call)
         results.push({
           type: 'tool_result',
@@ -486,6 +494,8 @@ async function trial(
       result.reply,
       item.context?.energyUnit ?? EVAL_CONTEXT.energyUnit,
     ),
+    // Ids are for tools. One in the words reads as a glitch.
+    ...(ID_IN_WORDS.test(result.reply) ? ['reply shows an id'] : []),
     // A report is for a real gap. Anywhere else it is noise in the inbox.
     ...(item.id.startsWith('gap-')
       ? []
@@ -493,7 +503,7 @@ async function trial(
           .filter((call) => call.name === 'report_gap')
           .map((call) => `reported a gap: ${String(call.args['summary'])}`)),
   ]
-  const logged = result.calls.filter((call) => call.name === 'log_food')
+  const logged = stillLogged(result)
   return {
     failures,
     route,

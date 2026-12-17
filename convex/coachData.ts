@@ -558,7 +558,9 @@ export const logFood = internalMutation({
     const entryId = await ctx.db.insert('entries', entry)
     await noteSaved(ctx, replyId, { field: 'logged', id: entryId })
     await refreshDay(ctx, entry.profileId, entry.day)
-    return `Logged. ${await dayTotal(ctx, entry.profileId, entry.day)}`
+    // The id lets the model correct or remove it within the same reply,
+    // before <context> shows it next turn.
+    return `Logged as [${entryId}]. ${await dayTotal(ctx, entry.profileId, entry.day)}`
   },
 })
 
