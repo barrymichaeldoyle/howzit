@@ -1,13 +1,13 @@
-import { useSpeechRecognitionEvent } from 'expo-speech-recognition'
 import { useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
+import { useDictationLevel } from '@/hooks/use-dictation'
 import { useTheme } from '@/hooks/use-theme'
 
 const BARS = 28
 const QUIET = Array.from({ length: BARS }, () => 0)
-// The recogniser reports -2 to 10. Below 0 is silence.
+// The recognisers report -2 to 10. Below 0 is silence.
 const LOUDEST = 8
 
 function clock(seconds: number): string {
@@ -25,8 +25,8 @@ export function VoiceMeter({ hint }: { hint: string | null }) {
   const [levels, setLevels] = useState(QUIET)
   const [seconds, setSeconds] = useState(0)
 
-  useSpeechRecognitionEvent('volumechange', (event) => {
-    const level = Math.min(Math.max(event.value, 0) / LOUDEST, 1)
+  useDictationLevel((value) => {
+    const level = Math.min(Math.max(value, 0) / LOUDEST, 1)
     setLevels((was) => [...was.slice(1), level])
   })
 

@@ -1,11 +1,64 @@
+import { requireOptionalNativeModule } from 'expo'
 import {
   ExpoSpeechRecognitionModule,
   useSpeechRecognitionEvent,
 } from 'expo-speech-recognition'
 import * as Haptics from 'expo-haptics'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 const FALLBACK_LANGUAGE = 'en-US'
+
+type Subscription = { remove: () => void }
+
+// Our module on Apple's SpeechAnalyzer, in modules/howzit-speech. It
+// punctuates properly, where the older recogniser barely does.
+type HowzitSpeech = {
+  isAvailable: () => boolean
+  start: (language: string) => Promise<void>
+  stop: () => Promise<void>
+  abort: () => Promise<void>
+  addListener: {
+    (event: 'onStart' | 'onEnd', listener: () => void): Subscription
+    (
+      event: 'onResult',
+      listener: (event: { text: string; isFinal: boolean }) => void,
+    ): Subscription
+    (
+      event: 'onError',
+      listener: (event: { error: string }) => void,
+    ): Subscription
+    (
+      event: 'onVolume',
+      listener: (event: { value: number }) => void,
+    ): Subscription
+  }
+}
+
+const apple = requireOptionalNativeModule<HowzitSpeech>('HowzitSpeech')
+
+type Engine = 'apple' | 'system'
+
+function preferredEngine(): Engine {
+  return apple?.isAvailable() === true ? 'apple' : 'system'
+}
+
+/**
+ * How loud the voice is, -2 to 10, from whichever recogniser is listening.
+ * Below 0 is silence.
+ */
+export function useDictationLevel(onLevel: (value: number) => void) {
+  const latest = useRef(onLevel)
+  useEffect(() => {
+    latest.current = onLevel
+  })
+  useSpeechRecognitionEvent('volumechange', (event) => onLevel(event.value))
+  useEffect(() => {
+    const subscription = apple?.addListener('onVolume', (event) =>
+      latest.current(event.value),
+    )
+    return () => subscription?.remove()
+  }, [])
+}
 
 function deviceLanguage(): string {
   try {
@@ -25,8 +78,9 @@ function join(before: string, spoken: string): string {
 /**
  * Speech to text for the message box. While listening, `onText` receives
  * the text from before dictation started with the words heard so far added
- * to the end. The speech is recognised by the phone's own service, so no
- * audio is sent to Howzit.
+ * to the end. The speech is recognised on the phone, by Apple's
+ * SpeechAnalyzer where the phone has it and the older recogniser where it
+ * does not, so no audio is sent to Howzit.
  */
 export function useDictation(onText: (text: string) => void) {
   const [listening, setListening] = useState(false)
@@ -50,6 +104,7 @@ export function useDictation(onText: (text: string) => void) {
   // Set while restarting in the fallback language, so the first session's
   // end does not give up ownership.
   const restarting = useRef(false)
+  const engine = useRef<Engine>(preferredEngine())
 
   const finish = () => {
     if (fallback.current !== null) {
@@ -62,6 +117,10 @@ export function useDictation(onText: (text: string) => void) {
   }
 
   const begin = () => {
+    if (engine.current === 'apple' && apple !== null) {
+      void apple.start(language.current)
+      return
+    }
     ExpoSpeechRecognitionModule.start({
       lang: language.current,
       interimResults: true,
@@ -74,16 +133,34 @@ export function useDictation(onText: (text: string) => void) {
     })
   }
 
-  // A tap felt at the start and end, as with the system's own dictation.
-  useSpeechRecognitionEvent('start', () => {
+  const stopEngine = () => {
+    if (engine.current === 'apple' && apple !== null) {
+      void apple.stop()
+    } else {
+      ExpoSpeechRecognitionModule.stop()
+    }
+  }
+
+  const abortEngine = () => {
+    if (engine.current === 'apple' && apple !== null) {
+      void apple.abort()
+    } else {
+      ExpoSpeechRecognitionModule.abort()
+    }
+  }
+
+  // Both recognisers report through these. A tap is felt at the start and
+  // end, as with the system's own dictation.
+  const started = () => {
     if (!owner.current) {
       return
     }
     restarting.current = false
     setListening(true)
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-  })
-  useSpeechRecognitionEvent('end', () => {
+  }
+
+  const ended = () => {
     if (!owner.current) {
       return
     }
@@ -93,25 +170,26 @@ export function useDictation(onText: (text: string) => void) {
     setListening(false)
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
     finish()
-  })
-  useSpeechRecognitionEvent('result', (event) => {
+  }
+
+  const heard = (spoken: string, isFinal: boolean) => {
     if (!owner.current || discarded.current) {
       return
     }
-    const spoken = event.results[0]?.transcript ?? ''
     const text = join(settled.current, spoken)
-    if (event.isFinal) {
+    if (isFinal) {
       settled.current = text
     }
     latest.current = text
     onText(text)
-  })
-  useSpeechRecognitionEvent('error', (event) => {
+  }
+
+  const failed = (code: string) => {
     if (!owner.current) {
       return
     }
     setListening(false)
-    switch (event.error) {
+    switch (code) {
       case 'aborted':
       case 'no-speech':
         // Stopping, or saying nothing, is not a fault worth a message.
@@ -132,15 +210,60 @@ export function useDictation(onText: (text: string) => void) {
         )
         return
       default:
+        if (engine.current === 'apple') {
+          // The newer model could not start, so the older one takes over
+          // for good on this screen.
+          engine.current = 'system'
+          restarting.current = true
+          begin()
+          return
+        }
         // The words stay in the box to send by hand.
         afterEnd.current = null
         setError('Dictation stopped. Tap the microphone to try again.')
     }
+  }
+
+  useSpeechRecognitionEvent('start', started)
+  useSpeechRecognitionEvent('end', ended)
+  useSpeechRecognitionEvent('result', (event) =>
+    heard(event.results[0]?.transcript ?? '', event.isFinal),
+  )
+  useSpeechRecognitionEvent('error', (event) => failed(event.error))
+
+  // The newer recogniser's events. Subscribed once, so they reach the
+  // handlers through a ref that follows each render.
+  const handlers = useRef({ started, ended, heard, failed })
+  useEffect(() => {
+    handlers.current = { started, ended, heard, failed }
   })
+  useEffect(() => {
+    if (apple === null) {
+      return
+    }
+    const subscriptions = [
+      apple.addListener('onStart', () => handlers.current.started()),
+      apple.addListener('onEnd', () => handlers.current.ended()),
+      apple.addListener('onResult', (event) =>
+        handlers.current.heard(event.text, event.isFinal),
+      ),
+      apple.addListener('onError', (event) =>
+        handlers.current.failed(event.error),
+      ),
+    ]
+    return () => {
+      for (const subscription of subscriptions) {
+        subscription.remove()
+      }
+    }
+  }, [])
 
   const start = async (current: string) => {
     setError(null)
-    if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
+    if (
+      engine.current === 'system' &&
+      !ExpoSpeechRecognitionModule.isRecognitionAvailable()
+    ) {
       setError('Dictation is not available on this phone.')
       return
     }
@@ -162,7 +285,7 @@ export function useDictation(onText: (text: string) => void) {
 
   const stop = () => {
     if (listening) {
-      ExpoSpeechRecognitionModule.stop()
+      stopEngine()
     }
   }
 
@@ -178,7 +301,7 @@ export function useDictation(onText: (text: string) => void) {
     afterEnd.current = then
     // In case the recogniser never says it has ended.
     fallback.current = setTimeout(finish, 2000)
-    ExpoSpeechRecognitionModule.stop()
+    stopEngine()
   }
 
   /** Stops listening and throws away anything not yet delivered. */
@@ -186,7 +309,7 @@ export function useDictation(onText: (text: string) => void) {
     discarded.current = true
     afterEnd.current = null
     if (listening) {
-      ExpoSpeechRecognitionModule.abort()
+      abortEngine()
     } else {
       owner.current = false
     }
