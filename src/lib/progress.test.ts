@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { changeText, summarise, tierFor, type DayTotal } from './progress'
+import {
+  changeText,
+  gramsAverage,
+  summarise,
+  tierFor,
+  type DayTotal,
+} from './progress'
 
 const day = (date: string, over: Partial<DayTotal> = {}): DayTotal => ({
   day: date,
@@ -59,5 +65,56 @@ describe('changeText', () => {
     expect(changeText(126, 120, 'g')).toBe('up 6 g')
     expect(changeText(100, 112.4, 'min')).toBe('down 12 min')
     expect(changeText(120.2, 120, 'g')).toBe('the same as the week before')
+  })
+})
+
+describe('gramsAverage', () => {
+  const withFibre = (
+    name: string,
+    fibreG: number | null,
+    logged = true,
+  ): DayTotal => ({
+    day: name,
+    energyKj: 0,
+    proteinG: 0,
+    fibreG,
+    minutes: 0,
+    logged,
+  })
+  const fibre = (one: DayTotal) => one.fibreG
+  const enough = (grams: number) => grams >= 25
+
+  it('averages only the days with a figure', () => {
+    expect(
+      gramsAverage(
+        [
+          withFibre('a', 20),
+          withFibre('b', null),
+          withFibre('c', 30),
+          withFibre('d', 0, false),
+        ],
+        fibre,
+        enough,
+      ),
+    ).toEqual({ average: 25, days: 2, within: 1 })
+  })
+
+  it('leaves today out while other days count', () => {
+    expect(
+      gramsAverage([withFibre('a', 30), withFibre('b', 4)], fibre, enough, 'b'),
+    ).toEqual({ average: 30, days: 1, within: 1 })
+    expect(gramsAverage([withFibre('b', 4)], fibre, enough, 'b')).toEqual({
+      average: 4,
+      days: 1,
+      within: 0,
+    })
+  })
+
+  it('is empty with nothing known', () => {
+    expect(gramsAverage([withFibre('a', null)], fibre, enough)).toEqual({
+      average: 0,
+      days: 0,
+      within: 0,
+    })
   })
 })

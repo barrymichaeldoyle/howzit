@@ -74,6 +74,14 @@ describe('days.get', () => {
 describe('days.totals', () => {
   it('returns every day in the range, oldest first, zeros included', async () => {
     const { t, asBarry, profileId } = await setUp()
+    await t.mutation(internal.coachData.logFood, {
+      profileId,
+      day,
+      ...shake,
+      fibreG: 3,
+      satFatG: 1,
+    })
+    // From before fibre and saturated fat were estimated.
     await t.mutation(internal.coachData.logFood, { profileId, day, ...shake })
     await t.mutation(internal.coachData.logWorkout, {
       profileId,
@@ -94,6 +102,8 @@ describe('days.totals', () => {
         day: '2026-12-09',
         energyKj: 0,
         proteinG: 0,
+        fibreG: null,
+        satFatG: null,
         minutes: 30,
         logged: false,
       },
@@ -101,13 +111,17 @@ describe('days.totals', () => {
         day: '2026-12-10',
         energyKj: 0,
         proteinG: 0,
+        fibreG: null,
+        satFatG: null,
         minutes: 0,
         logged: false,
       },
       {
         day: '2026-12-11',
-        energyKj: 500,
-        proteinG: 24,
+        energyKj: 1000,
+        proteinG: 48,
+        fibreG: 3,
+        satFatG: 1,
         minutes: 0,
         logged: true,
       },

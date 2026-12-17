@@ -20,15 +20,17 @@ import { bodyWeight, toKg } from '@/convex/lib/weight'
 import { useTotals, useWeights } from '@/hooks/use-day'
 import { useGame } from '@/hooks/use-game'
 import { useLogWeight } from '@/hooks/use-log'
-import { useProfile, useWeightUnit } from '@/hooks/use-profile'
+import { useProfile, useTracking, useWeightUnit } from '@/hooks/use-profile'
 import { useTheme } from '@/hooks/use-theme'
 import { useToday } from '@/hooks/use-today'
 import { dayLabel, oneDecimal, weekdayInitial } from '@/lib/format'
+import { FIBRE_AIM_G, SAT_FAT_LIMIT_G } from '@/lib/nutrients'
 import { problemText } from '@/lib/problem'
 import {
   changeText,
   CHART_DAYS,
   CHART_POINTS,
+  gramsAverage,
   summarise,
   tierFor,
 } from '@/lib/progress'
@@ -254,6 +256,7 @@ export default function ProgressScreen() {
   // Four weeks every time. The week view and the comparison are cut from it.
   const month = useTotals(today, 28)
   const game = useGame(today)
+  const tracking = useTracking()
 
   if (
     profile === undefined ||
@@ -290,6 +293,22 @@ export default function ProgressScreen() {
             day.logged && day.day !== today && day.proteinG >= proteinTarget,
         ).length
   const enoughFood = span.logged >= CHART_POINTS
+  // Fibre and saturated fat for people who chose to see them on Today.
+  // Days logged before these were estimated are left out.
+  const fibre = gramsAverage(
+    totals,
+    (day) => day.fibreG,
+    (grams) => grams >= FIBRE_AIM_G,
+    today,
+  )
+  const satFat = gramsAverage(
+    totals,
+    (day) => day.satFatG,
+    (grams) => grams <= SAT_FAT_LIMIT_G,
+    today,
+  )
+  const showFibre = tracking?.fibre === true && fibre.days >= CHART_POINTS
+  const showSatFat = tracking?.satFat === true && satFat.days >= CHART_POINTS
   const toGo = CHART_DAYS - game.days.total
 
   const all = summarise(month, today)
@@ -457,6 +476,60 @@ export default function ProgressScreen() {
                   summary={`Protein over ${shownRange} days. Logged on ${span.logged} days, averaging ${averageProtein} grams.`}
                 />
               </Card>
+
+              {showFibre && (
+                <Card style={styles.card}>
+                  <ChartHead
+                    title="Fibre"
+                    figure={`${Math.round(fibre.average)} g`}
+                    note={
+                      fibre.within === 0
+                        ? 'A day on average.'
+                        : `A day on average. ${FIBRE_AIM_G} g or more on ${fibre.within} of ${fibre.days} days.`
+                    }
+                    color={theme.weighed}
+                  />
+                  <BarChart
+                    bars={totals.map((day) => ({
+                      key: day.day,
+                      value: day.fibreG ?? 0,
+                      label: label(day.day),
+                      soft: day.day === today,
+                    }))}
+                    target={FIBRE_AIM_G}
+                    targetNote={`The line is ${FIBRE_AIM_G} g, a general aim for adults.`}
+                    color={theme.weighed}
+                    summary={`Fibre over ${shownRange} days, averaging ${Math.round(fibre.average)} grams.`}
+                  />
+                </Card>
+              )}
+
+              {showSatFat && (
+                <Card style={styles.card}>
+                  <ChartHead
+                    title="Saturated fat"
+                    figure={`${Math.round(satFat.average)} g`}
+                    note={
+                      satFat.within === 0
+                        ? 'A day on average.'
+                        : `A day on average. Under ${SAT_FAT_LIMIT_G} g on ${satFat.within} of ${satFat.days} days.`
+                    }
+                    color={theme.gold}
+                  />
+                  <BarChart
+                    bars={totals.map((day) => ({
+                      key: day.day,
+                      value: day.satFatG ?? 0,
+                      label: label(day.day),
+                      soft: day.day === today,
+                    }))}
+                    target={SAT_FAT_LIMIT_G}
+                    targetNote={`The line is ${SAT_FAT_LIMIT_G} g, a general limit for adults.`}
+                    color={theme.gold}
+                    summary={`Saturated fat over ${shownRange} days, averaging ${Math.round(satFat.average)} grams.`}
+                  />
+                </Card>
+              )}
             </>
           ) : (
             <ChartWaiting

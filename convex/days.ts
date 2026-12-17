@@ -117,7 +117,17 @@ export const totals = query({
     const byDay = new Map(
       days.map((day) => [
         day,
-        { day, energyKj: 0, proteinG: 0, minutes: 0, logged: false },
+        {
+          day,
+          energyKj: 0,
+          proteinG: 0,
+          // Null when no entry that day has a figure, as on entries from
+          // before they were estimated.
+          fibreG: null as number | null,
+          satFatG: null as number | null,
+          minutes: 0,
+          logged: false,
+        },
       ]),
     )
     const profile = await findProfile(ctx)
@@ -137,6 +147,12 @@ export const totals = query({
       if (total !== undefined) {
         total.energyKj += entry.energyKj
         total.proteinG += entry.proteinG
+        if (entry.fibreG !== undefined) {
+          total.fibreG = (total.fibreG ?? 0) + entry.fibreG
+        }
+        if (entry.satFatG !== undefined) {
+          total.satFatG = (total.satFatG ?? 0) + entry.satFatG
+        }
         total.logged = true
       }
     }

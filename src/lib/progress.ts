@@ -24,6 +24,9 @@ export type DayTotal = {
   day: string
   energyKj: number
   proteinG: number
+  // Null on a day whose entries all predate these estimates.
+  fibreG?: number | null
+  satFatG?: number | null
   minutes: number
   logged: boolean
 }
@@ -59,6 +62,35 @@ export function summarise(days: DayTotal[], skip?: string): Summary {
     proteinG: mean((day) => day.proteinG),
     minutes: days.reduce((sum, day) => sum + day.minutes, 0),
     trainedDays: days.filter((day) => day.minutes > 0).length,
+  }
+}
+
+/**
+ * A day's average of fibre or saturated fat, over the logged days that
+ * have a figure for it. `within` counts the days that met `test`. Like
+ * `summarise`, a day still being eaten is left out while others exist.
+ */
+export function gramsAverage(
+  days: DayTotal[],
+  pick: (day: DayTotal) => number | null | undefined,
+  test: (grams: number) => boolean,
+  skip?: string,
+): { average: number; days: number; within: number } {
+  const known = days.flatMap((day) => {
+    const grams = pick(day)
+    return day.logged && typeof grams === 'number'
+      ? [{ day: day.day, grams }]
+      : []
+  })
+  const finished = known.filter((one) => one.day !== skip)
+  const counted = finished.length > 0 ? finished : known
+  return {
+    average:
+      counted.length === 0
+        ? 0
+        : counted.reduce((sum, one) => sum + one.grams, 0) / counted.length,
+    days: counted.length,
+    within: counted.filter((one) => test(one.grams)).length,
   }
 }
 
