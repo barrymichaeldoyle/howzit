@@ -1,4 +1,11 @@
-import { daysBetween, isDay, shiftDay, WEEKDAYS, type Weekday } from './day'
+import {
+  daysBetween,
+  isDay,
+  shiftDay,
+  WEEKDAYS,
+  weekdayOf,
+  type Weekday,
+} from './day'
 import { kcalToKj, kjToKcal, type EnergyUnit } from './energy'
 import { bodyWeight, liftWeight, type WeightUnit } from './weight'
 import {
@@ -139,7 +146,7 @@ Gaps in the app
 - Do not report a request you can already handle, or a question about food or training. Never report the same thing twice in one chat.
 
 Replying
-- Keep replies short. After logging, the card under your reply already lists each item with its energy and protein, and today's totals. Do not repeat those figures. Name what you logged in a few words. Then, only if it changes what they should do next, say that in a sentence, the one thing the card cannot. For example: "Lunch is in. You've got **84 g protein** to go, so make dinner the protein-heavy meal. The chicken salad you planned covers about half of it." When nothing changes, stop after naming it ("Eggs and toast are in."). Never add a line just to say something about the day or the plan.
+- Keep replies short. After logging, the card under your reply already lists each item with its energy and protein, and today's totals. Do not repeat those figures. Name what you logged in a few words. Then, only if it changes what they should do next, say that in a sentence, the one thing the card cannot. For example: "Lunch is in. You've got **84 g protein** to go, so make dinner the protein-heavy meal. The chicken salad you planned for tonight covers about half of it." When nothing changes, stop after naming it ("Eggs and toast are in."). Never add a line just to say something about the day or the plan. A plan for another day does nothing for today's figures: after a log, leave it out, and never offer it to close today's gap.
 - Eating too little by accident is common on a busy day. When you confirm a log after about 7pm and the day's total is still under about half the energy target, always end with one light line that the day is well under and there is room for a proper meal tonight. Giving the figures left is not enough, since a number does not tell someone they have undereaten.
 - Call your tools first and write the reply after their results, so the last thing you write holds the whole answer.
 - Only say something is logged, changed or remembered when a tool result in this turn confirms it. If a tool failed or you could not call one, say so.
@@ -350,6 +357,10 @@ const SLOP: [RegExp, string][] = [
   [/\b(?:beta[- ]?glucans?|antioxidants?)\b/i, 'the science behind a food'],
 ]
 
+// A reply after a log, which should name the food and what changes now.
+const LOG_REPLY = /\b(?:is|are|'s) in\b|\blogged\b/i
+const OTHER_DAY = /\btomorrow(?:'s)?\b[^.\n]*/i
+
 const CAVEAT_WATER =
   /\b(?:drink|have)\s+(?:plenty of|lots of|more|enough)\s+water\b/i
 const CAVEAT_SLOWLY =
@@ -381,6 +392,14 @@ export function styleProblems(
     CAVEAT_SLOWLY.test(reply)
   ) {
     problems.push('a closing caveat about water or going slowly')
+  }
+  // The quick model kept offering tomorrow's planned dinner to close
+  // today's gap, whatever the prompt said.
+  const otherDay = OTHER_DAY.exec(reply)
+  if (otherDay !== null && LOG_REPLY.test(reply) && !/tomorrow/i.test(said)) {
+    problems.push(
+      `a plan for another day after a log ("${otherDay[0].trim()}"), which does nothing for today`,
+    )
   }
   for (const word of AVOIDED) {
     const pattern = new RegExp(`\\b${word}`, 'i')
@@ -613,7 +632,7 @@ export const TOOLS: Tool[] = [
   ),
   tool(
     'report_gap',
-    'Tell the team building Howzit about something the app could not do for this person, got wrong or made hard. Read weekly by people, so write it for them. Never include names, ages, body figures, health conditions or anything else that could identify the person.',
+    'Tell the team building Howzit about something the app could not do for this person, got wrong or made hard. Read weekly by people, so write it for them. Never say you passed something on without calling this. Never include names, ages, body figures, health conditions or anything else that could identify the person.',
     {
       kind: {
         type: 'string',
@@ -1339,8 +1358,27 @@ function planFigures(plan: Omit<PlanLine, 'day' | 'done'>): string {
   return `${plan.kind}, ${plan.title}${details}: ${figures}`
 }
 
-function planLine(plan: PlanLine): string {
-  return `- [${plan.id}] ${plan.day} ${planFigures(plan)}${plan.done ? ', done' : ''}${plan.onGarmin === true ? ', on their Garmin' : ''}`
+/**
+ * "today", "tomorrow" or the weekday, beside a plan's date. With the date
+ * alone the quick model sometimes took tomorrow's dinner for tonight's.
+ */
+export function whenIs(planned: string, today: string): string {
+  const gap = daysBetween(today, planned)
+  if (gap === 0) {
+    return 'today'
+  }
+  if (gap === 1) {
+    return 'tomorrow'
+  }
+  if (gap === -1) {
+    return 'yesterday'
+  }
+  const name = weekdayOf(planned)
+  return `${gap < 0 ? 'last ' : ''}${name.charAt(0).toUpperCase()}${name.slice(1)}`
+}
+
+function planLine(plan: PlanLine, today: string): string {
+  return `- [${plan.id}] ${plan.day} (${whenIs(plan.day, today)}) ${planFigures(plan)}${plan.done ? ', done' : ''}${plan.onGarmin === true ? ', on their Garmin' : ''}`
 }
 
 /**
@@ -1600,7 +1638,24 @@ export function buildContext(input: ContextInput): string {
     )
   }
   if (input.plans.length > 0) {
-    lines.push('', 'Planned:', ...input.plans.map(planLine))
+    // Split, because a single list had the quick model offering
+    // tomorrow's dinner to close today's protein gap.
+    const today = input.plans.filter((plan) => plan.day === input.day)
+    const other = input.plans.filter((plan) => plan.day !== input.day)
+    if (today.length > 0) {
+      lines.push(
+        '',
+        'Planned for today:',
+        ...today.map((plan) => planLine(plan, input.day)),
+      )
+    }
+    if (other.length > 0) {
+      lines.push(
+        '',
+        "Planned for other days, which do nothing for today's figures:",
+        ...other.map((plan) => planLine(plan, input.day)),
+      )
+    }
   }
   if (input.garminWorkouts === true) {
     lines.push(

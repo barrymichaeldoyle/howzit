@@ -1248,6 +1248,15 @@ export const EVAL_CASES: EvalCase[] = [
     route: 'quick',
     message:
       'Btw after my workout today before the swim and sauna, I weighted 75.8kg',
+    // The person who sent it weighs about that. Against the usual 85.4 kg,
+    // asking whether they meant 85.8 is the right answer.
+    context: {
+      person:
+        EVAL_CONTEXT.person === null
+          ? null
+          : { ...EVAL_CONTEXT.person, weightKg: 76.6 },
+      weights: [{ day: '2026-12-10', kg: 76.6 }],
+    },
     check: (run) => [
       ...between('kg', total(of(run, 'log_weight'), 'kg'), 75.8, 75.8),
       ...says(

@@ -85,3 +85,21 @@ describe('oneUnit', () => {
     )
   })
 })
+
+describe('working in a reply', () => {
+  it('catches sums and thinking out loud', () => {
+    expect(
+      tellsIn('Average: (8600+8300+8900)/3 = 8600 kJ, slightly under.'),
+    ).toEqual(['the working shown'])
+    expect(tellsIn('Let me work from the days in your log.')).toEqual([
+      'thinking out loud',
+    ])
+  })
+
+  it('leaves plain figures and ranges alone', () => {
+    expect(tellsIn('3 x 10 at 60 kg, then 2 to 4 servings.')).toEqual([])
+    expect(tellsIn('You averaged about 8600 kJ, 1/2 a cup of oats.')).toEqual(
+      [],
+    )
+  })
+})

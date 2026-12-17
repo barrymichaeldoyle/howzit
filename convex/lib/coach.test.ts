@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   fatAndFibreTotal,
+  whenIs,
   buildContext,
   claimsSaved,
   parseEntryInput as parseEntry,
@@ -980,6 +981,26 @@ describe('styleProblems', () => {
     ).toEqual(['a reassurance ("nothing to worry about")'])
   })
 
+  it("catches tomorrow's plan in a reply to a log", () => {
+    expect(
+      styleProblems(
+        "Biltong's in. You've got 89 g protein to go. Tomorrow's chicken bowl covers 45 g of it.",
+        [],
+        'biltong',
+      ),
+    ).toHaveLength(1)
+    expect(
+      styleProblems(
+        "Oats are in. Tomorrow's run is planned.",
+        [],
+        'oats, and move my run to tomorrow',
+      ),
+    ).toEqual([])
+    expect(
+      styleProblems('Tomorrow is a rest day, so eat as usual.', [], 'hi'),
+    ).toEqual([])
+  })
+
   it('catches an opening reaction', () => {
     expect(styleProblems('Perfect, logged.', [], '')).toHaveLength(1)
     expect(styleProblems('Logged. Perfect portion.', [], '')).toEqual([])
@@ -1030,5 +1051,15 @@ describe('fatAndFibreTotal', () => {
     expect(fatAndFibreTotal([{ satFatG: 2, fibreG: 4 }, {}])).toBe(
       '2 g saturated fat, 4 g fibre from the entries that have them, plus 1 entry with none recorded, so estimate that one from the description before you give a total',
     )
+  })
+})
+
+describe('whenIs', () => {
+  it('names the day beside a plan', () => {
+    expect(whenIs('2026-12-17', '2026-12-17')).toBe('today')
+    expect(whenIs('2026-12-18', '2026-12-17')).toBe('tomorrow')
+    expect(whenIs('2026-12-16', '2026-12-17')).toBe('yesterday')
+    expect(whenIs('2026-12-20', '2026-12-17')).toBe('Sunday')
+    expect(whenIs('2026-12-14', '2026-12-17')).toBe('last Monday')
   })
 })

@@ -48,6 +48,15 @@ const TELLS: { pattern: RegExp; what: string }[] = [
     pattern: /\b(held up|came through|did its job)\b/i,
     what: 'a figure described as if it acted',
   },
+  // The working belongs in the thinking. The reply gives what it came to.
+  {
+    pattern: /\d\s*[+×*/]\s*\d[^.\n=]{0,60}=\s*\d/,
+    what: 'the working shown',
+  },
+  {
+    pattern: /^let me (work|think|check|see|start|look|figure|calculate)\b/i,
+    what: 'thinking out loud',
+  },
 ]
 
 /**
