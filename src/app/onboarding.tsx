@@ -717,7 +717,7 @@ function Questions({
     'focus',
     ...(editing ? (['moves'] as const) : []),
     ...(later === 'usual' ? (['usual'] as const) : []),
-    ...(editing ? [] : (['unit', 'track'] as const)),
+    ...(editing ? [] : (['unit'] as const)),
     'summary',
   ]
   const steps = everyStep.filter(
@@ -1194,6 +1194,29 @@ function Questions({
     </View>
   )
 
+  // Asked on the summary, beside the targets they add to. The step itself
+  // is kept for drafts saved while it was one.
+  const trackOptions = TRACK_OPTIONS.map(({ value, label, detail }) => {
+    const selected = answers.track.includes(value)
+    return (
+      <Option
+        key={value}
+        multiple
+        label={label}
+        detail={detail}
+        selected={selected}
+        onPress={() => {
+          void Haptics.selectionAsync()
+          set({
+            track: selected
+              ? answers.track.filter((one) => one !== value)
+              : [...answers.track, value],
+          })
+        }}
+      />
+    )
+  })
+
   let body: ReactNode = null
   switch (step) {
     case 'health':
@@ -1576,26 +1599,7 @@ function Questions({
       )
       break
     case 'track':
-      body = TRACK_OPTIONS.map(({ value, label, detail }) => {
-        const selected = answers.track.includes(value)
-        return (
-          <Option
-            key={value}
-            multiple
-            label={label}
-            detail={detail}
-            selected={selected}
-            onPress={() => {
-              void Haptics.selectionAsync()
-              set({
-                track: selected
-                  ? answers.track.filter((one) => one !== value)
-                  : [...answers.track, value],
-              })
-            }}
-          />
-        )
-      })
+      body = trackOptions
       break
     case 'unit':
       body = (
@@ -1790,6 +1794,15 @@ function Questions({
               </ThemedText>
             </Card>
           </View>
+          {!editing && (
+            <View style={styles.extras}>
+              <ThemedText type="label">Also show on Today</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Any of these, or none. You can change it in Profile.
+              </ThemedText>
+              {trackOptions}
+            </View>
+          )}
           <ThemedText themeColor="textSecondary">
             {keepsOwn
               ? 'Your own targets stay as they are. These are what your answers work out to.'
@@ -2014,6 +2027,7 @@ const styles = StyleSheet.create({
   },
   back: { width: 24, alignItems: 'center' },
   hidden: { opacity: 0 },
+  extras: { gap: Spacing.two },
   track: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
   bar: { height: 6, borderRadius: 3 },
   content: { padding: Spacing.four, flexGrow: 1 },
