@@ -37,8 +37,9 @@ export function HealthPrompt({ today }: { today: string }) {
       <ThemedText type="label">Let me see how you slept</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         Connect Apple Health and your sleep, steps and workouts arrive without
-        you logging them. They are sent to our server and to the AI model that
-        writes my replies. Howzit never writes to Apple Health.
+        you logging them. They are sent to our server and to Anthropic’s Claude,
+        the AI model that writes my replies. Howzit never writes to Apple
+        Health.
       </ThemedText>
       <View style={styles.row}>
         <Button label="Connect Apple Health" onPress={() => void accept()} />

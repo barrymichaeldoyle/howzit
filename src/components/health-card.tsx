@@ -52,8 +52,9 @@ export function HealthGroup({ connected }: { connected: boolean }) {
             <ThemedText type="small" themeColor="textSecondary">
               Lets the coach see your sleep, steps, active energy, resting heart
               rate and HRV, and adds your workouts and weigh-ins to your log.
-              These go to our server and to the AI model that writes the coach’s
-              replies. Howzit never writes to Apple Health.
+              These go to our server and to Anthropic’s Claude, the AI model
+              that writes the coach’s replies. Howzit never writes to Apple
+              Health.
             </ThemedText>
           )}
           {error !== null && (

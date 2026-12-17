@@ -11,6 +11,7 @@ import {
 } from 'react'
 import {
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -92,6 +93,7 @@ import {
   readHealthProfile,
   readRecentActivity,
 } from '@/lib/health'
+import { PRIVACY_URL } from '@/lib/links'
 import { problemText } from '@/lib/problem'
 import { deviceRegion } from '@/lib/device-region'
 import { unitsFor } from '@/lib/units'
@@ -1262,10 +1264,11 @@ function Questions({
             ))}
           </Card>
           <ThemedText type="small" themeColor="textSecondary">
-            These figures are sent to our server and to the AI model that writes
-            the coach’s replies. Howzit never writes to Apple Health, and writes
-            to Garmin only when you send a planned workout to your watch. You
-            can disconnect either in Profile at any time.
+            These figures are sent to our server and to Anthropic’s Claude, the
+            AI model that writes the coach’s replies. Howzit never writes to
+            Apple Health, and writes to Garmin only when you send a planned
+            workout to your watch. You can disconnect either in Profile at any
+            time.
           </ThemedText>
         </>
       )
@@ -1961,6 +1964,24 @@ function Questions({
         </ScrollView>
 
         <View style={styles.footer}>
+          {/* App Review guideline 5.1.2(i): permission before personal data
+              reaches a third-party AI. Starting is that consent, so the
+              terms sit right above the button. */}
+          {welcome && (
+            <ThemedText type="small" themeColor="textSecondary">
+              Your coach is Claude, an AI model made by Anthropic. What you tell
+              it, and any health data you connect, is sent to Anthropic to write
+              its replies. It is never used to train AI.{' '}
+              <ThemedText
+                type="small"
+                themeColor="accent"
+                accessibilityRole="link"
+                onPress={() => void Linking.openURL(PRIVACY_URL)}
+              >
+                Privacy policy
+              </ThemedText>
+            </ThemedText>
+          )}
           {error !== null && (
             <ThemedText
               type="label"
@@ -1983,7 +2004,7 @@ function Questions({
                   : editing || revisiting
                     ? 'Done'
                     : step === 'welcome'
-                      ? "Let's go"
+                      ? 'Agree and start'
                       : step === 'health'
                         ? linked
                           ? 'Continue'
