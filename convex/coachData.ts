@@ -11,6 +11,7 @@ import {
 } from './_generated/server'
 import { daysEnding, shiftDay } from './lib/day'
 import { leftText } from './lib/dayTarget'
+import { secondPerson } from './lib/secondPerson'
 import { formatEnergy } from './lib/energy'
 import { EVENT_RECOVERY_DAYS, MAX_EVENTS } from './lib/event'
 import { gapKind, MAX_GAPS_PER_WEEK } from './lib/gap'
@@ -1088,7 +1089,7 @@ export const think = internalMutation({
   handler: async (ctx, { replyId, thinking }) => {
     const reply = await ctx.db.get(replyId)
     if (reply !== null && reply.status === 'pending') {
-      await ctx.db.patch(replyId, { thinking })
+      await ctx.db.patch(replyId, { thinking: secondPerson(thinking) })
     }
     return null
   },
