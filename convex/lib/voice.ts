@@ -50,6 +50,21 @@ const TELLS: { pattern: RegExp; what: string }[] = [
   },
 ]
 
+/**
+ * The tells in a reply with the words that matched, for the rewrite the
+ * coach asks for. Dashes are left out, since `undash` fixes those.
+ */
+export function tellsFound(text: string): string[] {
+  const found: string[] = []
+  for (const { pattern, what } of TELLS) {
+    const match = pattern.exec(text.trim())
+    if (match !== null && what !== 'a dash') {
+      found.push(`${what} ("${match[0].trim()}")`)
+    }
+  }
+  return found
+}
+
 /** The tells in a reply, one entry for each kind found. */
 export function tellsIn(text: string): string[] {
   const found = TELLS.filter(({ pattern }) => pattern.test(text.trim())).map(

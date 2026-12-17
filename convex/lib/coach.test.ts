@@ -964,7 +964,20 @@ describe('styleProblems', () => {
         [],
         '',
       ),
-    ).toEqual(['"packed with"', 'the science behind a food'])
+    ).toEqual(['the science behind a food', 'marketing words ("packed with")'])
+  })
+
+  it('sends back every tell the evals fail, with the words found', () => {
+    expect(
+      styleProblems(
+        'Saved the marathon. Let me know if you have a time in mind.',
+        [],
+        '',
+      ),
+    ).toEqual(['a sign-off ("Let me know if")'])
+    expect(
+      styleProblems('Short night, but that is nothing to worry about.', [], ''),
+    ).toEqual(['a reassurance ("nothing to worry about")'])
   })
 
   it('catches an opening reaction', () => {

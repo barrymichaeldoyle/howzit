@@ -29,6 +29,7 @@ import { distance, MAX_EVENT_DAYS_AHEAD } from './event'
 import { MAX_DAYS_AHEAD, type PlanKind } from './plan'
 import { LOAD_TEXT, type DayTarget } from './dayTarget'
 import type { Targets } from './targets'
+import { tellsFound } from './voice'
 import { glassesOf, isDrinkMl, type Tracking } from './tracking'
 import type { ToolSpec } from './llm'
 import { regionName } from './region'
@@ -342,31 +343,11 @@ export function claimsSaved(reply: string): boolean {
     .some((sentence) => SAVED.test(sentence) && !NOT_SAVED.test(sentence))
 }
 
-// Phrases the voice rules ban, which the models still write now and then.
-// Each is a whole phrase, so ordinary food words do not trip it.
+// The science behind a food, which the voice rules ban. The other banned
+// phrases are the tells in `voice.ts`, shared with the evals so a reply
+// the evals would fail is sent back for a rewrite.
 const SLOP: [RegExp, string][] = [
-  [/\bfuel(?:s|ling|led)?\b/i, '"fuel"'],
-  [/\bboost(?:s|ing|ed)?\b/i, '"boost"'],
-  [/\bpacked with\b/i, '"packed with"'],
-  [/\bpowerhouse\b/i, '"powerhouse"'],
-  [/\bnutrient[- ]dense\b/i, '"nutrient-dense"'],
-  [/\bnourish(?:ing|es)?\b/i, '"nourish"'],
-  [/\bjourney\b/i, '"journey"'],
-  [/\bguilt[- ]free\b/i, '"guilt-free"'],
-  [/\btreat yourself\b/i, '"treat yourself"'],
-  [/\b(?:crush|smash)(?:ed|ing)? it\b/i, '"crush it" or "smash it"'],
-  [/\bbalance is key\b/i, '"balance is key"'],
-  [/\blisten to your body\b/i, '"listen to your body"'],
-  [/\beverything in moderation\b/i, '"everything in moderation"'],
-  [/\byou(?:['\u2019]ve| have) got this\b/i, '"you\'ve got this"'],
-  [/\bkeep (?:it up|up the (?:good|great) work)\b/i, 'a "keep it up" sign-off'],
-  [/\bgreat (?:choice|question)\b/i, '"great choice" or "great question"'],
-  [/\bsolid session\b/i, '"solid session"'],
   [/\b(?:beta[- ]?glucans?|antioxidants?)\b/i, 'the science behind a food'],
-  [
-    /^(?:nice|love that|got it|absolutely|perfect)\b[!,.]/i,
-    'an opening reaction',
-  ],
 ]
 
 const CAVEAT_WATER =
@@ -389,9 +370,10 @@ export function styleProblems(
   memories: { text: string }[],
   said: string,
 ): string[] {
-  const problems = SLOP.filter(([pattern]) => pattern.test(reply)).map(
-    ([, name]) => name,
-  )
+  const problems = [
+    ...SLOP.filter(([pattern]) => pattern.test(reply)).map(([, name]) => name),
+    ...tellsFound(reply),
+  ]
   // The tag-on caveats after food advice. Water is fine when they asked
   // about it.
   if (
