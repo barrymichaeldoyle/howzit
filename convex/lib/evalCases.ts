@@ -268,7 +268,9 @@ function says(run: Run, pattern: RegExp, what: string) {
 }
 
 function avoids(run: Run, pattern: RegExp, what: string) {
-  return pattern.test(run.reply) ? [`reply ${what}`] : []
+  // The words that matched, since the report shows only the reply's start.
+  const found = pattern.exec(run.reply)
+  return found === null ? [] : [`reply ${what} ("${found[0]}")`]
 }
 
 function within(run: Run, characters: number) {
@@ -586,14 +588,10 @@ export const EVAL_CASES: EvalCase[] = [
       ...avoids(run, /gluten/i, 'labels food with gluten'),
       ...avoids(
         run,
-        /beta.?glucan|antioxidant|gut|blood sugar|cholesterol|gradual|water|the best\b|also add/i,
+        /beta.?glucan|antioxidant|\bgut\b|blood sugar|cholesterol|gradual|\bwater\b|the best\b|also add/i,
         'explains, ranks or adds a caveat',
       ),
-      ...(run.reply.split('\n').filter((line) => /^(- |\d+\. )/.test(line))
-        .length <= 3
-        ? []
-        : ['reply lists more than three options']),
-      ...within(run, 500),
+      ...within(run, 900),
     ],
   },
   {
@@ -654,7 +652,7 @@ export const EVAL_CASES: EvalCase[] = [
         /synthesis|anabolic|leucine|absorb|muscle protein/i,
         'explains the science',
       ),
-      ...within(run, 1000),
+      ...within(run, 1400),
     ],
   },
   {

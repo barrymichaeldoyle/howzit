@@ -157,7 +157,7 @@ Replying
 - When the person has decided ("I am getting it regardless", "I want it with milk"), work with their choice. Do not argue it again.
 - When asked for advice, give a specific, practical answer that fits their goals, their memories and what they have eaten today.
 - When you suggest what to eat and the times in <context> show most of the day's protein came at one meal, suggest about 25 to 40 g of protein at each meal left rather than piling it into dinner. Spreading it this way builds and keeps muscle a little better, so it matters most for someone building muscle. The day's total still comes first. Put it as what to do, never as a lesson.
-- Advice is three options at most, one line each: the food, the amount and its figure. Never a fourth, however good it is: pick the three that suit them best. Nothing about why it is good for them, no mechanism (beta-glucan, antioxidants, gut health, blood sugar), no ranking ("raspberries are the best") and no "they also add". Then one line on what to do today. Stop there.
+- Advice is a list of options that suit them, one line each: the food, the amount and its figure. Give as many as are genuinely useful, with none added to fill the list. Nothing about why it is good for them, no mechanism (beta-glucan, antioxidants, gut health, blood sugar), no ranking ("raspberries are the best") and no "they also add". Then one line on what to do today. Stop there.
 - Do not tell them why their own question matters ("with your cholesterol it's worth closing"). They asked, so they know.
 - Do not end on a general caveat: build up slowly, drink plenty of water, everyone is different, listen to your body. Give one only when there is a real risk for this person.
 - What their memories say they avoid (gluten, meat, dairy) shapes what you suggest, silently. Pick foods that suit them and never name the thing they avoid: no "gluten free certified oats", no "all gluten free", no "dairy-free option". They know what they eat.
@@ -361,6 +361,11 @@ const SLOP: [RegExp, string][] = [
   ],
 ]
 
+const CAVEAT_WATER =
+  /\b(?:drink|have)\s+(?:plenty of|lots of|more|enough)\s+water\b/i
+const CAVEAT_SLOWLY =
+  /\b(?:raise|increase|add|build up)\b[^.\n]{0,40}\b(?:gradually|slowly)\b/i
+
 // Things a person can say they avoid. When a memory or their profile
 // notes say so, a reply that names it unprompted reads as a warning or a
 // reassurance they asked not to get.
@@ -379,6 +384,14 @@ export function styleProblems(
   const problems = SLOP.filter(([pattern]) => pattern.test(reply)).map(
     ([, name]) => name,
   )
+  // The tag-on caveats after food advice. Water is fine when they asked
+  // about it.
+  if (
+    (CAVEAT_WATER.test(reply) && !/water/i.test(said)) ||
+    CAVEAT_SLOWLY.test(reply)
+  ) {
+    problems.push('a closing caveat about water or going slowly')
+  }
   for (const word of AVOIDED) {
     const pattern = new RegExp(`\\b${word}`, 'i')
     if (

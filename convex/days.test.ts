@@ -72,6 +72,33 @@ describe('days.get', () => {
 })
 
 describe('days.totals', () => {
+  it('logs the same food once per reply, at the same time', async () => {
+    const { t, asBarry, profileId } = await setUp()
+    const replyId = await t.run(async (ctx) =>
+      ctx.db.insert('messages', {
+        profileId,
+        day,
+        role: 'assistant',
+        text: '',
+        status: 'pending',
+      }),
+    )
+    const log = (time: string) =>
+      t.mutation(internal.coachData.logFood, {
+        profileId,
+        day,
+        replyId,
+        ...shake,
+        time,
+      })
+    await log('08:00')
+    expect(await log('08:00')).toContain('not added again')
+    // Another at a different time is a second one.
+    await log('11:00')
+    const today = await asBarry.query(api.days.get, { day })
+    expect(today?.entries).toHaveLength(2)
+  })
+
   it('returns every day in the range, oldest first, zeros included', async () => {
     const { t, asBarry, profileId } = await setUp()
     await t.mutation(internal.coachData.logFood, {

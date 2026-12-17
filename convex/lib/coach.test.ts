@@ -934,6 +934,20 @@ describe('styleProblems', () => {
     { text: 'Gluten free for over 10 years. No gluten warnings.' },
   ]
 
+  it('finds a closing caveat about water or going slowly', () => {
+    const caveat = 'a closing caveat about water or going slowly'
+    expect(
+      styleProblems('Raise fibre gradually and drink plenty of water.', [], ''),
+    ).toEqual([caveat])
+    expect(styleProblems('Have more water with it.', [], 'fibre tips')).toEqual(
+      [caveat],
+    )
+    expect(
+      styleProblems('Drink more water, about 2 litres.', [], 'How much water?'),
+    ).toEqual([])
+    expect(styleProblems('Lentils, half a cup: 7 g fibre', [], '')).toEqual([])
+  })
+
   it('passes a plain reply', () => {
     expect(
       styleProblems('Yoghurt is in. **62 g protein** to go.', glutenFree, ''),

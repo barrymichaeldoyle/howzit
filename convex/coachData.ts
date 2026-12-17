@@ -468,6 +468,29 @@ async function noteSaved(
   }
 }
 
+/** Whether this reply already logged the same food for the same moment. */
+async function sameInReply(
+  ctx: MutationCtx,
+  replyId: Id<'messages'> | undefined,
+  entry: { day: string; description: string; energyKj: number; time?: string },
+): Promise<boolean> {
+  const reply = replyId === undefined ? null : await ctx.db.get(replyId)
+  for (const id of reply?.logged ?? []) {
+    const other = await ctx.db.get(id)
+    if (
+      other !== null &&
+      other.day === entry.day &&
+      other.time === entry.time &&
+      other.description.trim().toLowerCase() ===
+        entry.description.trim().toLowerCase() &&
+      Math.abs(other.energyKj - entry.energyKj) < 1
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
 export const logFood = internalMutation({
   args: {
     profileId: v.id('profiles'),
@@ -479,6 +502,12 @@ export const logFood = internalMutation({
   handler: async (ctx, { replyId, ...entry }) => {
     if (await gone(ctx, entry.profileId)) {
       return GONE
+    }
+    // A model now and then sends the same log twice in one turn. The same
+    // food at the same time in one reply is that, not a second helping.
+    const twin = await sameInReply(ctx, replyId, entry)
+    if (twin) {
+      return `Already logged in this reply, so not added again. ${await dayTotal(ctx, entry.profileId, entry.day)}`
     }
     const entryId = await ctx.db.insert('entries', entry)
     await noteSaved(ctx, replyId, { field: 'logged', id: entryId })
