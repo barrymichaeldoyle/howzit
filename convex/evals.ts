@@ -22,6 +22,7 @@ import {
   parseDayInput,
   parseWeightInput,
   parseWorkoutInput,
+  FULL_EFFORT,
   FULL_MODEL,
   HAND_OVER,
   QUICK_MODEL,
@@ -281,6 +282,7 @@ async function attempt(
   quick: boolean,
   item: EvalCase,
   spend: Spend,
+  effort: 'low' | 'medium',
 ): Promise<Attempt> {
   const calls: EvalCall[] = []
   let rejected = 0
@@ -315,6 +317,7 @@ async function attempt(
   for (let request = 0; request < MAX_REQUESTS; request++) {
     const response = await chat({
       model,
+      ...(quick ? {} : { effort }),
       system: quick ? QUICK_SYSTEM : SYSTEM,
       tools: quick ? QUICK_TOOLS : TOOLS,
       turns,
@@ -420,23 +423,27 @@ function costOf(spend: Spend): number {
 }
 
 /** One trial: on one model, or routed the way the app routes. */
-async function trial(model: string | null, item: EvalCase) {
+async function trial(
+  model: string | null,
+  item: EvalCase,
+  effort: 'low' | 'medium',
+) {
   const started = Date.now()
   const spend: Spend = new Map()
   let route: Route = model === null ? 'quick' : 'full'
   let topic: Topic | null = null
   let result: Attempt
   if (model !== null) {
-    result = await attempt(model, false, item, spend)
+    result = await attempt(model, false, item, spend, effort)
   } else if (item.imageUrl !== undefined) {
     route = 'full'
-    result = await attempt(FULL_MODEL, false, item, spend)
+    result = await attempt(FULL_MODEL, false, item, spend, effort)
   } else {
-    result = await attempt(QUICK_MODEL, true, item, spend)
+    result = await attempt(QUICK_MODEL, true, item, spend, effort)
     if (result.handedOver !== null) {
       topic = result.handedOver
       route = 'full'
-      result = await attempt(FULL_MODEL, false, item, spend)
+      result = await attempt(FULL_MODEL, false, item, spend, effort)
     }
   }
   const failures = [
@@ -482,6 +489,8 @@ export const run = internalAction({
     // Case ids, or the start of one ("food-", "photo-"). Every case when
     // left out.
     only: v.optional(v.array(v.string())),
+    // The full model's effort, to compare against the app's setting.
+    effort: v.optional(v.union(v.literal('low'), v.literal('medium'))),
   },
   handler: async (_ctx, args) => {
     const model = args.model ?? null
@@ -505,7 +514,7 @@ export const run = internalAction({
       const finished = await Promise.all(
         batch.map(async (item) => {
           try {
-            return await trial(model, item)
+            return await trial(model, item, args.effort ?? FULL_EFFORT)
           } catch (error) {
             return {
               failures: [error instanceof Error ? error.message : 'Failed'],

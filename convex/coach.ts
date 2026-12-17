@@ -26,6 +26,7 @@ import {
   pastReply,
   sentOn,
   wholeReply,
+  FULL_EFFORT,
   FULL_MODEL,
   HAND_OVER,
   QUICK_MODEL,
@@ -450,6 +451,37 @@ export const reply = internalAction({
           })
       }
 
+      // The full coach's thinking, shown while it works. Thinking from
+      // earlier requests in the turn stays, separated by a blank line.
+      // The quick model's is left out: it is mostly about whether to hand
+      // the message over.
+      let thoughtsBefore = ''
+      let thoughts = ''
+      let thinkingBusy = false
+      let thoughtAt = 0
+      let thoughtsSaved = ''
+      const showThinking = (snapshot: string) => {
+        const next = [thoughtsBefore, snapshot.trim()]
+          .filter((part) => part !== '')
+          .join('\n\n')
+        thoughts = next
+        if (thinkingBusy || Date.now() - thoughtAt < PROGRESS_INTERVAL_MS) {
+          return
+        }
+        thinkingBusy = true
+        thoughtAt = Date.now()
+        thoughtsSaved = next
+        void ctx
+          .runMutation(internal.coachData.think, {
+            replyId: args.replyId,
+            thinking: next,
+          })
+          .catch(() => null)
+          .finally(() => {
+            thinkingBusy = false
+          })
+      }
+
       // Runs the turn on one model. Resolves to a topic when the quick
       // model handed the message over without touching it.
       const converse = async (
@@ -479,6 +511,7 @@ export const reply = internalAction({
           }
           const response = await chat({
             model,
+            ...(quick ? {} : { effort: FULL_EFFORT }),
             system: quick ? QUICK_SYSTEM : SYSTEM,
             tools: quick ? QUICK_TOOLS : TOOLS,
             turns: turn,
@@ -504,7 +537,23 @@ export const reply = internalAction({
                 show(wholeReply(beforeTools, snapshot))
               }
             },
+            // A correction pass thinks about the correction, which means
+            // nothing to the person, so only first passes are shown.
+            ...(quick || rewriting || checkedClaim
+              ? {}
+              : { onThinking: showThinking }),
           })
+          thoughtsBefore = thoughts
+          // The throttle can skip the last of it.
+          if (thoughts !== thoughtsSaved) {
+            thoughtsSaved = thoughts
+            await ctx
+              .runMutation(internal.coachData.think, {
+                replyId: args.replyId,
+                thinking: thoughts,
+              })
+              .catch(() => null)
+          }
           await saving
           const used = spent.get(response.model) ?? noUsage()
           addUsage(used, response.usage)

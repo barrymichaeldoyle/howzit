@@ -62,6 +62,7 @@ export const list = query({
           text: rich === true ? message.text : plainText(message.text),
           status: message.status,
           activity: message.activity ?? null,
+          thinking: message.thinking ?? null,
           heldBack: message.heldBack === true,
           imageUrl:
             message.imageId === undefined

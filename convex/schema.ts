@@ -446,6 +446,9 @@ export default defineSchema({
     // What the coach is doing while a pending reply has no words yet,
     // e.g. "Logging food". See `lib/activity.ts`.
     activity: v.optional(v.string()),
+    // A summary of the full coach's thinking, shown while it works and
+    // folded away under the reply after.
+    thinking: v.optional(v.string()),
     // Short answers the coach offered to its own question, shown as
     // buttons under the newest reply. See `lib/rich.ts`.
     replies: v.optional(v.array(v.string())),

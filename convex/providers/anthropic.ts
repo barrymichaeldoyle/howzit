@@ -92,7 +92,10 @@ export async function anthropicChat(request: ChatRequest): Promise<ChatReply> {
           fallbacks: 'default' as const,
         }
       : {}),
-    output_config: { effort: 'low' },
+    output_config: { effort: request.effort ?? 'low' },
+    // Thinking is billed the same whether shown or not. The summary lets
+    // the wait show what the coach is working out.
+    thinking: { type: 'adaptive', display: 'summarized' },
     cache_control: { type: 'ephemeral' },
     system: request.system.map((text, index) =>
       index === last
@@ -103,7 +106,12 @@ export async function anthropicChat(request: ChatRequest): Promise<ChatReply> {
     ...(request.toolsAllowed ? {} : { tool_choice: { type: 'none' as const } }),
     messages: request.turns.map(message),
   })
-  const { onText, onToolStart } = request
+  const { onText, onToolStart, onThinking } = request
+  if (onThinking !== undefined) {
+    stream.on('thinking', (_delta, snapshot) => {
+      onThinking(snapshot)
+    })
+  }
   if (onToolStart !== undefined) {
     stream.on('streamEvent', (event) => {
       if (

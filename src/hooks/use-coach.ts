@@ -47,6 +47,7 @@ export function useSendMessage() {
           text: args.text.trim(),
           status: 'pending',
           activity: null,
+          thinking: null,
           heldBack: false,
           imageUrl: null,
           replies: [],

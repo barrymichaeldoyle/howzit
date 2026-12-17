@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router'
+import { useState } from 'react'
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Bubble } from '@/components/bubble'
 import { Icon } from '@/components/icon'
@@ -20,6 +21,19 @@ type MessageBubbleProps = {
   heldBack?: boolean
   // What the coach is doing while the reply has no words yet.
   activity?: string | null
+  // A summary of the coach's thinking, live while it works.
+  thinking?: string | null
+}
+
+/** The paragraph being thought now, which is what the wait shows. */
+function latestThought(thinking: string): string {
+  return (
+    thinking
+      .trim()
+      .split(/\n\s*\n/)
+      .at(-1)
+      ?.trim() ?? ''
+  )
 }
 
 export function MessageBubble({
@@ -29,8 +43,11 @@ export function MessageBubble({
   imageUrl,
   heldBack = false,
   activity = null,
+  thinking = null,
 }: MessageBubbleProps) {
   const theme = useTheme()
+  const [open, setOpen] = useState(false)
+  const thought = thinking === null ? '' : latestThought(thinking)
   const router = useRouter()
   const mine = role === 'user'
   // A reply that is one emoji is the coach reacting to the message above
@@ -68,12 +85,42 @@ export function MessageBubble({
           accessibilityLabel="Photo you sent"
         />
       )}
+      {!mine && thinking !== null && !(status === 'pending' && text === '') && (
+        <View style={[styles.thinking, { borderBottomColor: theme.separator }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+            hitSlop={8}
+            onPress={() => setOpen(!open)}
+          >
+            <ThemedText type="small" themeColor="textSecondary">
+              {open ? 'Hide my thinking' : 'See my thinking'}
+            </ThemedText>
+          </Pressable>
+          {open && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {thinking.trim()}
+            </ThemedText>
+          )}
+        </View>
+      )}
       {status === 'pending' && text === '' ? (
-        <View style={styles.working}>
-          <TypingDots />
-          <ThemedText type="small" themeColor="textSecondary">
-            {activity ?? 'Thinking'}
-          </ThemedText>
+        <View style={styles.wait}>
+          <View style={styles.working}>
+            <TypingDots />
+            <ThemedText type="small" themeColor="textSecondary">
+              {activity ?? 'Thinking'}
+            </ThemedText>
+          </View>
+          {thought !== '' && (
+            <ThemedText
+              type="small"
+              themeColor="textSecondary"
+              accessibilityLiveRegion="polite"
+            >
+              {thought}
+            </ThemedText>
+          )}
         </View>
       ) : (
         text !== '' &&
@@ -211,6 +258,13 @@ function ReplyRow({ line, faded }: { line: ReplyLine; faded: boolean }) {
 const styles = StyleSheet.create({
   block: { gap: Spacing.one },
   working: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  wait: { gap: Spacing.two },
+  thinking: {
+    gap: Spacing.one,
+    paddingBottom: Spacing.two,
+    marginBottom: Spacing.one,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   item: { flexDirection: 'row', gap: Spacing.two },
   marker: { minWidth: 16 },
   words: { flex: 1 },

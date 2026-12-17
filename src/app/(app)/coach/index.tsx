@@ -148,6 +148,7 @@ export default function CoachScreen() {
                     imageUrl={item.imageUrl}
                     heldBack={item.heldBack}
                     activity={item.activity}
+                    thinking={item.thinking ?? null}
                   />
                   {!online &&
                     item.role === 'user' &&

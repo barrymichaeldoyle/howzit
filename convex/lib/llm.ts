@@ -64,6 +64,11 @@ export type ChatRequest = {
   onText?: (snapshot: string) => void
   // A tool name, as soon as the model starts writing the call.
   onToolStart?: (name: string) => void
+  // How hard the model works at it, where the provider has the setting.
+  effort?: 'low' | 'medium'
+  // A readable summary of the model's thinking so far, where the provider
+  // offers one.
+  onThinking?: (snapshot: string) => void
 }
 
 export type ChatReply = {

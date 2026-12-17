@@ -1083,6 +1083,17 @@ export const progress = internalMutation({
   },
 })
 
+export const think = internalMutation({
+  args: { replyId: v.id('messages'), thinking: v.string() },
+  handler: async (ctx, { replyId, thinking }) => {
+    const reply = await ctx.db.get(replyId)
+    if (reply !== null && reply.status === 'pending') {
+      await ctx.db.patch(replyId, { thinking })
+    }
+    return null
+  },
+})
+
 /**
  * Tells the person's phones the coach has answered. The app hides it while
  * the chat is on screen. The words pass through Expo and Apple, so they say
