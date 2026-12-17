@@ -37,6 +37,8 @@ import {
   TOOLS,
   claimsReported,
   claimsSaved,
+  mayNeedReport,
+  NOT_FILED,
   styleProblems,
   styleRewrite,
   UNREPORTED_CLAIM,
@@ -541,6 +543,8 @@ export const reply = internalAction({
         // without one has gone back, see `UNREPORTED_CLAIM`.
         let reported = false
         let checkedReport = false
+        // A failed tool is reason enough for a report, see `mayNeedReport`.
+        let toolFailed = false
         let checkedClaim = false
         // Whether a reply that broke the voice rules has gone back for a
         // rewrite, see `styleProblems`. The rewrite runs without tools.
@@ -683,7 +687,6 @@ export const reply = internalAction({
           }
 
           ranTool = true
-          reported ||= response.calls.some((call) => call.name === 'report_gap')
           // The reply goes back as the provider sent it, thinking included.
           turn.push(response.turn)
           const results: Part[] = []
@@ -692,13 +695,22 @@ export const reply = internalAction({
               if (call.name === HAND_OVER) {
                 throw new Error(TOO_LATE_TO_HAND_OVER)
               }
+              const unfounded =
+                call.name === 'report_gap' &&
+                quick &&
+                !toolFailed &&
+                !mayNeedReport(said)
+              reported ||= call.name === 'report_gap' && !unfounded
               results.push({
                 type: 'tool_result',
                 callId: call.id,
-                content: await runTool(ctx, scope, call.name, call.input),
+                content: unfounded
+                  ? NOT_FILED
+                  : await runTool(ctx, scope, call.name, call.input),
                 isError: false,
               })
             } catch (error) {
+              toolFailed = true
               // The model reads the message and can correct its arguments.
               results.push({
                 type: 'tool_result',

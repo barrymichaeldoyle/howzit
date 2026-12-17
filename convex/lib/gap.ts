@@ -80,3 +80,27 @@ export function digestText(gaps: DigestGap[], weekOf: string): string {
     ...sections,
   ].join('\n\n')
 }
+
+/**
+ * A report with the person's name taken out. The tool asks for none, and
+ * the models still opened with "Barry asked whether...". Reports are read
+ * by people, so this holds whatever the model wrote.
+ */
+export function withoutName(text: string, name: string | undefined): string {
+  const first = name?.trim().split(/\s+/)[0] ?? ''
+  if (first.length < 2) {
+    return text
+  }
+  const escaped = first.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
+  return text
+    .replaceAll(
+      new RegExp(String.raw`(^|[.!?]\s+)${escaped}['’]s\b`, 'gi'),
+      '$1Their',
+    )
+    .replaceAll(new RegExp(String.raw`\b${escaped}['’]s\b`, 'gi'), 'their')
+    .replaceAll(
+      new RegExp(String.raw`(^|[.!?]\s+)${escaped}\b`, 'gi'),
+      '$1The person',
+    )
+    .replaceAll(new RegExp(String.raw`\b${escaped}\b`, 'gi'), 'the person')
+}

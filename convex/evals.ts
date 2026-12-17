@@ -1,6 +1,6 @@
 import { oneUnit, tellsIn, undash } from './lib/voice'
 import { IMAGE_TYPES, toBase64 } from './coach'
-import { parseGapInput } from './lib/gap'
+import { parseGapInput, withoutName } from './lib/gap'
 import { v } from 'convex/values'
 import { internalAction } from './_generated/server'
 import {
@@ -36,6 +36,8 @@ import {
   UNSAVED_CLAIM,
   claimsReported,
   claimsSaved,
+  mayNeedReport,
+  NOT_FILED,
   styleProblems,
   styleRewrite,
   wholeReply,
@@ -95,6 +97,8 @@ function standIn(
   input: unknown,
   // The id a new entry gets, as the app would give it one.
   newId: string,
+  // The person's name, which the app takes out of a report.
+  personName: string | undefined,
 ): { call: EvalCall; result: string } {
   const done = (args: Record<string, unknown>, result: string) => ({
     call: { name, args },
@@ -173,8 +177,17 @@ function standIn(
       )
     case 'forget_food':
       return done({ foodId: parseTextField(input, 'food_id') }, 'Forgotten.')
-    case 'report_gap':
-      return done({ ...parseGapInput(input) }, 'Passed on to the team.')
+    case 'report_gap': {
+      const gap = parseGapInput(input)
+      return done(
+        {
+          ...gap,
+          summary: withoutName(gap.summary, personName),
+          want: withoutName(gap.want, personName),
+        },
+        'Passed on to the team.',
+      )
+    }
     case 'forget':
       return done(
         { memoryId: parseTextField(input, 'memory_id') },
@@ -451,7 +464,28 @@ async function attempt(
         if (call.name === HAND_OVER) {
           throw new Error(TOO_LATE_TO_HAND_OVER)
         }
-        const checked = standIn(call.name, call.input, `new-${calls.length}`)
+        // As the app does: a quick report with nothing behind it is
+        // turned down, and does not count as filed.
+        if (
+          call.name === 'report_gap' &&
+          quick &&
+          rejected === 0 &&
+          !mayNeedReport(item.message)
+        ) {
+          results.push({
+            type: 'tool_result',
+            callId: call.id,
+            content: NOT_FILED,
+            isError: false,
+          })
+          continue
+        }
+        const checked = standIn(
+          call.name,
+          call.input,
+          `new-${calls.length}`,
+          context.person?.name,
+        )
         calls.push(checked.call)
         results.push({
           type: 'tool_result',

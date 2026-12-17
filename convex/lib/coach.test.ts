@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   claimsReported,
+  mayNeedReport,
   fatAndFibreTotal,
   whenIs,
   buildContext,
@@ -1079,5 +1080,28 @@ describe('claimsReported', () => {
     expect(claimsReported('Oats are in. Your team training is tonight.')).toBe(
       false,
     )
+  })
+})
+
+describe('mayNeedReport', () => {
+  it('holds for messages about the app', () => {
+    for (const said of [
+      'is there a way to scan the barcode on this yoghurt instead of typing it',
+      'my protein ring says 18 g but I logged way more than that today, something is off',
+      'can I export my log?',
+      'the widget is not updating',
+    ]) {
+      expect(mayNeedReport(said)).toBe(true)
+    }
+  })
+
+  it('does not hold for a plain food log', () => {
+    for (const said of [
+      'a boerewors roll at the rugby',
+      'salmon roll and miso soup for lunch',
+      'had 2 beef patties for supper',
+    ]) {
+      expect(mayNeedReport(said)).toBe(false)
+    }
   })
 })

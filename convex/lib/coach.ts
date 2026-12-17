@@ -319,6 +319,24 @@ export function parseTopic(raw: unknown): Topic {
  * ran. A model now and then writes "Logged" without calling log_food, and
  * the person believes it.
  */
+// Words that point at the app rather than at food: a question about what
+// it can do, a screen, or something that looks wrong.
+const ABOUT_THE_APP =
+  /\?|\b(?:app|scan\w*|barcode|export\w*|import\w*|screen|button|ring|chart|graph|widget|watch|notification\w*|remind\w*|sync\w*|garmin|apple health|says|shows?|showed|showing|wrong|off|broken|bug|missing|work(?:s|ing)?|crash\w*|feature|instead of|is there a way|can (?:i|you)|how do i|where (?:is|do|can))\b/i
+
+/**
+ * Whether what the person wrote could be about the app. The quick model
+ * now and then filed a report on a plain food log ("a boerewors roll at
+ * the rugby"), so its report is only filed when this holds or a tool
+ * failed.
+ */
+export function mayNeedReport(said: string): boolean {
+  return ABOUT_THE_APP.test(said)
+}
+
+export const NOT_FILED =
+  'Not filed: nothing in their message points to a problem with the app. Do not mention a report.'
+
 export const UNREPORTED_CLAIM =
   '<system>Your reply says you passed something on to the team, but report_gap was not called. If there is something to pass on, call report_gap now, then send the reply again. Otherwise write the reply without saying you passed anything on.</system>'
 

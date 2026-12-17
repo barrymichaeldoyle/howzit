@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { digestText, MAX_GAP_LENGTH, parseGapInput } from './gap'
+import { digestText, MAX_GAP_LENGTH, parseGapInput, withoutName } from './gap'
 
 describe('parseGapInput', () => {
   it('takes a well formed report', () => {
@@ -70,5 +70,26 @@ describe('digestText', () => {
       text.indexOf('cannot do (2)'),
     )
     expect(text.indexOf('Barcode')).toBeLessThan(text.indexOf('Water'))
+  })
+})
+
+describe('withoutName', () => {
+  it('takes the name out of a report', () => {
+    expect(
+      withoutName(
+        "Barry asked whether the app can scan a barcode. Barry's yoghurt had one.",
+        'Barry Doyle',
+      ),
+    ).toBe(
+      'The person asked whether the app can scan a barcode. Their yoghurt had one.',
+    )
+    expect(
+      withoutName('They wanted to export, like barry said.', 'Barry'),
+    ).toBe('They wanted to export, like the person said.')
+  })
+
+  it('leaves a report alone when there is no name', () => {
+    expect(withoutName('Barry asked.', undefined)).toBe('Barry asked.')
+    expect(withoutName('A asked.', 'A')).toBe('A asked.')
   })
 })

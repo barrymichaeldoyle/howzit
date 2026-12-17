@@ -14,7 +14,7 @@ import { leftText } from './lib/dayTarget'
 import { secondPerson } from './lib/secondPerson'
 import { formatEnergy } from './lib/energy'
 import { EVENT_RECOVERY_DAYS, MAX_EVENTS } from './lib/event'
-import { gapKind, MAX_GAPS_PER_WEEK } from './lib/gap'
+import { gapKind, MAX_GAPS_PER_WEEK, withoutName } from './lib/gap'
 import { daysActive } from './lib/game'
 import { ageIn, focus, goal, lifeStage } from './lib/person'
 import {
@@ -926,7 +926,13 @@ export const reportGap = internalMutation({
     if (recent.length >= MAX_GAPS_PER_WEEK) {
       return 'Not passed on: this person has sent the most reports for this week. Do not mention it.'
     }
-    await ctx.db.insert('gaps', { profileId, ...gap })
+    const profile = await ctx.db.get(profileId)
+    await ctx.db.insert('gaps', {
+      profileId,
+      ...gap,
+      summary: withoutName(gap.summary, profile?.name),
+      want: withoutName(gap.want, profile?.name),
+    })
     return 'Passed on to the team.'
   },
 })
