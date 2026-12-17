@@ -67,3 +67,35 @@ export function undash(text: string): string {
     .replaceAll(/(\d)\s*[–—]\s*(\d)/g, '$1 to $2')
     .replaceAll(/\s*[—–]\s*/g, ', ')
 }
+
+const UNIT_WORDS = {
+  kJ: String.raw`(?:kJ|kilojoules?)`,
+  kcal: String.raw`(?:kcal|calories|Cal)`,
+}
+const FIGURE = String.raw`(?:about |around |roughly |~|≈)?\d[\d,. ]*(?:to \d[\d,.]*\s?)?`
+
+/**
+ * Leaves energy in the person's unit only. Models add the other one in
+ * brackets ("2055 kcal (8600 kJ)") against the prompt, which reads as
+ * clutter to someone who chose one. When the other comes first, the
+ * figure in brackets takes its place.
+ */
+export function oneUnit(text: string, unit: 'kJ' | 'kcal'): string {
+  const mine = UNIT_WORDS[unit]
+  const other = UNIT_WORDS[unit === 'kJ' ? 'kcal' : 'kJ']
+  return text
+    .replaceAll(
+      new RegExp(
+        String.raw`(\d[\d,.]*\s?${mine}\b(?:\*\*)?)\s*\(${FIGURE}\s?${other}\)`,
+        'g',
+      ),
+      '$1',
+    )
+    .replaceAll(
+      new RegExp(
+        String.raw`(?:about |around |roughly )?\d[\d,.]*\s?${other}\b\s*\((${FIGURE}\s?${mine})\)`,
+        'g',
+      ),
+      '$1',
+    )
+}

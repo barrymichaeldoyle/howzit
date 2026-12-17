@@ -1,4 +1,4 @@
-import { tellsIn, undash } from './lib/voice'
+import { oneUnit, tellsIn, undash } from './lib/voice'
 import { v } from 'convex/values'
 import { internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
@@ -315,6 +315,9 @@ export const reply = internalAction({
     // priced apart. The API may also answer from a fallback model.
     const spent = new Map<string, Usage>()
     let answeredBy: string = FULL_MODEL
+    // Set once the person is read, for `oneUnit`. An error before then has
+    // no energy in it.
+    let unit: 'kJ' | 'kcal' | null = null
     const finish = async (
       status: 'done' | 'error',
       text: string,
@@ -337,7 +340,8 @@ export const reply = internalAction({
       }
       // The quick answers come off the end of the words and are kept
       // beside them.
-      const said = status === 'done' ? splitReplies(undash(text)) : null
+      const tidy = unit === null ? undash(text) : oneUnit(undash(text), unit)
+      const said = status === 'done' ? splitReplies(tidy) : null
       const tells = said === null ? [] : tellsIn(said.text)
       await ctx.runMutation(internal.coachData.finish, {
         replyId: args.replyId,
@@ -369,6 +373,7 @@ export const reply = internalAction({
       if (state === null || unanswered.length === 0) {
         throw new Error('No user message to reply to')
       }
+      unit = state.energyUnit
 
       // What the person wrote this turn, for `styleProblems`.
       const said = unanswered.map((message) => message.text).join('\n')

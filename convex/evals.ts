@@ -1,4 +1,4 @@
-import { tellsIn } from './lib/voice'
+import { oneUnit, tellsIn, undash } from './lib/voice'
 import { IMAGE_TYPES, toBase64 } from './coach'
 import { parseGapInput } from './lib/gap'
 import { v } from 'convex/values'
@@ -406,7 +406,12 @@ async function attempt(
       return {
         calls,
         // Graded as the person reads it, without the quick answers.
-        reply: reaction ?? splitReplies(wholeReply(beforeTools, text)).text,
+        // Tidied as the app tidies it before anyone sees it.
+        reply:
+          reaction ??
+          splitReplies(
+            oneUnit(undash(wholeReply(beforeTools, text)), context.energyUnit),
+          ).text,
         rejected,
         handedOver: null,
       }

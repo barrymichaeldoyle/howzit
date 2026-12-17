@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { tellsIn, undash } from './voice'
+import { oneUnit, tellsIn, undash } from './voice'
 
 describe('tellsIn', () => {
   it('catches stock reassurance and verdicts', () => {
@@ -54,6 +54,34 @@ describe('undash', () => {
   it('leaves ordinary hyphens alone', () => {
     expect(undash('A low-fat yoghurt, 10-12 reps')).toBe(
       'A low-fat yoghurt, 10-12 reps',
+    )
+  })
+})
+
+describe('oneUnit', () => {
+  it('drops the other unit in brackets after theirs', () => {
+    expect(
+      oneUnit('you averaged about 2055 kcal (8600 kJ), roughly', 'kcal'),
+    ).toBe('you averaged about 2055 kcal, roughly')
+    expect(oneUnit('**574 kcal** (2400 kJ) so far', 'kcal')).toBe(
+      '**574 kcal** so far',
+    )
+    expect(oneUnit('That is 1500 kJ (about 360 kcal).', 'kJ')).toBe(
+      'That is 1500 kJ.',
+    )
+  })
+
+  it('keeps theirs when the other comes first', () => {
+    expect(oneUnit('The label says 1500 kJ (360 kcal).', 'kcal')).toBe(
+      'The label says 360 kcal.',
+    )
+  })
+
+  it('leaves text with one unit alone', () => {
+    const text = 'About 450 kcal (a big bowl) and 22 g protein (a lot).'
+    expect(oneUnit(text, 'kcal')).toBe(text)
+    expect(oneUnit('8 g fibre for about 60 kcal', 'kJ')).toBe(
+      '8 g fibre for about 60 kcal',
     )
   })
 })
