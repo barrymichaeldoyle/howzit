@@ -50,17 +50,26 @@ struct TargetBar: View {
   let target: Double
   let color: Color
   let plannedColor: Color
+  // The range that counts as on target, shaded so a fill just past the
+  // line still reads as fine. Energy only.
+  var band: ClosedRange<Double>? = nil
   var height: CGFloat = 8
 
   var body: some View {
     GeometryReader { space in
-      let scale = max(target, eaten + planned) * 1.04
+      let scale = max(target, band?.upperBound ?? 0, eaten + planned) * 1.04
       let width = space.size.width
       let eatenWidth = scale > 0 ? width * eaten / scale : 0
       let reachWidth = scale > 0 ? width * (eaten + planned) / scale : 0
       let mark = scale > 0 ? width * target / scale : width
       ZStack(alignment: .leading) {
         Capsule().fill(color.opacity(0.2))
+        if let band, scale > 0 {
+          RoundedRectangle(cornerRadius: 2)
+            .fill(color.opacity(0.4))
+            .frame(width: width * (band.upperBound - band.lowerBound) / scale)
+            .offset(x: width * band.lowerBound / scale)
+        }
         if planned > 0 {
           Capsule().fill(plannedColor).frame(width: max(reachWidth, height))
         }
@@ -125,6 +134,7 @@ struct KindRow: View {
   let eaten: Double
   let planned: Double
   let target: Double?
+  var band: ClosedRange<Double>? = nil
   let color: Color
   let plannedColor: Color
   var size: CGFloat = 34
@@ -143,7 +153,7 @@ struct KindRow: View {
       if let target {
         TargetBar(
           eaten: eaten, planned: planned, target: target, color: color,
-          plannedColor: plannedColor, height: size > 28 ? 8 : 6)
+          plannedColor: plannedColor, band: band, height: size > 28 ? 8 : 6)
       }
     }
   }
@@ -154,6 +164,7 @@ extension Glance {
     KindRow(
       label: "Energy", symbol: "flame.fill", standing: energyStanding,
       eaten: eatenKj, planned: plannedEnergy, target: target?.energyKj,
+      band: target.map { $0.minKj...$0.maxKj },
       color: palette.energy, plannedColor: palette.planned, size: size)
   }
 

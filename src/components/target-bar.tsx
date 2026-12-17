@@ -44,7 +44,8 @@ type TargetBarProps = {
  * warning colour: logging honestly should never feel like being told off. The bar shows food
  * eaten in the kind's colour, and meals still planned after it in violet,
  * as on plan cards. A line marks the target, so anything past it reads as
- * over without a second lap round a ring.
+ * over without a second lap round a ring. For energy the range that counts
+ * as on target is shaded, so a fill just past the line still reads as fine.
  */
 export function TargetBar({
   label,
@@ -65,7 +66,9 @@ export function TargetBar({
   const ate = Math.round(eaten)
   const ahead = Math.round(planned)
   // A little room past the target, so its mark never sits on the very end.
-  const scale = Math.max(target ?? 0, eaten + planned) * 1.04
+  // The on-target range is shaded, so it needs room on the bar too.
+  const band = goal === 'band' && target !== undefined ? range : undefined
+  const scale = Math.max(target ?? 0, band?.max ?? 0, eaten + planned) * 1.04
   const eatenShare = scale > 0 ? eaten / scale : 0
   const reachShare = scale > 0 ? (eaten + planned) / scale : 0
   const now =
@@ -154,6 +157,19 @@ export function TargetBar({
               { backgroundColor: theme[color], opacity: TRACK_OPACITY },
             ]}
           />
+          {band !== undefined && (
+            <View
+              style={[
+                styles.band,
+                {
+                  left: `${(band.min / scale) * 100}%`,
+                  width: `${((band.max - band.min) / scale) * 100}%`,
+                  backgroundColor: theme[color],
+                  opacity: BAND_OPACITY,
+                },
+              ]}
+            />
+          )}
           <Animated.View
             style={[
               styles.segment,
@@ -202,6 +218,8 @@ export function TargetBar({
 }
 
 const TRACK_OPACITY = 0.18
+// Between the track and the fill, so the range reads without competing.
+const BAND_OPACITY = 0.4
 
 const styles = StyleSheet.create({
   row: { gap: Spacing.one },
@@ -225,5 +243,6 @@ const styles = StyleSheet.create({
   bar: { position: 'relative' },
   round: { borderRadius: 999 },
   segment: { position: 'absolute', left: 0, top: 0, bottom: 0 },
+  band: { position: 'absolute', top: 0, bottom: 0, borderRadius: 2 },
   mark: { position: 'absolute', width: 2, marginLeft: -1, borderRadius: 1 },
 })
