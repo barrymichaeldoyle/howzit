@@ -11,7 +11,8 @@ private func plannedTint(_ mode: WidgetRenderingMode, _ planned: Color) -> Color
   mode == .fullColor ? planned : nil
 }
 
-/// Energy outside, protein inside, the energy figure in the middle.
+/// Energy outside and protein inside, drawn thick and close like the
+/// Activity rings, with nothing in the middle. The rings are the figure.
 struct AccessoryRings: View {
   @Environment(\.widgetRenderingMode) private var mode
   let glance: Glance
@@ -22,32 +23,28 @@ struct AccessoryRings: View {
   var body: some View {
     GeometryReader { space in
       let side = min(space.size.width, space.size.height)
-      let width = max(3, side * 0.065)
+      let width = side * 0.17
+      let gap = side * 0.025
       ZStack {
-        AccessoryWidgetBackground()
         ProgressRing(
           progress: glance.energyProgress, color: energy, width: width,
           reach: glance.energyReach, reachColor: plannedTint(mode, planned)
         )
         .widgetAccentable()
-          .padding(side * 0.03)
         if glance.targetProteinG != nil {
           ProgressRing(
             progress: glance.proteinProgress, color: protein, width: width,
             reach: glance.proteinReach, reachColor: plannedTint(mode, planned)
           )
-          .padding(side * 0.03 + width + 2)
+          .padding(width + gap)
         }
-        Text(glance.energyFigure)
-          .font(.system(size: side * 0.2, weight: .bold, design: .rounded))
-          .monospacedDigit()
-          .minimumScaleFactor(0.5)
-          .lineLimit(1)
-          .padding(.horizontal, side * 0.03 + width * 2 + 4)
       }
       .frame(width: side, height: side)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+    .accessibilityElement()
+    .accessibilityLabel(
+      [glance.energyLine, glance.proteinLine].compactMap { $0 }.joined(separator: ", "))
   }
 }
 

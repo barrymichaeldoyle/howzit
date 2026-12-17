@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 // The Today screen's bars, small enough for the Home Screen. Colours are
 // passed in so the views render outside the widget too.
@@ -45,6 +46,7 @@ extension Glance {
 /// Eaten in the kind's colour, planned after it in violet, and a line at
 /// the target. Anything past the line reads as above it.
 struct TargetBar: View {
+  @Environment(\.widgetRenderingMode) private var mode
   let eaten: Double
   let planned: Double
   let target: Double
@@ -71,7 +73,11 @@ struct TargetBar: View {
             .offset(x: width * band.lowerBound / scale)
         }
         if planned > 0 {
-          Capsule().fill(plannedColor).frame(width: max(reachWidth, height))
+          // A tinted Home Screen draws every colour in one tint, so what is
+          // planned shows at half strength there instead of in violet.
+          Capsule()
+            .fill(mode == .fullColor ? plannedColor : color.opacity(0.55))
+            .frame(width: max(reachWidth, height))
         }
         if eaten > 0 {
           Capsule().fill(color).frame(width: max(eatenWidth, height))
@@ -183,7 +189,7 @@ struct SmallBars: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      glance.energyRow(palette, size: 34)
+      glance.energyRow(palette, size: 34).widgetAccentable()
       Spacer(minLength: 6)
       glance.proteinRow(palette, size: 22)
     }
@@ -200,7 +206,7 @@ struct MediumBars: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(alignment: .top, spacing: 18) {
-        glance.energyRow(palette, size: 38)
+        glance.energyRow(palette, size: 38).widgetAccentable()
         glance.proteinRow(palette, size: 38)
       }
       Spacer(minLength: 6)
@@ -239,12 +245,19 @@ struct MediumBars: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
 
+  @Environment(\.widgetRenderingMode) private var mode
+
+  // On a tinted or clear Home Screen the fill and the words would take the
+  // same tint and the words would vanish, so the button turns to a wash.
   private var coach: some View {
     Label("Tell the coach", systemImage: "mic.fill")
       .font(.system(size: 13, weight: .semibold))
       .padding(.horizontal, 12)
       .padding(.vertical, 7)
-      .foregroundStyle(.white)
-      .background(palette.energy, in: Capsule())
+      .foregroundStyle(mode == .fullColor ? Color.white : Color.primary)
+      .background(
+        mode == .fullColor ? AnyShapeStyle(palette.energy) : AnyShapeStyle(.primary.opacity(0.18)),
+        in: Capsule())
   }
+
 }
