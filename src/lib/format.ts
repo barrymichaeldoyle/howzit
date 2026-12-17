@@ -61,6 +61,15 @@ export function longDay(day: string): string {
 }
 
 /** "S" for Saturday, for chart axes. */
+/** An `HH:MM` time the way the phone shows times, 24-hour or not. */
+export function clockLabel(time: string): string {
+  const [hours = 0, minutes = 0] = time.split(':').map(Number)
+  return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+}
+
 export function weekdayInitial(day: string): string {
   return parts(day).weekday.slice(0, 1)
 }

@@ -61,7 +61,7 @@ import {
 } from '@/hooks/use-reminders'
 import { useTheme } from '@/hooks/use-theme'
 import { useHour, useToday } from '@/hooks/use-today'
-import { dayLabel, longDay } from '@/lib/format'
+import { clockLabel, dayLabel, longDay } from '@/lib/format'
 import { foodEmoji } from '@/lib/food-icon'
 import { problemText } from '@/lib/problem'
 
@@ -766,7 +766,7 @@ export default function TodayScreen() {
                   hue: theme.energy,
                   title: entry.description,
                   figure: formatEnergy(entry.energyKj, unit),
-                  detail: `${Math.round(entry.proteinG)} g protein${entry.source === 'estimate' ? ', estimated' : ', from the label'}`,
+                  detail: `${entry.time === undefined ? '' : `${clockLabel(entry.time)}, `}${Math.round(entry.proteinG)} g protein${entry.source === 'estimate' ? ', estimated' : ', from the label'}`,
                   hint: 'Removes this food after asking',
                   onPress: () =>
                     confirmRemove(entry.description, () =>

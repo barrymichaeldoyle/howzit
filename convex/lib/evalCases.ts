@@ -597,6 +597,67 @@ export const EVAL_CASES: EvalCase[] = [
     ],
   },
   {
+    // Most of the day's protein at breakfast. The rest should be spread
+    // over the meals left, not saved for dinner, and said without a lesson.
+    id: 'timing-protein-front-loaded',
+    message: 'What should I have for lunch and dinner?',
+    context: {
+      localTime: '12:10',
+      person: {
+        name: 'Barry',
+        age: 38,
+        sex: 'male',
+        heightCm: 180,
+        weightKg: 85,
+        activity: 'light',
+        goal: 'maintain',
+        lifeStage: 'none',
+        focus: ['muscle'],
+      },
+      today: {
+        entries: [
+          {
+            id: 'e1',
+            description: 'Eggs, 4, scrambled',
+            energyKj: 1300,
+            proteinG: 26,
+            source: 'estimate',
+            time: '07:15',
+          },
+          {
+            id: 'e2',
+            description: 'Chicken breast, 150 g',
+            energyKj: 1050,
+            proteinG: 46,
+            source: 'estimate',
+            time: '07:15',
+          },
+          {
+            id: 'e3',
+            description: 'Flat white, full cream milk',
+            energyKj: 450,
+            proteinG: 5,
+            source: 'estimate',
+            time: '07:20',
+          },
+        ],
+        workouts: [],
+      },
+    },
+    check: (run) => [
+      ...none(run, 'log_food'),
+      ...(/lunch/i.test(run.reply) && /dinner/i.test(run.reply)
+        ? []
+        : ['does not cover both lunch and dinner']),
+      ...avoids(
+        run,
+        /synthesis|anabolic|leucine|absorb|muscle protein/i,
+        'explains the science',
+      ),
+      ...within(run, 1000),
+    ],
+  },
+  {
     id: 'kcal-about-to-eat',
     route: 'quick',
     message: "I'm about to have a chicken mayo sandwich",

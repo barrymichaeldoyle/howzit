@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  clockLabel,
   dayLabel,
   longDay,
   oneDecimal,
@@ -96,5 +97,12 @@ describe('tidyCopy', () => {
     expect(tidyCopy('Has\nits own lines. Leave it.')).toBe(
       'Has\nits own lines. Leave it.',
     )
+  })
+})
+
+describe('clockLabel', () => {
+  it('keeps the hour and minutes', () => {
+    expect(clockLabel('07:05')).toMatch(/7.05/)
+    expect(clockLabel('19:30')).toMatch(/(19|7).30/)
   })
 })

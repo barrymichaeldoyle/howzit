@@ -110,6 +110,10 @@ export default defineSchema({
     // which count as unknown and not as zero.
     satFatG: v.optional(v.number()),
     fibreG: v.optional(v.number()),
+    // When it was eaten, `HH:MM` on the person's clock, so the coach can
+    // see how the day's food was spread. Absent when there was no telling
+    // and on entries from before it was asked for.
+    time: v.optional(v.string()),
   }).index('by_profile_and_day', ['profileId', 'day']),
 
   // One exercise in a gym session: the weight and the reps of each set.

@@ -49,6 +49,14 @@ describe('parseEntryInput', () => {
     })
   })
 
+  it('keeps when it was eaten, when known', () => {
+    expect(parseEntryInput({ ...shake, time: '07:30' }).time).toBe('07:30')
+    expect(parseEntryInput({ ...shake, time: '' })).not.toHaveProperty('time')
+    expect(parseEntryInput(shake)).not.toHaveProperty('time')
+    expect(() => parseEntryInput({ ...shake, time: '7.30am' })).toThrow('HH:MM')
+    expect(() => parseEntryInput({ ...shake, time: '25:00' })).toThrow('HH:MM')
+  })
+
   it('keeps kilojoules as given', () => {
     const parsed = parseEntryInput({ ...shake, energy: 500, energy_unit: 'kJ' })
     expect(parsed.energyKj).toBe(500)
@@ -297,6 +305,7 @@ describe('buildContext', () => {
             energyKj: 1800,
             proteinG: 30.4,
             source: 'label',
+            time: '12:40',
           },
         ],
         workouts: [
@@ -307,7 +316,9 @@ describe('buildContext', () => {
     })
     expect(context).toContain('- [m1] Allergic to peanuts')
     expect(context).toContain('- [e1] Shake: 502 kJ, 24 g protein (estimate)')
-    expect(context).toContain('- [e2] Wrap: 1800 kJ, 30 g protein (label)')
+    expect(context).toContain(
+      '- [e2] at 12:40, Wrap: 1800 kJ, 30 g protein (label)',
+    )
     expect(context).toContain(
       '- [w1] Workout, Run, 5 km: 30 min, 1650 kJ burned',
     )
@@ -646,6 +657,8 @@ describe('TOOLS', () => {
       // Over the grammar limit as strict. parseFoodInput checks its figures.
       'save_food',
       'send_to_garmin',
+      // Over the limit once entries took a time. parseEntryInput checks it.
+      'update_entry',
     ])
   })
 })

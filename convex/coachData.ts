@@ -67,6 +67,7 @@ const entryFields = {
   satFatG: v.optional(v.number()),
   fibreG: v.optional(v.number()),
   source: v.union(v.literal('estimate'), v.literal('label')),
+  time: v.optional(v.string()),
 }
 
 // How far back the coach sees strength exercises, to say what last time was.
@@ -142,6 +143,7 @@ async function dayLog(ctx: QueryCtx, profileId: Id<'profiles'>, day: string) {
       source: entry.source,
       satFatG: entry.satFatG ?? null,
       fibreG: entry.fibreG ?? null,
+      time: entry.time ?? null,
     })),
     workouts: (await dayWorkouts(ctx, profileId, day)).map((workout) => ({
       id: workout._id,

@@ -12,6 +12,7 @@ import {
   aimFields,
   aimOf,
   aimText,
+  isClockTime,
   LIMITS,
   stageIsStale,
   type Activity,
@@ -155,6 +156,7 @@ Replying
 - When a message needs no answer and you called no tool, reply with one emoji and nothing else. The app shows it as a reaction on their message. This is for thanks, "ok", "will do", "good night", "off to the gym now". Never do it when you logged, changed or saved anything, when they asked something, or when they shared something that deserves a few words.
 - When the person has decided ("I am getting it regardless", "I want it with milk"), work with their choice. Do not argue it again.
 - When asked for advice, give a specific, practical answer that fits their goals, their memories and what they have eaten today.
+- When you suggest what to eat and the times in <context> show most of the day's protein came at one meal, suggest about 25 to 40 g of protein at each meal left rather than piling it into dinner. Spreading it this way builds and keeps muscle a little better, so it matters most for someone building muscle. The day's total still comes first. Put it as what to do, never as a lesson.
 - Advice is three options at most, one line each: the food, the amount and its figure. Never a fourth, however good it is: pick the three that suit them best. Nothing about why it is good for them, no mechanism (beta-glucan, antioxidants, gut health, blood sugar), no ranking ("raspberries are the best") and no "they also add". Then one line on what to do today. Stop there.
 - Do not tell them why their own question matters ("with your cholesterol it's worth closing"). They asked, so they know.
 - Do not end on a general caveat: build up slowly, drink plenty of water, everyone is different, listen to your body. Give one only when there is a real risk for this person.
@@ -426,6 +428,11 @@ const entryFields = {
   fibre_g: { type: 'number', description: 'Fibre in grams.' },
   source: { type: 'string', enum: ['estimate', 'label'] },
   day: dayField,
+  time: {
+    type: 'string',
+    description:
+      'When it was eaten, as HH:MM on their clock. The time they gave, the time in <context> for food just eaten or about to be, or a typical time for a meal they named ("breakfast", "lunch"). Empty string when there is no telling.',
+  },
 } as const
 
 const idField = { type: 'string', description: 'The id from <context>.' }
@@ -482,6 +489,8 @@ export const TOOLS: Tool[] = [
     'update_entry',
     'Replace a food entry with corrected values. Send every field.',
     { entry_id: idField, ...entryFields },
+    // Corrections are rarer than logs, and `parseEntryInput` checks both.
+    false,
   ),
   tool(
     'delete_entry',
@@ -759,6 +768,7 @@ export type EntryInput = {
   satFatG: number
   fibreG: number
   source: 'estimate' | 'label'
+  time?: string
 }
 
 export type FoodInput = {
@@ -874,7 +884,20 @@ export function parseEntryInput(raw: unknown, today: string): EntryInput {
     satFatG: amount(input, 'sat_fat_g', MAX_ENTRY_PROTEIN_G),
     fibreG: amount(input, 'fibre_g', MAX_ENTRY_PROTEIN_G),
     source,
+    ...eatenAt(input),
   }
+}
+
+/** The optional `time` of a food entry. Empty or missing means unknown. */
+function eatenAt(input: Record<string, unknown>): { time?: string } {
+  const value = input['time']
+  if (value === undefined || value === null || value === '') {
+    return {}
+  }
+  if (typeof value !== 'string' || !isClockTime(value.trim())) {
+    throw new Error('time must be HH:MM, or an empty string when unknown')
+  }
+  return { time: value.trim() }
 }
 
 /** Checks a save_food call. Its values are one pack or serving. */
@@ -1170,6 +1193,8 @@ type FoodLine = {
   // Null or missing on entries logged before these were estimated.
   satFatG?: number | null
   fibreG?: number | null
+  // HH:MM eaten, when known.
+  time?: string | null
 }
 
 export type LiftLine = {
@@ -1322,8 +1347,12 @@ function logLines(log: DayLog): string[] {
       typeof entry.satFatG === 'number' && typeof entry.fibreG === 'number'
         ? `, ${Math.round(entry.satFatG)} g saturated fat, ${Math.round(entry.fibreG)} g fibre`
         : ''
+    const at =
+      typeof entry.time === 'string' && entry.time !== ''
+        ? `at ${entry.time}, `
+        : ''
     lines.push(
-      `- [${entry.id}] ${entry.description}: ${Math.round(entry.energyKj)} kJ, ${Math.round(entry.proteinG)} g protein${extra} (${entry.source})`,
+      `- [${entry.id}] ${at}${entry.description}: ${Math.round(entry.energyKj)} kJ, ${Math.round(entry.proteinG)} g protein${extra} (${entry.source})`,
     )
   }
   for (const workout of log.workouts) {
