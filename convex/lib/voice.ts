@@ -1,3 +1,4 @@
+import { kcalToKj, kjToKcal } from './energy'
 // What gives a reply away as machine-written. The prompt asks the coach
 // to avoid all of it, the evals fail a reply that slips, and dashes are
 // cleaned up after the fact since models reach for them by habit.
@@ -107,6 +108,30 @@ const FIGURE = String.raw`(?:about |around |roughly |~|≈)?\d[\d,. ]*(?:to \d[\
 export function oneUnit(text: string, unit: 'kJ' | 'kcal'): string {
   const mine = UNIT_WORDS[unit]
   const other = UNIT_WORDS[unit === 'kJ' ? 'kcal' : 'kJ']
+  return inUnit(withoutSecondUnit(text, mine, other), unit, other)
+}
+
+/** A figure in the other unit, turned into theirs and rounded as an estimate. */
+function inUnit(text: string, unit: 'kJ' | 'kcal', other: string): string {
+  const convert = (figure: string) => {
+    const value = Number(figure.replaceAll(',', ''))
+    return unit === 'kJ'
+      ? String(Math.round(kcalToKj(value) / 10) * 10)
+      : String(Math.round(kjToKcal(value) / 5) * 5)
+  }
+  return text.replaceAll(
+    new RegExp(
+      String.raw`(\d[\d,]*(?:\.\d+)?)(\s?to\s?(\d[\d,]*(?:\.\d+)?))?\s?${other}\b`,
+      'g',
+    ),
+    (_found, low: string, _range, high: string | undefined) =>
+      high === undefined
+        ? `${convert(low)} ${unit}`
+        : `${convert(low)} to ${convert(high)} ${unit}`,
+  )
+}
+
+function withoutSecondUnit(text: string, mine: string, other: string): string {
   return text
     .replaceAll(
       new RegExp(

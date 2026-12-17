@@ -77,11 +77,20 @@ describe('oneUnit', () => {
     )
   })
 
-  it('leaves text with one unit alone', () => {
+  it('leaves text in their unit alone', () => {
     const text = 'About 450 kcal (a big bowl) and 22 g protein (a lot).'
     expect(oneUnit(text, 'kcal')).toBe(text)
+  })
+
+  it('turns a figure in the other unit into theirs', () => {
     expect(oneUnit('8 g fibre for about 60 kcal', 'kJ')).toBe(
-      '8 g fibre for about 60 kcal',
+      '8 g fibre for about 250 kJ',
+    )
+    expect(
+      oneUnit("it's about 350 kcal and 44 g protein, not 450 kcal.", 'kJ'),
+    ).toBe("it's about 1460 kJ and 44 g protein, not 1880 kJ.")
+    expect(oneUnit('a bag is 1,400 kJ, a handful 300 to 400 kJ', 'kcal')).toBe(
+      'a bag is 335 kcal, a handful 70 to 95 kcal',
     )
   })
 })
