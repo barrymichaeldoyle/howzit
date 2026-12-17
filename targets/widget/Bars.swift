@@ -86,24 +86,32 @@ struct StandingFigure: View {
   var size: CGFloat = 34
 
   var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 4) {
-      if standing.good {
-        Image(systemName: "checkmark")
-          .font(.system(size: size * 0.5, weight: .bold))
+    // An unseen figure at full size, so "On target" takes the same height
+    // and baseline as a number and the bars beside it line up.
+    HStack(alignment: .firstTextBaseline, spacing: 0) {
+      Text("0")
+        .font(.system(size: size, weight: .bold, design: .rounded))
+        .hidden()
+        .frame(width: 0)
+      HStack(alignment: .firstTextBaseline, spacing: 4) {
+        if standing.good {
+          Image(systemName: "checkmark")
+            .font(.system(size: size * 0.5, weight: .bold))
+            .foregroundStyle(color)
+        }
+        Text(standing.figure)
+          .font(.system(size: standing.good ? size * 0.6 : size, weight: .bold, design: .rounded))
+          .monospacedDigit()
           .foregroundStyle(color)
-      }
-      Text(standing.figure)
-        .font(.system(size: standing.good ? size * 0.6 : size, weight: .bold, design: .rounded))
-        .monospacedDigit()
-        .foregroundStyle(color)
-        .minimumScaleFactor(0.6)
-        .lineLimit(1)
-      if !standing.words.isEmpty {
-        Text(standing.words)
-          .font(.system(size: 13, weight: .medium))
-          .foregroundStyle(.secondary)
+          .minimumScaleFactor(0.6)
           .lineLimit(1)
-          .minimumScaleFactor(0.8)
+        if !standing.words.isEmpty {
+          Text(standing.words)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+        }
       }
     }
   }
@@ -128,6 +136,9 @@ struct KindRow: View {
         Text(label)
       }
       .font(.system(size: 13, weight: .semibold))
+      // The fish is taller than the flame, so a fixed height keeps the two
+      // columns level.
+      .frame(height: 16)
       StandingFigure(standing: standing, color: color, size: size)
       if let target {
         TargetBar(
