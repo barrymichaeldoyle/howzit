@@ -35,11 +35,33 @@ export type Offer = {
   package: PurchasesPackage
 }
 
+/** Whether this build can sell Plus at all. */
+export const purchasesAvailable = purchasesOn
+
+async function fetchOffers(): Promise<Offer[]> {
+  try {
+    const { current } = await Purchases.getOfferings()
+    const found: Offer[] = []
+    for (const period of ['yearly', 'monthly'] as const) {
+      const item = period === 'yearly' ? current?.annual : current?.monthly
+      if (item !== null && item !== undefined) {
+        found.push({ period, price: item.product.priceString, package: item })
+      }
+    }
+    return found
+  } catch {
+    return []
+  }
+}
+
 /**
- * What can be bought. `undefined` while loading, and empty when buying is
- * off or the store has nothing to sell.
+ * What can be bought. `offers` is `undefined` while loading, and empty when
+ * buying is off or the store did not answer. `retry` asks the store again.
  */
-export function useOffers(): Offer[] | undefined {
+export function useOffers(): {
+  offers: Offer[] | undefined
+  retry: () => void
+} {
   const [offers, setOffers] = useState<Offer[] | undefined>(
     purchasesOn ? undefined : [],
   )
@@ -48,33 +70,20 @@ export function useOffers(): Offer[] | undefined {
       return
     }
     let live = true
-    Purchases.getOfferings()
-      .then(({ current }) => {
-        const found: Offer[] = []
-        for (const period of ['yearly', 'monthly'] as const) {
-          const item = period === 'yearly' ? current?.annual : current?.monthly
-          if (item !== null && item !== undefined) {
-            found.push({
-              period,
-              price: item.product.priceString,
-              package: item,
-            })
-          }
-        }
-        if (live) {
-          setOffers(found)
-        }
-      })
-      .catch(() => {
-        if (live) {
-          setOffers([])
-        }
-      })
+    void fetchOffers().then((found) => {
+      if (live) {
+        setOffers(found)
+      }
+    })
     return () => {
       live = false
     }
   }, [])
-  return offers
+  const retry = () => {
+    setOffers(undefined)
+    void fetchOffers().then(setOffers)
+  }
+  return { offers, retry }
 }
 
 function cancelled(error: unknown): boolean {

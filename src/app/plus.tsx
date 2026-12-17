@@ -7,9 +7,14 @@ import { Option } from '@/components/option'
 import { Screen } from '@/components/screen'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
-import { MESSAGES_PER_DAY, PRICES } from '@/convex/lib/access'
+import { MESSAGES_PER_DAY } from '@/convex/lib/access'
 import { usePlan } from '@/hooks/use-plan'
-import { buy, restore, useOffers } from '@/hooks/use-purchases'
+import {
+  buy,
+  purchasesAvailable,
+  restore,
+  useOffers,
+} from '@/hooks/use-purchases'
 import { PRIVACY_URL, TERMS_URL } from '@/lib/links'
 import { useTheme } from '@/hooks/use-theme'
 
@@ -20,18 +25,16 @@ const INCLUDED = [
   `${MESSAGES_PER_DAY.plus} messages a day`,
 ]
 
-const dollars = (amount: number) => `$${amount.toFixed(2)}`
-
 const PERIODS = [
   {
     period: 'yearly',
     label: 'Yearly',
-    detail: `${dollars(PRICES.yearlyUsd)} a year, about ${dollars(PRICES.yearlyUsd / 12)} a month`,
+    detail: 'Billed once a year',
   },
   {
     period: 'monthly',
     label: 'Monthly',
-    detail: `${dollars(PRICES.monthlyUsd)} a month`,
+    detail: 'Billed every month',
   },
 ] as const
 
@@ -57,7 +60,7 @@ export default function PlusScreen() {
   const router = useRouter()
   const theme = useTheme()
   const status = usePlan()
-  const offers = useOffers()
+  const { offers, retry } = useOffers()
   const [period, setPeriod] = useState<Period>('yearly')
   const [busy, setBusy] = useState(false)
   const [bought, setBought] = useState(false)
@@ -145,15 +148,47 @@ export default function PlusScreen() {
         />
       </View>
     </View>
-  ) : (
+  ) : !purchasesAvailable ? (
     <View style={styles.footer}>
-      {/* Buying is switched on with the store listing. Until then the
-          button says so and does nothing. */}
       <Button label="Start Plus" disabled />
       <ThemedText type="small" themeColor="textSecondary">
-        Subscriptions open when Howzit reaches the App Store, in your own
-        currency.
+        Plus is only on iPhone for now.
       </ThemedText>
+    </View>
+  ) : offers === undefined ? (
+    <View style={styles.footer}>
+      <Button label="Loading prices" disabled />
+    </View>
+  ) : (
+    <View style={styles.footer}>
+      <ThemedText type="label" themeColor="accent" accessibilityRole="alert">
+        {problem ??
+          'Could not reach the App Store. Check your connection and try again.'}
+      </ThemedText>
+      <Button label="Try again" onPress={retry} />
+      <View style={styles.links}>
+        <Button
+          kind="quiet"
+          label="Restore purchases"
+          disabled={busy}
+          onPress={() =>
+            void run(
+              restore,
+              'No earlier purchase was found for this Apple ID.',
+            )
+          }
+        />
+        <Button
+          kind="quiet"
+          label="Terms"
+          onPress={() => void Linking.openURL(TERMS_URL)}
+        />
+        <Button
+          kind="quiet"
+          label="Privacy"
+          onPress={() => void Linking.openURL(PRIVACY_URL)}
+        />
+      </View>
     </View>
   )
 

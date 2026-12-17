@@ -11,9 +11,6 @@ export const FULL_REPLIES_PER_DAY = 40
 // which ran to 68 messages in 24 hours in real use.
 export const MESSAGES_PER_DAY = { free: 20, trial: 100, plus: 100 } as const
 
-// Shown on the Plus screen until the store supplies local prices.
-export const PRICES = { monthlyUsd: 7.99, yearlyUsd: 59.99 } as const
-
 const DAY_MS = 24 * 60 * 60 * 1000
 export const WEEK_MS = 7 * DAY_MS
 
