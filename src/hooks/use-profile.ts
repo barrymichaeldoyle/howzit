@@ -55,8 +55,12 @@ export function useUpdateDetails() {
   return useMutation(api.profiles.updateDetails)
 }
 
-export function useDismissLifestylePrompt() {
-  return useMutation(api.profiles.dismissLifestylePrompt)
+export function useAnswerLater() {
+  return useMutation(api.profiles.answerLater)
+}
+
+export function useSnoozeLater() {
+  return useMutation(api.profiles.snoozeLater)
 }
 
 export function useSetTargets() {

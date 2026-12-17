@@ -17,6 +17,8 @@ import {
   lifestyle,
   type Lifestyle,
   isClockTime,
+  later,
+  type Later,
   LIMITS,
   reminders,
   sex,
@@ -229,7 +231,10 @@ function lifestylePatch(life: Lifestyle | undefined) {
   }
 }
 
-/** Today's pointer at the sleep and habit questions was used or waved off. */
+/**
+ * Today's pointer at the sleep and habit questions was used or waved off.
+ * Kept for builds from before `laterQuestion` replaced that card.
+ */
 export const dismissLifestylePrompt = mutation({
   args: {},
   handler: async (ctx) => {
@@ -311,6 +316,8 @@ export const completeOnboarding = mutation({
       targetProteinG: targets.proteinG,
       tracking: args.tracking ?? STARTING,
       onboardedAt: Date.now(),
+      // Builds that asked it at sign-up do not ask it again on Today.
+      ...(usual === '' ? {} : { laterAsked: ['usual' as const] }),
     })
     await ctx.db.insert('weights', {
       profileId: profile._id,
@@ -357,6 +364,77 @@ export const completeOnboarding = mutation({
         usual: usual !== '',
       }),
     })
+  },
+})
+
+/**
+ * Saves the answer to one of Today's questions, see `laterQuestion`. An
+ * empty answer is a skip, and either way the question is not asked again.
+ * Only the fields of that question change. One question a day is enough.
+ */
+export const answerLater = mutation({
+  args: {
+    question: later,
+    lifestyle: v.optional(lifestyle),
+    text: v.optional(v.string()),
+    // The person's today. The next question waits until the day after.
+    // Optional so a missing one only skips the wait.
+    day: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const profile = await requireProfile(ctx)
+    const text = cleanNotes(args.text)
+    const life = args.lifestyle ?? {}
+    const own = (raw: string | undefined) => {
+      const notes = cleanNotes(raw)
+      return notes === '' ? undefined : notes
+    }
+    const patch =
+      args.question === 'sleep'
+        ? {
+            sleep: life.sleep,
+            sleepNotes:
+              life.sleep === undefined || life.sleep === 'fine'
+                ? undefined
+                : own(life.sleepNotes),
+          }
+        : args.question === 'habits'
+          ? {
+              alcohol: life.alcohol,
+              smoking: life.smoking,
+              habitNotes: own(life.habitNotes),
+            }
+          : args.question === 'moves'
+            ? { moves: text === '' ? undefined : text }
+            : {}
+    if (args.question === 'usual' && text !== '') {
+      await ctx.db.insert('memories', {
+        profileId: profile._id,
+        text: `What they usually eat, in their own words: ${text}`,
+      })
+    }
+    const asked: Later[] = profile.laterAsked ?? []
+    await ctx.db.patch(profile._id, {
+      ...patch,
+      laterAsked: asked.includes(args.question)
+        ? asked
+        : [...asked, args.question],
+      ...(args.day !== undefined && isDay(args.day)
+        ? { laterSnoozed: args.day }
+        : {}),
+    })
+  },
+})
+
+/** "Not now" on Today's question: none is asked again until tomorrow. */
+export const snoozeLater = mutation({
+  args: { day: v.string() },
+  handler: async (ctx, args) => {
+    if (!isDay(args.day)) {
+      throw new ConvexError('Check the date and time on your phone')
+    }
+    const profile = await requireProfile(ctx)
+    await ctx.db.patch(profile._id, { laterSnoozed: args.day })
   },
 })
 

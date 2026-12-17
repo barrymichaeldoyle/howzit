@@ -92,21 +92,54 @@ export type LifestyleRead = {
   [Key in keyof Lifestyle]?: Lifestyle[Key] | undefined
 }
 
+// Asked on Today in the days after signing up, one a day, rather than
+// in onboarding. None of them changes a target, and each means more once
+// the person has used the app. The most useful comes first and the
+// personal ones last.
+export const LATER = ['usual', 'moves', 'sleep', 'habits'] as const
+export const later = v.union(
+  v.literal('usual'),
+  v.literal('moves'),
+  v.literal('sleep'),
+  v.literal('habits'),
+)
+export type Later = Infer<typeof later>
+
+export function isLater(value: unknown): value is Later {
+  return LATER.some((one) => one === value)
+}
+
 /**
- * Whether Today should point at the sleep and habit questions: only for
- * someone who set up before they existed and has not been asked since.
+ * The question Today should ask next, or null when none is due. One that
+ * was answered, skipped, or answered some other way is not asked again.
+ * After one is answered, or put off with "Not now", the rest wait until
+ * the next day.
  */
-export function offersLifestyle(
-  profile: LifestyleRead & { lifestyleAsked?: boolean | undefined },
-): boolean {
-  return (
-    profile.lifestyleAsked !== true &&
-    profile.sleep === undefined &&
-    profile.sleepNotes === undefined &&
-    profile.alcohol === undefined &&
-    profile.smoking === undefined &&
-    profile.habitNotes === undefined
-  )
+export function laterQuestion(
+  profile: LifestyleRead & {
+    moves?: string | undefined
+    lifestyleAsked?: boolean | undefined
+    laterAsked?: Later[] | undefined
+    laterSnoozed?: string | undefined
+  },
+  today: string,
+): Later | null {
+  if (profile.laterSnoozed === today) {
+    return null
+  }
+  // Onboarding used to ask sleep and habits, and marked them asked.
+  const lifestyle = profile.lifestyleAsked === true
+  const done: Record<Later, boolean> = {
+    usual: false,
+    moves: profile.moves !== undefined,
+    sleep: lifestyle || profile.sleep !== undefined,
+    habits:
+      lifestyle ||
+      profile.alcohol !== undefined ||
+      profile.smoking !== undefined,
+  }
+  const asked = profile.laterAsked ?? []
+  return LATER.find((one) => !done[one] && !asked.includes(one)) ?? null
 }
 
 /** The lifestyle answers as lines for the coach. Empty when none given. */

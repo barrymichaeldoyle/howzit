@@ -118,6 +118,18 @@ describe('onboarding', () => {
     ])
   })
 
+  it('does not ask on Today what was answered at sign-up', async () => {
+    const t = convexTest(schema, modules)
+    const asBarry = t.withIdentity(barry)
+    await asBarry.mutation(api.profiles.completeOnboarding, {
+      ...answers,
+      usual: 'Oats',
+    })
+    expect((await asBarry.query(api.profiles.me))?.laterAsked).toEqual([
+      'usual',
+    ])
+  })
+
   it('runs once', async () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)
@@ -575,5 +587,70 @@ describe('weigh-ins', () => {
         .withIdentity(barry)
         .mutation(api.log.logWeight, { kg: 8, day: '2026-12-12' }),
     ).rejects.toThrow('Weight must be')
+  })
+})
+
+describe("Today's later questions", () => {
+  it('saves one answer without touching the others', async () => {
+    const t = convexTest(schema, modules)
+    const asBarry = t.withIdentity(barry)
+    await asBarry.mutation(api.profiles.completeOnboarding, {
+      ...answers,
+      moves: 'Padel',
+      lifestyle: { alcohol: 'weekly', habitNotes: 'Beers on Fridays' },
+    })
+    await asBarry.mutation(api.profiles.answerLater, {
+      question: 'sleep',
+      lifestyle: { sleep: 'broken', sleepNotes: ' Newborn ' },
+      day: '2026-12-17',
+    })
+    const profile = await asBarry.query(api.profiles.me)
+    expect(profile).toMatchObject({
+      sleep: 'broken',
+      sleepNotes: 'Newborn',
+      alcohol: 'weekly',
+      habitNotes: 'Beers on Fridays',
+      moves: 'Padel',
+      laterAsked: ['sleep'],
+      laterSnoozed: '2026-12-17',
+    })
+  })
+
+  it('keeps usual meals as a memory and counts a skip as asked', async () => {
+    const t = convexTest(schema, modules)
+    const asBarry = t.withIdentity(barry)
+    await asBarry.mutation(api.profiles.completeOnboarding, answers)
+    await asBarry.mutation(api.profiles.answerLater, {
+      question: 'usual',
+      text: ' Oats and coffee ',
+    })
+    await asBarry.mutation(api.profiles.answerLater, {
+      question: 'moves',
+      text: ' ',
+    })
+    await asBarry.mutation(api.profiles.answerLater, {
+      question: 'moves',
+      text: '',
+    })
+    const memories = await asBarry.query(api.memories.list)
+    expect(memories.map(({ text }) => text)).toEqual([
+      'What they usually eat, in their own words: Oats and coffee',
+    ])
+    const profile = await asBarry.query(api.profiles.me)
+    expect(profile?.laterAsked).toEqual(['usual', 'moves'])
+    expect(profile?.moves).toBeUndefined()
+  })
+
+  it('remembers the day of "Not now"', async () => {
+    const t = convexTest(schema, modules)
+    const asBarry = t.withIdentity(barry)
+    await asBarry.mutation(api.profiles.completeOnboarding, answers)
+    await asBarry.mutation(api.profiles.snoozeLater, { day: '2026-12-17' })
+    expect((await asBarry.query(api.profiles.me))?.laterSnoozed).toBe(
+      '2026-12-17',
+    )
+    await expect(
+      asBarry.mutation(api.profiles.snoozeLater, { day: 'today' }),
+    ).rejects.toThrow('date and time')
   })
 })

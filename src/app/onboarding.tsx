@@ -52,6 +52,7 @@ import {
   cmToFeetInches,
   detailsProblem,
   feetInchesToCm,
+  isLater,
   isUnderweight,
   kgToLb,
   lbToKg,
@@ -61,6 +62,7 @@ import {
   type Alcohol,
   type Details,
   type Focus,
+  type Lifestyle,
   type LifeStage,
   type Sex,
   type SleepKind,
@@ -75,6 +77,7 @@ import {
   proteinRange,
 } from '@/convex/lib/targets'
 import {
+  useAnswerLater,
   useCompleteOnboarding,
   useSetWeightUnit,
   useProfile,
@@ -271,6 +274,24 @@ function hasHabit(answers: Pick<Answers, 'alcohol' | 'smoking'>): boolean {
     answers.smoking === 'yes' ||
     answers.smoking === 'quit'
   )
+}
+
+/** The sleep and habit answers to save. Reasons only go with an answer. */
+function lifestyleOf(
+  answers: Pick<
+    Answers,
+    'sleep' | 'sleepNotes' | 'alcohol' | 'smoking' | 'habitNotes'
+  >,
+): Lifestyle {
+  return {
+    ...(answers.sleep === null ? {} : { sleep: answers.sleep }),
+    ...(answers.sleep === null || answers.sleep === 'fine'
+      ? {}
+      : { sleepNotes: answers.sleepNotes }),
+    ...(answers.alcohol === null ? {} : { alcohol: answers.alcohol }),
+    ...(answers.smoking === null ? {} : { smoking: answers.smoking }),
+    ...(hasHabit(answers) ? { habitNotes: answers.habitNotes } : {}),
+  }
 }
 
 /** Whether the pregnancy question is put to someone. */
@@ -577,13 +598,20 @@ function Questions({
 }) {
   const theme = useTheme()
   const router = useRouter()
-  const { edit, step: start } = useLocalSearchParams<{
+  const {
+    edit,
+    later: fromToday,
+    step: start,
+  } = useLocalSearchParams<{
     edit?: string
+    later?: string
     step?: string
   }>()
   const editing = edit === '1'
-  // Today's card for the newer questions opens straight on them.
-  const fromPrompt = editing && start === 'sleep'
+  // Today's card asks one question left out of onboarding, saves it on
+  // its own and goes back.
+  const later = editing && fromToday === '1' && isLater(start) ? start : null
+  const answerLater = useAnswerLater()
   const completeOnboarding = useCompleteOnboarding()
   const setWeightUnit = useSetWeightUnit()
   const updateDetails = useUpdateDetails()
@@ -611,8 +639,8 @@ function Questions({
   )
   // Editing opens on the summary, which links to each answer.
   const [current, setCurrent] = useState<Step>(
-    fromPrompt
-      ? 'sleep'
+    later !== null
+      ? later
       : editing
         ? 'summary'
         : ((draft?.step as Step | undefined) ?? 'welcome'),
@@ -680,14 +708,16 @@ function Questions({
     'body',
     'activity',
     ...(asksStage(answers.sex) ? (['stage'] as const) : []),
-    'sleep',
-    'habits',
+    // Sleep, habits, exercise and usual meals are asked on Today in the
+    // days after, see `laterQuestion`. Editing still reaches them.
+    ...(editing ? (['sleep', 'habits'] as const) : []),
     // Before the goal, so what they say here can shape how it is asked.
     'notes',
     'goal',
     'focus',
-    'moves',
-    ...(editing ? [] : (['usual', 'unit', 'track'] as const)),
+    ...(editing ? (['moves'] as const) : []),
+    ...(later === 'usual' ? (['usual'] as const) : []),
+    ...(editing ? [] : (['unit', 'track'] as const)),
     'summary',
   ]
   const steps = everyStep.filter(
@@ -731,19 +761,23 @@ function Questions({
     setCurrent(to)
   }
   const next = () => {
+    if (later !== null) {
+      void saveLater()
+      return
+    }
     if (editing) {
       // Each answer returns to the summary. An answer that brings the
       // pregnancy question with it is the exception.
-      if (fromPrompt && step === 'sleep') {
-        go('habits')
-        return
-      }
       go(step === 'sex' && asksStage(answers.sex) ? 'stage' : 'summary')
       return
     }
     go(revisiting ? 'summary' : (steps[index + 1] ?? 'summary'))
   }
   const back = () => {
+    if (later !== null) {
+      router.back()
+      return
+    }
     if (revisiting) {
       go('summary')
       return
@@ -765,6 +799,12 @@ function Questions({
   /** Records a choice and moves on, so a tap is all a question needs. */
   const choose = (change: Partial<Answers>) => {
     if (moving.current) {
+      return
+    }
+    if (later !== null) {
+      void Haptics.selectionAsync()
+      set(change)
+      void saveLater(change)
       return
     }
     moving.current = true
@@ -867,6 +907,34 @@ function Questions({
     }
   }
 
+  /** Saves Today's one question and goes back there. */
+  const saveLater = async (change: Partial<Answers> = {}) => {
+    if (later === null) {
+      return
+    }
+    const given = { ...answers, ...change }
+    setSaving(true)
+    setError(null)
+    try {
+      await answerLater({
+        question: later,
+        day: localDay(new Date()),
+        lifestyle: lifestyleOf(given),
+        text:
+          later === 'usual'
+            ? given.usual
+            : later === 'moves'
+              ? given.moves
+              : '',
+      })
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+      router.back()
+    } catch (caught) {
+      setError(problemText(caught, 'That did not save. Check your connection.'))
+      setSaving(false)
+    }
+  }
+
   const finish = async () => {
     if (details === null) {
       return
@@ -883,16 +951,7 @@ function Questions({
         details.lifeStage !== 'none' && answers.stageNotes.trim() !== ''
           ? { stageNotes: answers.stageNotes }
           : {}
-      // The reasons only go with an answer they explain.
-      const lifestyle = {
-        ...(answers.sleep === null ? {} : { sleep: answers.sleep }),
-        ...(answers.sleep === null || answers.sleep === 'fine'
-          ? {}
-          : { sleepNotes: answers.sleepNotes }),
-        ...(answers.alcohol === null ? {} : { alcohol: answers.alcohol }),
-        ...(answers.smoking === null ? {} : { smoking: answers.smoking }),
-        ...(hasHabit(answers) ? { habitNotes: answers.habitNotes } : {}),
-      }
+      const lifestyle = lifestyleOf(answers)
       if (editing) {
         await updateDetails({
           ...shared,
@@ -1772,6 +1831,13 @@ function Questions({
   }
 
   const last = step === 'summary'
+  // Left blank, these questions move on with a skip.
+  const empty =
+    (step === 'notes' && answers.notes.trim() === '') ||
+    (step === 'moves' && answers.moves.trim() === '') ||
+    (step === 'usual' && answers.usual.trim() === '') ||
+    (step === 'sleep' && answers.sleep === null) ||
+    (step === 'habits' && answers.alcohol === null && answers.smoking === null)
   const welcome = step === 'welcome'
   // The welcome is not a question, so it is not counted as one.
   const asked = steps.filter((one): boolean => one !== 'welcome')
@@ -1897,8 +1963,10 @@ function Questions({
                 ? editing
                   ? 'Save'
                   : 'Start'
-                : fromPrompt && step === 'sleep'
-                  ? 'Next'
+                : later !== null
+                  ? empty
+                    ? 'Skip'
+                    : 'Save'
                   : editing || revisiting
                     ? 'Done'
                     : step === 'welcome'
@@ -1907,13 +1975,7 @@ function Questions({
                         ? linked
                           ? 'Continue'
                           : 'Skip'
-                        : (step === 'notes' && answers.notes.trim() === '') ||
-                            (step === 'moves' && answers.moves.trim() === '') ||
-                            (step === 'usual' && answers.usual.trim() === '') ||
-                            (step === 'sleep' && answers.sleep === null) ||
-                            (step === 'habits' &&
-                              answers.alcohol === null &&
-                              answers.smoking === null)
+                        : empty
                           ? 'Skip'
                           : step === 'focus' && answers.focus.length === 0
                             ? 'Neither'

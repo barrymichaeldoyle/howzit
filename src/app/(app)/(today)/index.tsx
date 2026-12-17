@@ -24,8 +24,8 @@ import { useAddWater, useRemoveLastWater } from '@/hooks/use-water'
 import { planName } from '@/lib/standing'
 import { HealthPrompt } from '@/components/health-prompt'
 import { HideKeyboard } from '@/components/hide-keyboard'
-import { LifestylePrompt } from '@/components/lifestyle-prompt'
-import { offersLifestyle } from '@/convex/lib/person'
+import { LaterPrompt } from '@/components/later-prompt'
+import { laterQuestion } from '@/convex/lib/person'
 import { HealthTiles } from '@/components/health-tiles'
 import { explainBlocked } from '@/components/reminders-card'
 import { Screen } from '@/components/screen'
@@ -33,7 +33,7 @@ import { TargetBar } from '@/components/target-bar'
 import { ThemedText } from '@/components/themed-text'
 import { WinsCard } from '@/components/wins'
 import { Spacing } from '@/constants/theme'
-import { daysBetween, shiftDay } from '@/convex/lib/day'
+import { daysBetween, localDay, shiftDay } from '@/convex/lib/day'
 import { countdown } from '@/convex/lib/event'
 import { LOAD_TEXT } from '@/convex/lib/dayTarget'
 import { dayWins, WIN_KEYS } from '@/convex/lib/game'
@@ -509,6 +509,14 @@ export default function TodayScreen() {
   }
   const unit = profile.energyUnit
   const loggedToday = game?.days.today ?? false
+  // Onboarding's later questions start the day after signing up, once
+  // something is logged, so the first look at Today stays about food.
+  const later =
+    loggedToday &&
+    profile.onboardedAt !== undefined &&
+    localDay(new Date(profile.onboardedAt)) < today
+      ? laterQuestion(profile, today)
+      : null
   // Late in a day with nothing logged, the screen leans towards tomorrow.
   const lookAhead =
     back === 0 &&
@@ -656,8 +664,8 @@ export default function TodayScreen() {
       {/* One offer at a time. */}
       {back === 0 &&
         profile.reminders !== undefined &&
-        (offersLifestyle(profile) ? (
-          <LifestylePrompt />
+        (later !== null ? (
+          <LaterPrompt question={later} today={today} />
         ) : (
           <HealthPrompt today={today} />
         ))}

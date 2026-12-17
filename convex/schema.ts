@@ -6,6 +6,7 @@ import { feedbackKind } from './lib/feedback'
 import { gapKind } from './lib/gap'
 import { healthFigures } from './lib/health'
 import {
+  later,
   activity,
   alcohol,
   focus,
@@ -85,6 +86,11 @@ export default defineSchema({
     // Set once the sleep and habit questions were put to them, answered
     // or not. Someone from before those questions has it unset.
     lifestyleAsked: v.optional(v.boolean()),
+    // Today's questions from after signing up, see `laterQuestion`: the
+    // ones answered or skipped, and the last day one was answered or put
+    // off. None is asked again that day.
+    laterAsked: v.optional(v.array(later)),
+    laterSnoozed: v.optional(v.string()),
     // What they see past energy and protein. Left out by profiles from
     // before it was a choice, see `lib/tracking.ts`.
     tracking: v.optional(tracking),

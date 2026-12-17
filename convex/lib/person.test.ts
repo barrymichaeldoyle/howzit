@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lifestyleLines, offersLifestyle } from './person'
+import { isLater, laterQuestion, lifestyleLines } from './person'
 
 describe('lifestyleLines', () => {
   it('says nothing when nothing was answered', () => {
@@ -30,17 +30,51 @@ describe('lifestyleLines', () => {
   })
 })
 
-describe('offersLifestyle', () => {
-  it('asks someone who set up before the questions existed', () => {
-    expect(offersLifestyle({})).toBe(true)
+describe('laterQuestion', () => {
+  const today = '2026-12-17'
+
+  it('starts with what they usually eat', () => {
+    expect(laterQuestion({}, today)).toBe('usual')
   })
 
-  it('does not ask twice', () => {
-    expect(offersLifestyle({ lifestyleAsked: true })).toBe(false)
+  it('goes on in order past what was asked', () => {
+    expect(laterQuestion({ laterAsked: ['usual'] }, today)).toBe('moves')
+    expect(laterQuestion({ laterAsked: ['usual', 'moves'] }, today)).toBe(
+      'sleep',
+    )
   })
 
-  it('leaves alone anyone with an answer', () => {
-    expect(offersLifestyle({ alcohol: 'none' })).toBe(false)
-    expect(offersLifestyle({ sleepNotes: 'Night shifts' })).toBe(false)
+  it('skips what is already on the profile', () => {
+    expect(
+      laterQuestion({ laterAsked: ['usual'], moves: 'Padel' }, today),
+    ).toBe('sleep')
+    expect(
+      laterQuestion(
+        { laterAsked: ['usual', 'moves'], sleep: 'fine', smoking: 'no' },
+        today,
+      ),
+    ).toBeNull()
+  })
+
+  it('counts the old onboarding questions as asked', () => {
+    expect(
+      laterQuestion(
+        { laterAsked: ['usual', 'moves'], lifestyleAsked: true },
+        today,
+      ),
+    ).toBeNull()
+  })
+
+  it('waits a day after "Not now"', () => {
+    expect(laterQuestion({ laterSnoozed: today }, today)).toBeNull()
+    expect(laterQuestion({ laterSnoozed: '2026-12-16' }, today)).toBe('usual')
+  })
+})
+
+describe('isLater', () => {
+  it('knows the questions', () => {
+    expect(isLater('sleep')).toBe(true)
+    expect(isLater('summary')).toBe(false)
+    expect(isLater(undefined)).toBe(false)
   })
 })
