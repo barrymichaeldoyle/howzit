@@ -194,6 +194,55 @@ describe('editing the log by hand', () => {
     })
   })
 
+  it('edits your own entry and clears emptied figures', async () => {
+    const { t, asBarry, profileId } = await setUp()
+    await t.mutation(internal.coachData.logFood, {
+      profileId,
+      day,
+      ...shake,
+      fibreG: 3,
+      time: '14:20',
+    })
+    const entryId = (await asBarry.query(api.days.get, { day }))?.entries[0]
+      ?._id
+    if (entryId === undefined) {
+      throw new Error('Nothing was logged')
+    }
+    const edit = {
+      entryId,
+      description: '  Shake, 1.5 scoops ',
+      energyKj: 750.4,
+      proteinG: 36,
+      satFatG: 2,
+    }
+
+    await expect(
+      t.withIdentity(dad).mutation(api.log.editEntry, edit),
+    ).rejects.toThrow('not in your log')
+    await expect(
+      asBarry.mutation(api.log.editEntry, { ...edit, proteinG: -1 }),
+    ).rejects.toThrow('Protein')
+    await expect(
+      asBarry.mutation(api.log.editEntry, { ...edit, time: '25:00' }),
+    ).rejects.toThrow('HH:MM')
+    await expect(
+      asBarry.mutation(api.log.editEntry, { ...edit, description: ' ' }),
+    ).rejects.toThrow('Describe')
+
+    await asBarry.mutation(api.log.editEntry, edit)
+    const after = await asBarry.query(api.days.get, { day })
+    expect(after?.entries[0]).toMatchObject({
+      description: 'Shake, 1.5 scoops',
+      energyKj: 750,
+      proteinG: 36,
+      satFatG: 2,
+      source: 'estimate',
+    })
+    expect(after?.entries[0]?.fibreG).toBeUndefined()
+    expect(after?.entries[0]?.time).toBeUndefined()
+    expect(after).toMatchObject({ energyKj: 750, proteinG: 36 })
+  })
+
   it('removes your own memory only', async () => {
     const { t, asBarry, profileId } = await setUp()
     await t.mutation(internal.coachData.remember, {
@@ -312,7 +361,7 @@ describe('logging food', () => {
       ...shake,
     })
     expect(said).toMatch(
-      /Left for 2026-12-11: \d+ kJ \(\d+ kcal\), 126 g protein/,
+      /Against 2026-12-11's targets: \d+ kJ \(\d+ kcal\) of energy left, 126 g protein to go/,
     )
   })
 })

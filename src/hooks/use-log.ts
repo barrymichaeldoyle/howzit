@@ -16,3 +16,7 @@ export function useRemoveLift() {
 export function useLogWeight() {
   return useMutation(api.log.logWeight)
 }
+
+export function useEditEntry() {
+  return useMutation(api.log.editEntry)
+}

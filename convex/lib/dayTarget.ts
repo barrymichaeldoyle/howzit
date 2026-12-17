@@ -1,4 +1,4 @@
-import { kcalToKj, kjToKcal, type EnergyUnit } from './energy'
+import { formatEnergy, kcalToKj, kjToKcal, type EnergyUnit } from './energy'
 
 // The energy target for one day. The figure on the profile is an average
 // across the week, worked out with the person's activity level built in.
@@ -181,4 +181,28 @@ export const LOAD_TEXT: Record<DayLoad, string> = {
   rest: 'Rest day',
   training: 'Training day',
   long: 'Hard training day',
+}
+
+/**
+ * What is left of a day's targets, for a tool result. Worked out here so
+ * the reply quotes it rather than doing the sum, which is where the models
+ * slip. Over the energy target reads as over, never as a negative left.
+ */
+export function leftText(
+  day: string,
+  leftKj: number,
+  leftProteinG: number,
+  unit: EnergyUnit,
+): string {
+  const amount = (kj: number) =>
+    `${formatEnergy(kj, 'kJ')}${unit === 'kcal' ? ` (${formatEnergy(kj, 'kcal')})` : ''}`
+  const energy =
+    leftKj >= 0
+      ? `${amount(leftKj)} of energy left`
+      : `${amount(-leftKj)} over the energy target`
+  const protein =
+    Math.round(leftProteinG) > 0
+      ? `${Math.round(leftProteinG)} g protein to go`
+      : 'protein target reached'
+  return `Against ${day}'s targets: ${energy}, ${protein}. Quote these figures rather than adding up yourself.`
 }

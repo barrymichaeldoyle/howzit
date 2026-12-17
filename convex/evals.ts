@@ -51,6 +51,7 @@ import {
   type Route,
 } from './lib/evalCases'
 import { targetsProblem } from './lib/targets'
+import { leftText } from './lib/dayTarget'
 import { formatEnergy } from './lib/energy'
 
 // Compares models on a fixed set of messages, to decide which one a kind
@@ -271,10 +272,7 @@ function afterFood(
   if (targets === null) {
     return total
   }
-  const leftKj = (context.todayTarget?.energyKj ?? targets.energyKj) - energyKj
-  const inKcal =
-    context.energyUnit === 'kcal' ? ` (${formatEnergy(leftKj, 'kcal')})` : ''
-  return `${total} Left for ${EVAL_DAY}: ${formatEnergy(leftKj, 'kJ')}${inKcal}, ${Math.round(targets.proteinG - proteinG)} g protein. Quote these figures rather than adding up yourself.`
+  return `${total} ${leftText(EVAL_DAY, (context.todayTarget?.energyKj ?? targets.energyKj) - energyKj, targets.proteinG - proteinG, context.energyUnit)}`
 }
 
 /** One pass over a message on one model. */

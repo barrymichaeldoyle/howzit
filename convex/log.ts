@@ -2,7 +2,7 @@ import { ConvexError, v } from 'convex/values'
 import { mutation } from './_generated/server'
 import { requireProfile } from './lib/auth'
 import { isCurrentDay, isDay } from './lib/day'
-import { LIMITS } from './lib/person'
+import { isClockTime, LIMITS } from './lib/person'
 import { recordWeight } from './lib/records'
 import { refreshDay } from './lib/stats'
 
@@ -17,6 +17,65 @@ export const removeEntry = mutation({
       throw new ConvexError('That entry is not in your log')
     }
     await ctx.db.delete(entry._id)
+    await refreshDay(ctx, profile._id, entry.day)
+  },
+})
+
+// Wide enough for a whole day's food in one entry, tight enough to catch a
+// slipped digit.
+const MAX_ENERGY_KJ = 30_000
+const MAX_GRAMS = 500
+const MAX_DESCRIPTION = 200
+
+function checkGrams(label: string, grams: number | undefined) {
+  if (grams !== undefined && !(grams >= 0 && grams <= MAX_GRAMS)) {
+    throw new ConvexError(`${label} must be between 0 and ${MAX_GRAMS} g`)
+  }
+}
+
+/**
+ * Corrects a food entry by hand. Saturated fat, fibre and the time are
+ * cleared when left out, so an emptied field does not keep its old value.
+ */
+export const editEntry = mutation({
+  args: {
+    entryId: v.id('entries'),
+    description: v.string(),
+    energyKj: v.number(),
+    proteinG: v.number(),
+    satFatG: v.optional(v.number()),
+    fibreG: v.optional(v.number()),
+    time: v.optional(v.string()),
+  },
+  handler: async (ctx, { entryId, ...fields }) => {
+    const profile = await requireProfile(ctx)
+    const entry = await ctx.db.get(entryId)
+    if (entry === null || entry.profileId !== profile._id) {
+      throw new ConvexError('That entry is not in your log')
+    }
+    const description = fields.description.trim()
+    if (description === '' || description.length > MAX_DESCRIPTION) {
+      throw new ConvexError(
+        `Describe the food in 1 to ${MAX_DESCRIPTION} characters`,
+      )
+    }
+    if (!(fields.energyKj >= 0 && fields.energyKj <= MAX_ENERGY_KJ)) {
+      throw new ConvexError('That energy figure looks wrong')
+    }
+    checkGrams('Protein', fields.proteinG)
+    checkGrams('Saturated fat', fields.satFatG)
+    checkGrams('Fibre', fields.fibreG)
+    if (fields.time !== undefined && !isClockTime(fields.time)) {
+      throw new ConvexError('Give the time as HH:MM')
+    }
+    await ctx.db.patch(entry._id, {
+      description,
+      energyKj: Math.round(fields.energyKj),
+      proteinG: fields.proteinG,
+      satFatG: fields.satFatG,
+      fibreG: fields.fibreG,
+      time: fields.time,
+    })
     await refreshDay(ctx, profile._id, entry.day)
   },
 })

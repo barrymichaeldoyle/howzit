@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   dayCreditKj,
   dayTarget,
+  leftText,
   rangeText,
   usualCreditKj,
   type Session,
@@ -146,5 +147,19 @@ describe('dayTarget', () => {
       maxKj: 9700,
       creditKj: 0,
     })
+  })
+})
+
+describe('leftText', () => {
+  it('says what is left in the person’s unit', () => {
+    expect(leftText('2026-12-17', 2092, 40.4, 'kcal')).toBe(
+      "Against 2026-12-17's targets: 2092 kJ (500 kcal) of energy left, 40 g protein to go. Quote these figures rather than adding up yourself.",
+    )
+  })
+
+  it('says over rather than a negative left', () => {
+    expect(leftText('2026-12-17', -494, -25, 'kJ')).toBe(
+      "Against 2026-12-17's targets: 494 kJ over the energy target, protein target reached. Quote these figures rather than adding up yourself.",
+    )
   })
 })

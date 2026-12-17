@@ -58,6 +58,7 @@ function RootLayout() {
             <Stack.Screen name="plus" options={{ presentation: 'modal' }} />
             <Stack.Screen name="session" options={SHEET} />
             <Stack.Screen name="exercise" options={SHEET} />
+            <Stack.Screen name="entry" options={SHEET} />
             <Stack.Screen
               name="gym"
               // A swipe down mid-set would lose the session, so only the

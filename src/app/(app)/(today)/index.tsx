@@ -46,11 +46,7 @@ import { useDay } from '@/hooks/use-day'
 import { useEvents, useRemoveEvent } from '@/hooks/use-events'
 import { useGame } from '@/hooks/use-game'
 import { useKeyboardVisible } from '@/hooks/use-keyboard-visible'
-import {
-  useRemoveEntry,
-  useRemoveLift,
-  useRemoveWorkout,
-} from '@/hooks/use-log'
+import { useRemoveLift, useRemoveWorkout } from '@/hooks/use-log'
 import { usePlans } from '@/hooks/use-plans'
 import { useProfile, useTracking } from '@/hooks/use-profile'
 import {
@@ -497,7 +493,6 @@ export default function TodayScreen() {
   const game = useGame(today)
   const planned = usePlans(shown, 1)?.[0]?.plans
   const tomorrow = usePlans(shiftDay(today, 1), 1)?.[0]?.plans
-  const removeEntry = useRemoveEntry()
   const removeWorkout = useRemoveWorkout()
   const removeLift = useRemoveLift()
   const events = useEvents(today)
@@ -767,11 +762,12 @@ export default function TodayScreen() {
                   title: entry.description,
                   figure: formatEnergy(entry.energyKj, unit),
                   detail: `${entry.time === undefined ? '' : `${clockLabel(entry.time)}, `}${Math.round(entry.proteinG)} g protein${entry.source === 'estimate' ? ', estimated' : ', from the label'}`,
-                  hint: 'Removes this food after asking',
+                  hint: 'Opens this food to change or remove it',
                   onPress: () =>
-                    confirmRemove(entry.description, () =>
-                      removeEntry({ entryId: entry._id }),
-                    ),
+                    router.push({
+                      pathname: '/entry',
+                      params: { id: entry._id, day: entry.day },
+                    }),
                 }))}
               />
             )}

@@ -10,6 +10,7 @@ import {
   type QueryCtx,
 } from './_generated/server'
 import { daysEnding, shiftDay } from './lib/day'
+import { leftText } from './lib/dayTarget'
 import { formatEnergy } from './lib/energy'
 import { EVENT_RECOVERY_DAYS, MAX_EVENTS } from './lib/event'
 import { gapKind, MAX_GAPS_PER_WEEK } from './lib/gap'
@@ -101,8 +102,6 @@ async function dayTotal(
     proteinG += entry.proteinG
   }
   const total = `Total for ${day}: ${formatEnergy(energyKj, 'kJ')}, ${Math.round(proteinG)} g protein.`
-  // What is left, worked out here so the reply quotes it rather than
-  // doing the sum, which is where the models slip.
   const profile = await ctx.db.get(profileId)
   if (profile === null || profile.targetProteinG === undefined) {
     return total
@@ -111,10 +110,7 @@ async function dayTotal(
   if (target === null) {
     return total
   }
-  const leftKj = target.energyKj - energyKj
-  const inKcal =
-    profile.energyUnit === 'kcal' ? ` (${formatEnergy(leftKj, 'kcal')})` : ''
-  return `${total} Left for ${day}: ${formatEnergy(leftKj, 'kJ')}${inKcal}, ${Math.round(profile.targetProteinG - proteinG)} g protein. Quote these figures rather than adding up yourself.`
+  return `${total} ${leftText(day, target.energyKj - energyKj, profile.targetProteinG - proteinG, profile.energyUnit)}`
 }
 
 async function dayWorkouts(
