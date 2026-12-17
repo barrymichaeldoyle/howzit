@@ -189,8 +189,8 @@ struct MediumBars: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(alignment: .top, spacing: 18) {
-        glance.energyRow(palette, size: 34)
-        glance.proteinRow(palette, size: 34)
+        glance.energyRow(palette, size: 38)
+        glance.proteinRow(palette, size: 38)
       }
       Spacer(minLength: 6)
       HStack(alignment: .center, spacing: 8) {
@@ -204,7 +204,14 @@ struct MediumBars: View {
             }
             .lineLimit(1)
           } else if let food = glance.lastFood {
-            Text("Last: \(food.description)").foregroundStyle(.secondary).lineLimit(2)
+            // Laid out like the plan: the name on top, cut short if it must,
+            // and the figure under it where it is always seen.
+            VStack(alignment: .leading, spacing: 1) {
+              Text(food.description)
+              Text("Last eaten, \(glance.plain(glance.amount(food.energyKj))) \(glance.unitLabel)")
+                .foregroundStyle(.secondary)
+            }
+            .lineLimit(1)
           } else {
             Text("Nothing logged yet").foregroundStyle(.secondary)
           }
