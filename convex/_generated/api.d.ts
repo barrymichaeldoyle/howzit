@@ -66,6 +66,7 @@ import type * as lib_records from "../lib/records.js";
 import type * as lib_region from "../lib/region.js";
 import type * as lib_release from "../lib/release.js";
 import type * as lib_rich from "../lib/rich.js";
+import type * as lib_secondPerson from "../lib/secondPerson.js";
 import type * as lib_sendMessage from "../lib/sendMessage.js";
 import type * as lib_spend from "../lib/spend.js";
 import type * as lib_stats from "../lib/stats.js";
@@ -159,6 +160,7 @@ declare const fullApi: ApiFromModules<{
   "lib/region": typeof lib_region;
   "lib/release": typeof lib_release;
   "lib/rich": typeof lib_rich;
+  "lib/secondPerson": typeof lib_secondPerson;
   "lib/sendMessage": typeof lib_sendMessage;
   "lib/spend": typeof lib_spend;
   "lib/stats": typeof lib_stats;
