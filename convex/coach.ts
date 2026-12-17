@@ -35,9 +35,11 @@ import {
   SYSTEM,
   TOO_LATE_TO_HAND_OVER,
   TOOLS,
+  claimsReported,
   claimsSaved,
   styleProblems,
   styleRewrite,
+  UNREPORTED_CLAIM,
   UNSAVED_CLAIM,
 } from './lib/coach'
 import { pleasantryReaction, reactionOf } from './lib/chat'
@@ -535,6 +537,10 @@ export const reply = internalAction({
         // Whether a tool ran, and whether a reply claiming a save without
         // one has already been sent back, see `UNSAVED_CLAIM`.
         let ranTool = false
+        // Whether report_gap ran, and whether a reply claiming a report
+        // without one has gone back, see `UNREPORTED_CLAIM`.
+        let reported = false
+        let checkedReport = false
         let checkedClaim = false
         // Whether a reply that broke the voice rules has gone back for a
         // rewrite, see `styleProblems`. The rewrite runs without tools.
@@ -580,7 +586,7 @@ export const reply = internalAction({
             },
             // A correction pass thinks about the correction, which means
             // nothing to the person, so only first passes are shown.
-            ...(quick || rewriting || checkedClaim
+            ...(quick || rewriting || checkedClaim || checkedReport
               ? {}
               : { onThinking: showThinking }),
           })
@@ -614,6 +620,15 @@ export const reply = internalAction({
           if (response.stop !== 'tools') {
             if (text === '') {
               throw new Error(`Empty reply (stop_reason ${response.reason})`)
+            }
+            if (!last && !reported && !checkedReport && claimsReported(text)) {
+              checkedReport = true
+              turn.push(response.turn)
+              turn.push({
+                role: 'user',
+                parts: [{ type: 'text', text: UNREPORTED_CLAIM }],
+              })
+              continue
             }
             if (!last && !ranTool && !checkedClaim && claimsSaved(text)) {
               checkedClaim = true
@@ -668,6 +683,7 @@ export const reply = internalAction({
           }
 
           ranTool = true
+          reported ||= response.calls.some((call) => call.name === 'report_gap')
           // The reply goes back as the provider sent it, thinking included.
           turn.push(response.turn)
           const results: Part[] = []

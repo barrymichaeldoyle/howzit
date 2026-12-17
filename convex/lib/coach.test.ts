@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  claimsReported,
   fatAndFibreTotal,
   whenIs,
   buildContext,
@@ -1061,5 +1062,22 @@ describe('whenIs', () => {
     expect(whenIs('2026-12-16', '2026-12-17')).toBe('yesterday')
     expect(whenIs('2026-12-20', '2026-12-17')).toBe('Sunday')
     expect(whenIs('2026-12-14', '2026-12-17')).toBe('last Monday')
+  })
+})
+
+describe('claimsReported', () => {
+  it('finds a claim to have passed something on', () => {
+    expect(
+      claimsReported("I've passed the barcode request on to the team."),
+    ).toBe(true)
+    expect(claimsReported("I've let the team know about it.")).toBe(true)
+    expect(claimsReported('I flagged it for the developers.')).toBe(true)
+  })
+
+  it('leaves ordinary replies alone', () => {
+    expect(claimsReported('Pass the salt on, and log the chips.')).toBe(false)
+    expect(claimsReported('Oats are in. Your team training is tonight.')).toBe(
+      false,
+    )
   })
 })

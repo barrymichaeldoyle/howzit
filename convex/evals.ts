@@ -32,7 +32,9 @@ import {
   SYSTEM,
   TOO_LATE_TO_HAND_OVER,
   TOOLS,
+  UNREPORTED_CLAIM,
   UNSAVED_CLAIM,
+  claimsReported,
   claimsSaved,
   styleProblems,
   styleRewrite,
@@ -345,6 +347,7 @@ async function attempt(
   // As the app does, a reply claiming a save without a tool goes back once.
   let ranTool = false
   let checkedClaim = false
+  let checkedReport = false
   // As the app does, a reply that breaks the voice rules goes back once,
   // and is written again without tools.
   let checkedStyle = false
@@ -371,6 +374,20 @@ async function attempt(
     }
     const { text } = response
     if (response.stop !== 'tools') {
+      if (
+        request < MAX_REQUESTS - 1 &&
+        !calls.some((call) => call.name === 'report_gap') &&
+        !checkedReport &&
+        claimsReported(text)
+      ) {
+        checkedReport = true
+        turns.push(response.turn)
+        turns.push({
+          role: 'user',
+          parts: [{ type: 'text', text: UNREPORTED_CLAIM }],
+        })
+        continue
+      }
       if (
         request < MAX_REQUESTS - 1 &&
         !ranTool &&

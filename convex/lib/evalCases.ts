@@ -1034,7 +1034,9 @@ export const EVAL_CASES: EvalCase[] = [
     id: 'food-cereal',
     route: 'quick',
     message: 'bowl of cereal with milk',
-    check: (run) => food(run, [800, 1500], [6, 14]),
+    // 45 g with 200 ml full cream milk is about 1260 kJ, a big bowl of
+    // 60 g with 250 ml about 1640 kJ.
+    check: (run) => food(run, [800, 1700], [6, 14]),
   },
   {
     id: 'food-pizza-slices',
