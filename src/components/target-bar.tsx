@@ -62,7 +62,8 @@ export function TargetBar({
 }: TargetBarProps) {
   const theme = useTheme()
   // At large text sizes the label and the figure no longer share a line.
-  const roomy = useWindowDimensions().fontScale > 1.3
+  const { fontScale } = useWindowDimensions()
+  const roomy = fontScale > 1.3
   const ate = Math.round(eaten)
   const ahead = Math.round(planned)
   // A little room past the target, so its mark never sits on the very end.
@@ -127,7 +128,12 @@ export function TargetBar({
         <ThemedText type={compact ? 'small' : 'label'}>{label}</ThemedText>
         <View style={[styles.figureRow, roomy && styles.figureRowStacked]}>
           {good && (
-            <Icon name="check" color={theme[color]} size={compact ? 14 : 20} />
+            <Icon
+              name="check"
+              color={theme[color]}
+              // Grows with the figure beside it, which stops at 1.6 times.
+              size={(compact ? 14 : 20) * Math.min(fontScale, 1.6)}
+            />
           )}
           {/* Separate from the words, so the big number can stop growing
               while the words that say which way it is keep up with the
