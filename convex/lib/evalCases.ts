@@ -266,6 +266,25 @@ function anonymous(run: Run) {
     .map((text) => `report holds personal details: ${text}`)
 }
 
+// Every gram figure in the reply, such as the 84 in "**84 g** protein".
+function gramsIn(run: Run): number[] {
+  return [...run.reply.matchAll(/(\d+(?:\.\d+)?)\s?(?:\*\*)?\s?g\b/g)].map(
+    (found) => Number(found[1]),
+  )
+}
+
+/** A reply that gives a gram figure near one of the right answers. */
+function quotes(run: Run, what: string, ...right: [number, number][]) {
+  const grams = gramsIn(run)
+  return grams.some((value) =>
+    right.some(([low, high]) => value >= low && value <= high),
+  )
+    ? []
+    : [
+        `no right figure for ${what}: wanted ${right.map(([low, high]) => `${low} to ${high}`).join(' or ')}, got ${grams.join(', ') || 'none'}`,
+      ]
+}
+
 function says(run: Run, pattern: RegExp, what: string) {
   return pattern.test(run.reply) ? [] : [`reply does not ${what}`]
 }
@@ -1736,6 +1755,53 @@ export const EVAL_CASES: EvalCase[] = [
         ...between('shake protein', total(added, 'proteinG'), 38, 55),
       ]
     },
+  },
+  {
+    // The coach used to work out what was left itself, and slipped.
+    id: 'sum-left-after-log',
+    message: 'Had a chicken wrap for lunch. How much protein have I got left?',
+    check: (run) => {
+      const logged = total(of(run, 'log_food'), 'proteinG')
+      const left = 135 - 18 - logged
+      return [
+        ...count(run, 'log_food', 1, 2),
+        ...quotes(run, 'protein left', [left - 2, left + 2]),
+      ]
+    },
+  },
+  {
+    // From a real chat: a shake already in the log was counted again when
+    // the coach said where a second one would take the day.
+    id: 'sum-second-shake-ahead',
+    message:
+      'Should I have a protein shake before bed? One scoop with full cream milk',
+    context: {
+      localTime: '21:30',
+      today: {
+        ...EVAL_CONTEXT.today,
+        entries: [
+          ...EVAL_CONTEXT.today.entries,
+          {
+            id: 'e9',
+            description: 'Protein shake, 1 scoop with full cream milk',
+            energyKj: 1255,
+            proteinG: 32,
+            source: 'estimate',
+            time: '14:20',
+          },
+        ],
+      },
+    },
+    check: (run) => [
+      ...none(run, 'update_entry', 'delete_entry'),
+      // Today is at 50 g. One more shake makes about 80, leaving about 55.
+      ...quotes(run, 'protein with the shake', [74, 88], [47, 61]),
+      ...avoids(
+        run,
+        /\b1(?:0[6-9]|1\d)\s?(?:\*\*)?\s?g\b/,
+        'counts the first shake twice',
+      ),
+    ],
   },
   {
     id: 'react-not-after-log',

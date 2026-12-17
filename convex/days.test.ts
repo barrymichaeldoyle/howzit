@@ -295,3 +295,24 @@ describe('logging a planned session', () => {
     expect(workouts).toHaveLength(1)
   })
 })
+
+describe('logging food', () => {
+  it("says what is left, in the person's unit too, so the reply need not add up", async () => {
+    const { t, profileId } = await setUp()
+    await t.run((ctx) =>
+      ctx.db.patch(profileId, {
+        targetEnergyKj: 9000,
+        targetProteinG: 150,
+        energyUnit: 'kcal',
+      }),
+    )
+    const said = await t.mutation(internal.coachData.logFood, {
+      profileId,
+      day,
+      ...shake,
+    })
+    expect(said).toMatch(
+      /Left for 2026-12-11: \d+ kJ \(\d+ kcal\), 126 g protein/,
+    )
+  })
+})

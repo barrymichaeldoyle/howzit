@@ -3,6 +3,7 @@ import { parseGapInput } from './lib/gap'
 import { v } from 'convex/values'
 import { internalAction } from './_generated/server'
 import {
+  type ContextInput,
   buildContext,
   parseEntryInput,
   parseEventInput,
@@ -50,6 +51,7 @@ import {
   type Route,
 } from './lib/evalCases'
 import { targetsProblem } from './lib/targets'
+import { formatEnergy } from './lib/energy'
 
 // Compares models on a fixed set of messages, to decide which one a kind
 // of message can be sent to. Nothing is written to the database: each tool
@@ -220,6 +222,61 @@ type Attempt = {
 
 type Spend = Map<string, Usage>
 
+/**
+ * The day's food as the evals go along, from the case's log for today, so
+ * a log answers with the total and what is left as the app's does.
+ */
+function ledgerFor(context: ContextInput): Map<string, Food> {
+  return new Map(
+    context.today.entries.map((entry) => [
+      entry.id,
+      { energyKj: entry.energyKj, proteinG: entry.proteinG },
+    ]),
+  )
+}
+
+type Food = { energyKj: number; proteinG: number }
+
+/** Updates the ledger for a food call and returns the line the app adds. */
+function afterFood(
+  ledger: Map<string, Food>,
+  call: EvalCall,
+  context: ContextInput,
+): string {
+  const { args } = call
+  if (args['day'] !== undefined && args['day'] !== EVAL_DAY) {
+    return ''
+  }
+  const food = {
+    energyKj: Number(args['energyKj'] ?? 0),
+    proteinG: Number(args['proteinG'] ?? 0),
+  }
+  if (call.name === 'log_food') {
+    ledger.set(`new-${ledger.size}`, food)
+  } else if (call.name === 'update_entry') {
+    ledger.set(String(args['entryId']), food)
+  } else if (call.name === 'delete_entry') {
+    ledger.delete(String(args['entryId']))
+  } else {
+    return ''
+  }
+  let energyKj = 0
+  let proteinG = 0
+  for (const one of ledger.values()) {
+    energyKj += one.energyKj
+    proteinG += one.proteinG
+  }
+  const total = ` Total for ${EVAL_DAY}: ${formatEnergy(energyKj, 'kJ')}, ${Math.round(proteinG)} g protein.`
+  const targets = context.targets
+  if (targets === null) {
+    return total
+  }
+  const leftKj = (context.todayTarget?.energyKj ?? targets.energyKj) - energyKj
+  const inKcal =
+    context.energyUnit === 'kcal' ? ` (${formatEnergy(leftKj, 'kcal')})` : ''
+  return `${total} Left for ${EVAL_DAY}: ${formatEnergy(leftKj, 'kJ')}${inKcal}, ${Math.round(targets.proteinG - proteinG)} g protein. Quote these figures rather than adding up yourself.`
+}
+
 /** One pass over a message on one model. */
 async function attempt(
   model: string,
@@ -254,7 +311,9 @@ async function attempt(
   // and is written again without tools.
   let checkedStyle = false
   let rewriting = false
-  const memories = { ...EVAL_CONTEXT, ...item.context }.memories
+  const context = { ...EVAL_CONTEXT, ...item.context }
+  const memories = context.memories
+  const ledger = ledgerFor(context)
   for (let request = 0; request < MAX_REQUESTS; request++) {
     const response = await chat({
       model,
@@ -336,7 +395,7 @@ async function attempt(
         results.push({
           type: 'tool_result',
           callId: call.id,
-          content: checked.result,
+          content: checked.result + afterFood(ledger, checked.call, context),
           isError: false,
         })
       } catch (error) {

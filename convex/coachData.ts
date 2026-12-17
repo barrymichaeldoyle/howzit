@@ -100,7 +100,21 @@ async function dayTotal(
     energyKj += entry.energyKj
     proteinG += entry.proteinG
   }
-  return `Total for ${day}: ${formatEnergy(energyKj, 'kJ')}, ${Math.round(proteinG)} g protein.`
+  const total = `Total for ${day}: ${formatEnergy(energyKj, 'kJ')}, ${Math.round(proteinG)} g protein.`
+  // What is left, worked out here so the reply quotes it rather than
+  // doing the sum, which is where the models slip.
+  const profile = await ctx.db.get(profileId)
+  if (profile === null || profile.targetProteinG === undefined) {
+    return total
+  }
+  const target = dayTargetOf(profile, await trainingOn(ctx, profile, day))
+  if (target === null) {
+    return total
+  }
+  const leftKj = target.energyKj - energyKj
+  const inKcal =
+    profile.energyUnit === 'kcal' ? ` (${formatEnergy(leftKj, 'kcal')})` : ''
+  return `${total} Left for ${day}: ${formatEnergy(leftKj, 'kJ')}${inKcal}, ${Math.round(profile.targetProteinG - proteinG)} g protein. Quote these figures rather than adding up yourself.`
 }
 
 async function dayWorkouts(
