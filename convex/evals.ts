@@ -1,4 +1,5 @@
 import { tellsIn } from './lib/voice'
+import { IMAGE_TYPES, toBase64 } from './coach'
 import { parseGapInput } from './lib/gap'
 import { v } from 'convex/values'
 import { internalAction } from './_generated/server'
@@ -277,6 +278,35 @@ function afterFood(
 }
 
 /** One pass over a message on one model. */
+// Fetched here and sent as bytes. Left to Anthropic to download,
+// Wikimedia turned its fetcher away about half the time, and the case
+// failed with nothing wrong in the coach.
+const images = new Map<string, Promise<Part>>()
+
+function imageOf(url: string): Promise<Part> {
+  const known = images.get(url)
+  if (known !== undefined) {
+    return known
+  }
+  const part = (async (): Promise<Part> => {
+    const response = await fetch(url, {
+      headers: { 'User-Agent': 'HowzitEvals/1.0' },
+    })
+    const type = response.headers.get('content-type')?.split(';')[0]
+    const mediaType = IMAGE_TYPES.find((one) => one === type)
+    if (!response.ok || mediaType === undefined) {
+      throw new Error(`Could not fetch ${url}: ${response.status} ${type}`)
+    }
+    return {
+      type: 'image',
+      mediaType,
+      base64: toBase64(new Uint8Array(await response.arrayBuffer())),
+    }
+  })()
+  images.set(url, part)
+  return part
+}
+
 async function attempt(
   model: string,
   quick: boolean,
@@ -290,7 +320,7 @@ async function attempt(
     { type: 'text', text: buildContext({ ...EVAL_CONTEXT, ...item.context }) },
   ]
   if (item.imageUrl !== undefined) {
-    content.push({ type: 'image', url: item.imageUrl })
+    content.push(await imageOf(item.imageUrl))
   }
   if (item.message !== '') {
     content.push({ type: 'text', text: item.message })
@@ -555,7 +585,12 @@ export const run = internalAction({
               topics: runs.map((one) => one.topic),
             }
           : {}),
-        reply: (runs[0]?.reply ?? '').slice(0, 400),
+        // Every failing run whole, since the words that failed are often
+        // at the end, or the first run when none failed.
+        replies: (runs.some((one) => one.failures.length > 0)
+          ? runs.filter((one) => one.failures.length > 0)
+          : runs.slice(0, 1)
+        ).map((one) => one.reply.slice(0, 2000)),
       }
     })
     return {

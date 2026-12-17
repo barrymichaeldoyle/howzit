@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  fatAndFibreTotal,
   buildContext,
   claimsSaved,
   parseEntryInput as parseEntry,
@@ -996,5 +997,25 @@ describe('styleProblems', () => {
       ),
     ).toEqual([])
     expect(styleProblems('Oats can carry gluten.', [], '')).toEqual([])
+  })
+})
+
+describe('fatAndFibreTotal', () => {
+  it('adds up entries that have both figures', () => {
+    expect(
+      fatAndFibreTotal([
+        { satFatG: 2.4, fibreG: 4 },
+        { satFatG: 1, fibreG: 3.2 },
+      ]),
+    ).toBe('3 g saturated fat, 7 g fibre')
+  })
+
+  it('never reports an unknown entry as 0 g', () => {
+    expect(fatAndFibreTotal([{}, { satFatG: null, fibreG: null }])).toMatch(
+      /^saturated fat and fibre not recorded for any entry/,
+    )
+    expect(fatAndFibreTotal([{ satFatG: 2, fibreG: 4 }, {}])).toBe(
+      '2 g saturated fat, 4 g fibre from the entries that have them, plus 1 entry with none recorded, so estimate that one from the description before you give a total',
+    )
   })
 })

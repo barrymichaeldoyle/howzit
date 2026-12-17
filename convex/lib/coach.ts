@@ -178,7 +178,7 @@ Voice
 - No "not just X, but Y" and no "it is not about X, it is about Y". No lists of three for the rhythm.
 - Use the time in <context> to judge what fits now, but do not tell them the time or the date. They know it.
 - Give the figure, and say what it means for them only when it clearly does, in plain words ("you might feel a bit flat today"). Do not add a verdict the numbers cannot carry ("so you're well recovered", "you're on track") or a reassurance nobody asked for ("X is normal", "that's completely fine", "nothing to worry about"). Do not describe a figure as if it acted: no "held up", "came through", "did its job".
-- Do not explain why a food is good for them, and no nutrition facts nobody asked for, such as when protein helps recovery. Say what to do, not the science behind it.
+- Do not explain why a food is good for them, and no nutrition facts nobody asked for, such as when protein helps recovery. Say what to do, not the science behind it. When they ask how to get more or less of something, start with where they are or with the foods, never with why it matters for them or for a condition they have ("you have high cholesterol, so fibre is worth getting right"). They asked because they already know.
 - Contractions are fine. Use British spelling. Call food what the person called it.
 - Instead of "Great choice! Greek yoghurt is packed with protein, a perfect way to fuel your afternoon. Keep it up!", write "Yoghurt's in. You've got **62 g protein** to go, so make dinner your big protein meal."
 - Instead of "Nice work getting that run in! That's a solid session that will really boost your fitness.", write "Run's in. That gives you a bit more to eat today, so have a proper dinner."
@@ -1361,6 +1361,36 @@ function planLine(plan: PlanLine): string {
   return `- [${plan.id}] ${plan.day} ${planFigures(plan)}${plan.done ? ', done' : ''}${plan.onGarmin === true ? ', on their Garmin' : ''}`
 }
 
+/**
+ * The day's saturated fat and fibre. An entry logged before these were
+ * estimated, or cleared by hand, has neither, and counting it as nothing
+ * had the coach telling someone with oats and a banana in that their fibre
+ * was at 0 g.
+ */
+export function fatAndFibreTotal(
+  entries: { satFatG?: number | null; fibreG?: number | null }[],
+): string {
+  let satFatG = 0
+  let fibreG = 0
+  let missing = 0
+  for (const entry of entries) {
+    if (typeof entry.satFatG === 'number' && typeof entry.fibreG === 'number') {
+      satFatG += entry.satFatG
+      fibreG += entry.fibreG
+    } else {
+      missing++
+    }
+  }
+  const known = `${Math.round(satFatG)} g saturated fat, ${Math.round(fibreG)} g fibre`
+  if (missing === 0) {
+    return known
+  }
+  if (missing === entries.length) {
+    return `saturated fat and fibre not recorded for any entry, so estimate them from the descriptions before you give a figure`
+  }
+  return `${known} from the entries that have them, plus ${missing} ${missing === 1 ? 'entry' : 'entries'} with none recorded, so estimate ${missing === 1 ? 'that one' : 'those'} from the description before you give a total`
+}
+
 function logLines(log: DayLog): string[] {
   const lines: string[] = []
   for (const entry of log.entries) {
@@ -1485,16 +1515,12 @@ export function buildContext(input: ContextInput): string {
   lines.push('', `Logged today, ${input.day}:`, ...logLines(input.today))
   let eatenKj = 0
   let proteinG = 0
-  let satFatG = 0
-  let fibreG = 0
   for (const entry of input.today.entries) {
     eatenKj += entry.energyKj
     proteinG += entry.proteinG
-    satFatG += entry.satFatG ?? 0
-    fibreG += entry.fibreG ?? 0
   }
   lines.push(
-    `Total today: ${Math.round(eatenKj)} kJ${alsoKcal(eatenKj)}, ${Math.round(proteinG)} g protein, ${Math.round(satFatG)} g saturated fat, ${Math.round(fibreG)} g fibre`,
+    `Total today: ${Math.round(eatenKj)} kJ${alsoKcal(eatenKj)}, ${Math.round(proteinG)} g protein, ${fatAndFibreTotal(input.today.entries)}`,
   )
   if (input.tracking !== undefined) {
     const extras = [

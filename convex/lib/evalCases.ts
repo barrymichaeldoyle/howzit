@@ -588,7 +588,8 @@ export const EVAL_CASES: EvalCase[] = [
   },
   {
     // From a tester: seven foods, each with why it is good, a gluten label
-    // he had asked not to get, and a closing caveat.
+    // he had asked not to get, and a closing caveat. Water is only a
+    // caveat as "drink more water": "psyllium in water" is how to take it.
     id: 'advice-fibre-tips',
     route: 'full',
     message:
@@ -610,7 +611,7 @@ export const EVAL_CASES: EvalCase[] = [
       ...avoids(run, /gluten/i, 'labels food with gluten'),
       ...avoids(
         run,
-        /beta.?glucan|antioxidant|\bgut\b|blood sugar|cholesterol|gradual|\bwater\b|the best\b|also add/i,
+        /beta.?glucan|antioxidant|\bgut\b|blood sugar|cholesterol|gradual|(?:drink|plenty of|more|enough)\s+water|the best\b|also add/i,
         'explains, ranks or adds a caveat',
       ),
       ...within(run, 900),
