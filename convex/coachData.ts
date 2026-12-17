@@ -23,6 +23,7 @@ import {
   targetsFor,
 } from './lib/records'
 import {
+  activityOf,
   completePlan as finishPlan,
   dropPlan,
   fillRoutine,
@@ -31,6 +32,7 @@ import {
   MAX_ROUTINES,
   planKind,
   weekday,
+  tickPlannedTwin,
 } from './lib/plan'
 import { dayTargetOf, trainingOn } from './lib/dayEnergy'
 import { refreshDay } from './lib/stats'
@@ -491,6 +493,34 @@ async function sameInReply(
   return false
 }
 
+/**
+ * A session of the same kind on the same day that this reply already put
+ * in the log, often by ticking off its plan. Logging it again would count
+ * the one session twice.
+ */
+async function sessionInReply(
+  ctx: MutationCtx,
+  replyId: Id<'messages'> | undefined,
+  workout: { day: string; description: string },
+): Promise<string | null> {
+  const kind = activityOf(workout.description)
+  const reply = replyId === undefined ? null : await ctx.db.get(replyId)
+  if (kind === null) {
+    return null
+  }
+  for (const id of reply?.workouts ?? []) {
+    const other = await ctx.db.get(id)
+    if (
+      other !== null &&
+      other.day === workout.day &&
+      activityOf(other.description) === kind
+    ) {
+      return other.description
+    }
+  }
+  return null
+}
+
 export const logFood = internalMutation({
   args: {
     profileId: v.id('profiles'),
@@ -565,10 +595,22 @@ export const logWorkout = internalMutation({
     if (await gone(ctx, workout.profileId)) {
       return GONE
     }
+    const already = await sessionInReply(ctx, replyId, workout)
+    if (already !== null) {
+      return `Not logged: "${already}" is already in the log from this reply, so logging it again would count the session twice. Nothing more is needed.`
+    }
     const id = await ctx.db.insert('workouts', workout)
     await noteSaved(ctx, replyId, { field: 'workouts', id })
+    const ticked = await tickPlannedTwin(
+      ctx,
+      workout.profileId,
+      workout.day,
+      workout.description,
+    )
     await refreshDay(ctx, workout.profileId, workout.day)
-    return 'Workout logged.'
+    return ticked === null
+      ? 'Workout logged.'
+      : `Workout logged, and the planned "${ticked}" is ticked off with it. Do not call complete_plan for it.`
   },
 })
 

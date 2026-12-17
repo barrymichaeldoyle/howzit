@@ -6,6 +6,7 @@ import {
   type HealthWorkout,
 } from './healthImport'
 import { LIMITS } from './person'
+import { tickPlannedTwin } from './plan'
 import { recordWeight } from './records'
 import { refreshDay } from './stats'
 
@@ -76,6 +77,7 @@ export async function storeWorkouts(
         ...(from === 'garmin' ? { fromGarmin: true } : {}),
         ...(device === undefined ? {} : { garminDevice: device }),
       })
+      await tickPlannedTwin(ctx, profileId, day, workout.description)
     }
     for (const workout of incoming) {
       await ctx.db.insert('healthImports', {

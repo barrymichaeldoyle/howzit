@@ -238,7 +238,14 @@ async function attempt(
   if (item.message !== '') {
     content.push({ type: 'text', text: item.message })
   }
-  const turns: Turn[] = [{ role: 'user', parts: content }]
+  const turns: Turn[] = [
+    ...(item.before ?? []).map((turn): Turn =>
+      turn.role === 'user'
+        ? { role: 'user', parts: [{ type: 'text', text: turn.text }] }
+        : { role: 'assistant', text: turn.text, calls: [] },
+    ),
+    { role: 'user', parts: content },
+  ]
   const beforeTools: string[] = []
   // As the app does, a reply claiming a save without a tool goes back once.
   let ranTool = false

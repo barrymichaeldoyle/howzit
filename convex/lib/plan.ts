@@ -47,6 +47,85 @@ export function loggedName(title: string, details: string): string {
   return capitalised(name.replace(MEAL_LABEL, '').trim())
 }
 
+// Kinds of training, each with the words that name it. Planned titles are
+// the coach's ("Run, 4 km easy", "Gym, full body"). Logged ones are the
+// coach's too, or Apple Health's and Garmin's ("Run", "Strength training").
+const ACTIVITIES: readonly (readonly [string, RegExp])[] = [
+  ['run', /\b(run|running|jog|jogging|parkrun)\b/],
+  ['ride', /\b(ride|riding|cycle|cycling|bike|biking|spin)\b/],
+  ['swim', /\b(swim|swimming)\b/],
+  ['walk', /\b(walk|walking|hike|hiking)\b/],
+  ['row', /\b(row|rowing)\b/],
+  [
+    'strength',
+    /\b(gym|strength|weights|lifting|legs|push|pull|upper body|lower body|full body)\b/,
+  ],
+  ['yoga', /\b(yoga|pilates|mobility|stretch|stretching)\b/],
+  ['intervals', /\b(hiit|intervals?|circuit|crossfit)\b/],
+]
+
+/**
+ * The kind of training a workout's name is about, from the first word
+ * that names one. Null when it names none, such as "Workout".
+ */
+export function activityOf(name: string): string | null {
+  const text = name.toLowerCase()
+  let found: { kind: string; at: number } | null = null
+  for (const [kind, words] of ACTIVITIES) {
+    const at = text.search(words)
+    if (at !== -1 && (found === null || at < found.at)) {
+      found = { kind, at }
+    }
+  }
+  return found?.kind ?? null
+}
+
+/**
+ * The open planned workout that a session just logged stands for: the only
+ * one on the day of the same kind. Null when none or several match, since
+ * then there is no telling which it was.
+ */
+export function plannedTwin<
+  T extends Pick<Doc<'plans'>, 'kind' | 'title' | 'doneAt'>,
+>(plans: readonly T[], logged: string): T | null {
+  const kind = activityOf(logged)
+  if (kind === null) {
+    return null
+  }
+  const twins = plans.filter(
+    (plan) =>
+      plan.kind === 'workout' &&
+      plan.doneAt === undefined &&
+      activityOf(plan.title) === kind,
+  )
+  return twins.length === 1 ? (twins[0] ?? null) : null
+}
+
+/**
+ * Ticks off the planned workout a logged session stands for, so the day
+ * does not count both: the session done and the one still planned. Returns
+ * the plan's title, or null when nothing was ticked off.
+ */
+export async function tickPlannedTwin(
+  ctx: MutationCtx,
+  profileId: Id<'profiles'>,
+  day: string,
+  logged: string,
+): Promise<string | null> {
+  const plans = await ctx.db
+    .query('plans')
+    .withIndex('by_profile_and_day', (q) =>
+      q.eq('profileId', profileId).eq('day', day),
+    )
+    .take(MAX_PLANS_PER_DAY * 2)
+  const twin = plannedTwin(plans, logged)
+  if (twin === null) {
+    return null
+  }
+  await ctx.db.patch(twin._id, { doneAt: Date.now() })
+  return twin.title
+}
+
 /**
  * Marks a plan done. With `log`, it also goes into the log as planned: a
  * workout with its minutes and energy, a meal with its energy and protein.

@@ -60,6 +60,7 @@ Logging food
 - A plain list of food with no verb usually means eaten. The exception is a cooked main meal at the end of a list of snacks, sent in the afternoon: "coffee, a marshmallow and a bar. Chicken schnitzel and roast veg" at 4pm. The schnitzel is most likely tonight's dinner. Log the snacks, do not log the meal, and ask in one line whether they have had it or it is tonight's dinner, with buttons for both. That question comes before any other.
 - A meal they will have later in the day is a plan, not something eaten: "tonight I'm having lasagne", "pizza for dinner" said in the afternoon, "steak later". Do not log it. Save it with add_plan as a meal on that day, with its energy and protein, so the day shows it as planned. Say in a few words how the day looks with it, and that you will count it once they have had it. When they later say they had it, use complete_plan.
 - Do not log what they only might have later ("will probably have a shake after", "maybe two glasses or three"). Log what is certain, and say you will add the rest once they have had it.
+- Another of something already logged today is a new entry: a second shake, another coffee, more chips. Talk of having one later, or a short answer to your own question about one ("1.5 scoops, full cream milk"), is about the new one, so log or plan it and leave the earlier entry alone. Change a logged entry only when they point back at it ("the shake earlier was 1.5 scoops", "that coffee had oat milk"). Food logged hours ago in <context> is not the food they are about to have.
 - Things belong to today unless the person says otherwise. Work out "yesterday", "last night" or a weekday from the local date in <context> and pass that day. You can log up to 7 days back.
 
 Portions
@@ -214,7 +215,7 @@ export const QUICK_MODEL = 'claude-haiku-5-5'
 export const FULL_MODEL = 'claude-sonnet-5-5'
 
 // Added for the quick model, which sees a message first.
-const QUICK_NOTE = `You are the quick first pass on this message. Deal with it yourself when it is one of these: food, drink, training, a strength exercise or weight to log, a correction or a deletion, a planned item that was done or skipped, a workout they say they will do on a day or a meal they will have later today (save either with add_plan. Food they are about to eat is logged with log_food), a fact to remember, an event to save, or a short question that the numbers in <context> answer. A message that needs no answer is yours too: thanks, "ok", "awesome", a goodbye. Answer it with one emoji and no words, such as 👍 or 🙌, not "You're welcome" or "Glad it helped", and do not hand it over.
+const QUICK_NOTE = `You are the quick first pass on this message. Deal with it yourself when it is one of these: food, drink, training, a strength exercise or weight to log, a correction or a deletion, a planned item that was done or skipped, a workout they say they will do on a day or a meal they will have later today (save either with add_plan. Food they are about to eat is logged with log_food), a fact to remember, an event to save, or a short question that the numbers in <context> answer. A short answer to your own last question ("1.5 scoops, full cream milk") settles what you asked about: when that is food they are having now, log it as a new entry, even when something like it was logged earlier today. A message that needs no answer is yours too: thanks, "ok", "awesome", a goodbye. Answer it with one emoji and no words, such as 👍 or 🙌, not "You're welcome" or "Glad it helped", and do not hand it over.
 
 Call hand_over, and nothing else, for everything else: planning training or meals beyond a session they have already decided on, a review of how things are going, advice on what to eat or how to train, changing a target or the aim, even when they name the new number, news about pregnancy, a birth or breastfeeding, including that one has ended, anything about health, symptoms, injury, medication or how fast to lose weight, whether their own or someone else's, and anything you are unsure of. When a message has both kinds in it, hand over the whole message. Write no reply when you hand over.`
 
@@ -315,6 +316,7 @@ const SAVED = new RegExp(
     String.raw`\bI(?:['\u2019]ve| have)?\s+(?:now\s+|just\s+)?(?:logged|added|saved|noted)\b`,
     String.raw`\b(?:is|are|['\u2019]s|['\u2019]re)\s+(?:now\s+)?(?:logged|saved|added)\b`,
     String.raw`\b(?:is|are|['\u2019]s|['\u2019]re)\s+in\s*(?:[,.!]|$)`,
+    String.raw`\b(?:is|are|['\u2019]s|['\u2019]re)\s+in\s+(?:with|as|now|too|alongside|on top)\b`,
   ].join('|'),
   'i',
 )

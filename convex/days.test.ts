@@ -211,3 +211,87 @@ describe('editing the log by hand', () => {
     expect(await asBarry.query(api.memories.list)).toEqual([])
   })
 })
+
+describe('logging a planned session', () => {
+  const plannedRun = {
+    kind: 'workout' as const,
+    title: 'Run, 4 km easy',
+    details: '',
+    minutes: 25,
+    energyKj: 1255,
+    proteinG: 0,
+  }
+
+  it('ticks off the plan it stands for, so the day counts it once', async () => {
+    const { t, profileId } = await setUp()
+    await t.mutation(internal.coachData.addPlan, {
+      profileId,
+      day,
+      ...plannedRun,
+    })
+    const said = await t.mutation(internal.coachData.logWorkout, {
+      profileId,
+      day,
+      ...run,
+    })
+
+    expect(said).toContain('"Run, 4 km easy" is ticked off')
+    const plans = await t.run((ctx) => ctx.db.query('plans').collect())
+    expect(plans[0]?.doneAt).toBeDefined()
+  })
+
+  it('leaves a plan of another kind open', async () => {
+    const { t, profileId } = await setUp()
+    await t.mutation(internal.coachData.addPlan, {
+      profileId,
+      day,
+      ...plannedRun,
+      title: 'Gym, full body',
+    })
+    expect(
+      await t.mutation(internal.coachData.logWorkout, {
+        profileId,
+        day,
+        ...run,
+      }),
+    ).toBe('Workout logged.')
+    const plans = await t.run((ctx) => ctx.db.query('plans').collect())
+    expect(plans[0]?.doneAt).toBeUndefined()
+  })
+
+  it('does not log a session twice in one reply', async () => {
+    const { t, profileId } = await setUp()
+    await t.mutation(internal.coachData.addPlan, {
+      profileId,
+      day,
+      ...plannedRun,
+    })
+    const planId = (await t.run((ctx) => ctx.db.query('plans').first()))?._id
+    const replyId = await t.run((ctx) =>
+      ctx.db.insert('messages', {
+        profileId,
+        day,
+        role: 'assistant',
+        text: '',
+        status: 'pending',
+      }),
+    )
+    await t.mutation(internal.coachData.completePlan, {
+      profileId,
+      planId: String(planId),
+      log: true,
+      today: day,
+      replyId,
+    })
+    const said = await t.mutation(internal.coachData.logWorkout, {
+      profileId,
+      day,
+      ...run,
+      replyId,
+    })
+
+    expect(said).toContain('Not logged')
+    const workouts = await t.run((ctx) => ctx.db.query('workouts').collect())
+    expect(workouts).toHaveLength(1)
+  })
+})

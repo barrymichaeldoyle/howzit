@@ -80,6 +80,26 @@ describe('health.backfill', () => {
 })
 
 describe('health.sync', () => {
+  it('ticks off the planned session a synced workout stands for', async () => {
+    const { t, asBarry, profileId } = await setUp()
+    await t.mutation(internal.coachData.addPlan, {
+      profileId,
+      day: today,
+      kind: 'workout',
+      title: 'Run, 5 km easy',
+      details: '',
+      minutes: 30,
+      energyKj: 1650,
+      proteinG: 0,
+    })
+    await asBarry.mutation(api.health.sync, {
+      days: [],
+      workouts: [{ ...run, day: today }],
+    })
+    const plans = await t.run((ctx) => ctx.db.query('plans').collect())
+    expect(plans[0]?.doneAt).toBeDefined()
+  })
+
   it('does nothing until Apple Health is connected', async () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)

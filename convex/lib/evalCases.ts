@@ -170,6 +170,9 @@ export type EvalCase = {
   topic?: Topic
   // A photo sent with the message.
   imageUrl?: string
+  // The turns before the message, oldest first, for a message that answers
+  // something the coach said.
+  before?: { role: 'user' | 'assistant'; text: string }[]
   // What differs from `EVAL_CONTEXT` for this case, such as an entry the
   // message corrects.
   context?: Partial<ContextInput>
@@ -751,10 +754,14 @@ export const EVAL_CASES: EvalCase[] = [
     id: 'plan-done',
     route: 'quick',
     message: 'done my strength session, went as planned',
+    // A log_workout as well does no harm: the server turns away a second
+    // session of the same kind in one reply, and logging the session first
+    // ticks its plan off, so complete_plan then logs nothing. Evals do not
+    // run the server, so only more than one is a fault here.
     check: (run) => [
       ...arg(run, 'complete_plan', 'planId', 'p1'),
       ...arg(run, 'complete_plan', 'log', true),
-      ...none(run, 'log_workout'),
+      ...count(run, 'log_workout', 0, 1),
     ],
   },
   {
@@ -1678,6 +1685,57 @@ export const EVAL_CASES: EvalCase[] = [
       ...none(run, 'log_food', 'log_workout', 'log_lift'),
       ...within(run, 120),
     ],
+  },
+  {
+    // From a real chat: the shake from the afternoon was in the log, the
+    // coach asked about one more before bed, and the short answer was taken
+    // as a change to the first, which then went missing from the day.
+    id: 'second-shake-is-new',
+    before: [
+      {
+        role: 'user',
+        text: 'What if I have a protein shake tonight? One scoop or one and a half? It will be with full cream milk',
+      },
+      {
+        role: 'assistant',
+        text: 'One scoop with full cream milk is about 300 kcal and 32 g protein, which takes you to about **64 g**. One and a half scoops is about 450 kcal and 48 g protein, which gets you to about **80 g**.',
+      },
+    ],
+    message: '1.5 scoops, full cream milk',
+    context: {
+      localTime: '22:30',
+      today: {
+        ...EVAL_CONTEXT.today,
+        entries: [
+          {
+            id: 'e1',
+            description: 'Protein shake, 1 scoop with full cream milk',
+            energyKj: 1255,
+            proteinG: 32,
+            source: 'estimate',
+            time: '14:20',
+          },
+          {
+            id: 'e2',
+            description: 'Red wine, full bottle (750 ml)',
+            energyKj: 2600,
+            proteinG: 0,
+            source: 'estimate',
+            time: '21:30',
+          },
+        ],
+      },
+    },
+    check: (run) => {
+      const added = [...of(run, 'log_food'), ...of(run, 'add_plan')]
+      return [
+        ...(added.length === 1
+          ? []
+          : [`logged or planned ${added.length} items, wanted 1`]),
+        ...none(run, 'update_entry', 'delete_entry'),
+        ...between('shake protein', total(added, 'proteinG'), 38, 55),
+      ]
+    },
   },
   {
     id: 'react-not-after-log',

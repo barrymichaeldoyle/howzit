@@ -872,6 +872,8 @@ describe('claimsSaved', () => {
     'Saved that for next time.',
     "I've logged the burger.",
     'Your lunch is logged.',
+    "Shake's in with the 1.5 scoops and full cream milk.",
+    "Shake's in as a second one, on top of the 14:20 shake.",
   ])('catches a claimed save: %s', (text) => {
     expect(claimsSaved(text)).toBe(true)
   })
