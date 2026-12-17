@@ -1,48 +1,69 @@
 import { describe, expect, it } from 'vitest'
-import { secondPerson } from './secondPerson'
+import { onlyPronounsChanged, secondPerson } from './secondPerson'
 
 describe('secondPerson', () => {
-  it('turns they, them and their round', () => {
-    expect(
-      secondPerson(
-        "They only said they're thinking about it, so I'll offer to add it to their schedule and ask them.",
-      ),
-    ).toBe(
-      "You only said you're thinking about it, so I'll offer to add it to your schedule and ask you.",
-    )
-  })
-
-  it('fixes the verb after the user, he or she', () => {
+  it('fixes the verb after the user or the person', () => {
     expect(secondPerson('since the user has asked repeatedly')).toBe(
       'since you have asked repeatedly',
     )
     expect(
       secondPerson("I'm noting the user hasn't answered my earlier offer"),
     ).toBe("I'm noting you haven't answered my earlier offer")
-    expect(secondPerson('He usually eats late and she tries to train')).toBe(
-      'You usually eat late and you try to train',
+    expect(secondPerson('The person usually watches it')).toBe(
+      'You usually watch it',
     )
-    expect(secondPerson('he watches it and he is tired')).toBe(
-      'you watch it and you are tired',
-    )
-  })
-
-  it('turns possessives round', () => {
-    expect(
-      secondPerson("a rusk with coffee, his usual, and the user's plan"),
-    ).toBe('a rusk with coffee, your usual, and your plan')
-    expect(secondPerson('her sleep was short, so I told her')).toBe(
-      'your sleep was short, so I told you',
-    )
-  })
-
-  it('leaves words that only look like pronouns alone', () => {
-    const text =
-      'The theory is that the themed meal helps. Shepherd pie, other options and hers?'
-    expect(secondPerson(text)).toBe(text)
-  })
-
-  it('keeps a verb that does not end in s', () => {
     expect(secondPerson('the person ate early')).toBe('you ate early')
+  })
+
+  it('turns the possessive round', () => {
+    expect(secondPerson("a rusk with coffee and the user's plan")).toBe(
+      'a rusk with coffee and your plan',
+    )
+  })
+
+  // These were all wrong when every "they" and "she" became "you".
+  it('leaves pronouns that may mean something else alone', () => {
+    for (const text of [
+      'Eggs are cheap and they keep well, so they suit a busy week.',
+      'Their wife cooks most nights, and she tends to make pasta.',
+      'Lentils are a good pick because they have plenty of fibre.',
+      'His usual is a rusk with coffee.',
+    ]) {
+      expect(secondPerson(text)).toBe(text)
+    }
+  })
+})
+
+describe('onlyPronounsChanged', () => {
+  const before =
+    'They had eggs, and they keep well.\n\nTheir protein is at 40 g.'
+
+  it('accepts a pronoun swap', () => {
+    expect(
+      onlyPronounsChanged(
+        before,
+        'You had eggs, and they keep well.\n\nYour protein is at 40 g.',
+      ),
+    ).toBe(true)
+  })
+
+  it('turns down a rewrite that says more or less', () => {
+    expect(onlyPronounsChanged(before, 'You had eggs.')).toBe(false)
+    expect(onlyPronounsChanged(before, '')).toBe(false)
+    expect(
+      onlyPronounsChanged(
+        before,
+        `${before} Here is the rewritten text with your pronouns fixed for you.`,
+      ),
+    ).toBe(false)
+  })
+
+  it('turns down a rewrite that merges paragraphs', () => {
+    expect(
+      onlyPronounsChanged(
+        before,
+        'You had eggs, and they keep well. Your protein is at 40 g.',
+      ),
+    ).toBe(false)
   })
 })

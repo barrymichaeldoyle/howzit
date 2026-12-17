@@ -49,6 +49,7 @@ import { addUsage, costUsd, noUsage, type Usage } from './lib/cost'
 import type { ImageType, Part, Turn } from './lib/llm'
 import { apiErrorText, chat } from './providers'
 import { activityLabel } from './lib/activity'
+import { onlyPronounsChanged, VOICE_REWRITE } from './lib/secondPerson'
 
 // A turn is normally one or two requests: log, then confirm. The cap stops a
 // confused loop from spending without limit.
@@ -62,7 +63,7 @@ const OUT_OF_TOOLS =
 // reply that reads as live and work done per reply.
 const PROGRESS_INTERVAL_MS = 400
 
-const IMAGE_TYPES: ImageType[] = [
+export const IMAGE_TYPES: ImageType[] = [
   'image/jpeg',
   'image/png',
   'image/gif',
@@ -78,7 +79,7 @@ export type Scope = {
   replyId?: Id<'messages'>
 }
 
-function toBase64(bytes: Uint8Array): string {
+export function toBase64(bytes: Uint8Array): string {
   // The Convex runtime has `btoa` but no `Buffer`. Building the binary string
   // in chunks keeps `String.fromCharCode` under its argument limit.
   let binary = ''
@@ -482,6 +483,41 @@ export const reply = internalAction({
           })
       }
 
+      // Rewrites the finished thinking to say "you" wherever it means the
+      // person, which needs a model to tell the person from the eggs, see
+      // `VOICE_REWRITE`. On any failure the streamed version stays.
+      const speakToPerson = async (before: string) => {
+        try {
+          const response = await chat({
+            model: QUICK_MODEL,
+            system: [
+              VOICE_REWRITE,
+              ...(state.person?.name === undefined
+                ? []
+                : [`The person is called ${state.person.name}.`]),
+            ],
+            tools: [],
+            turns: [{ role: 'user', parts: [{ type: 'text', text: before }] }],
+            toolsAllowed: true,
+            fallback: false,
+          })
+          const after = response.text.trim()
+          if (response.stop !== 'done' || !onlyPronounsChanged(before, after)) {
+            return
+          }
+          const cost = costUsd(response.model, response.usage)
+          await ctx.runMutation(internal.coachData.rethink, {
+            replyId: args.replyId,
+            thinking: after,
+            inputTokens: response.usage.inputTokens,
+            outputTokens: response.usage.outputTokens,
+            ...(cost === null ? {} : { costUsd: cost }),
+          })
+        } catch (error) {
+          console.error(apiErrorText(error) ?? error)
+        }
+      }
+
       // Runs the turn on one model. Resolves to a topic when the quick
       // model handed the message over without touching it.
       const converse = async (
@@ -696,6 +732,11 @@ export const reply = internalAction({
           ? { counted: true }
           : {},
       )
+      // After the reply is out, so nobody waits on it. The thinking is
+      // folded away by then, and changes a second later at most.
+      if (thoughts !== '') {
+        await speakToPerson(thoughts)
+      }
     } catch (error) {
       console.error(apiErrorText(error) ?? error)
       await finish('error', 'I could not reply just now. Please try again.')

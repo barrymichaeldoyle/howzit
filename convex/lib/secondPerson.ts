@@ -1,36 +1,13 @@
 // The thinking summary is written by a separate model that talks about the
 // person in the third person, whatever the coach is told. The person reads
-// it, so it is turned round to "you" before it is saved.
-
-const PLURAL: Record<string, string> = {
-  "they're": "you're",
-  "they've": "you've",
-  "they'd": "you'd",
-  "they'll": "you'll",
-  they: 'you',
-  them: 'you',
-  their: 'your',
-  theirs: 'yours',
-  themselves: 'yourself',
-  themself: 'yourself',
-}
-
-// After a singular subject the verb has to change too: "he has" is "you
-// have", and "the user asks" is "you ask".
-const SINGULAR: Record<string, string> = {
-  "he's": "you're",
-  "she's": "you're",
-  "he'd": "you'd",
-  "she'd": "you'd",
-  "he'll": "you'll",
-  "she'll": "you'll",
-  he: 'you',
-  she: 'you',
-  him: 'you',
-  his: 'your',
-  himself: 'yourself',
-  herself: 'yourself',
-}
+// it, so it is turned round to "you".
+//
+// While it streams, only "the user" and "the person" are swapped, since
+// they can mean nobody else. "They", "she" and "his" can just as well be
+// the eggs or the person's wife, and a word swap turned "eggs keep well,
+// so they suit a busy week" into "you suit a busy week". Once the reply is
+// done, a model that can tell who each word means rewrites the whole of it,
+// see `VOICE_REWRITE`.
 
 const VERBS: Record<string, string> = {
   is: 'are',
@@ -74,7 +51,7 @@ function matchCase(original: string, replacement: string): string {
     : replacement
 }
 
-/** Turns talk about the person into talk to them. */
+/** Turns "the user" and "the person" into "you", verb included. */
 export function secondPerson(text: string): string {
   return (
     text
@@ -82,26 +59,39 @@ export function secondPerson(text: string): string {
       .replace(/\bthe (user|person)['’]s\b/gi, (found) =>
         matchCase(found, 'your'),
       )
-      // A singular subject and the verb after it, with an adverb or two
-      // allowed between ("the user usually has").
+      // The subject and the verb after it, with an adverb or two allowed
+      // between ("the user usually has").
       .replace(
-        /\b(the user|the person|he|she)\b((?:\s+(?:usually|often|only|still|already|also|just|really|never))*)\s+([a-z']+)/gi,
+        /\b(the user|the person)\b((?:\s+(?:usually|often|only|still|already|also|just|really|never))*)\s+([a-z']+)/gi,
         (_found: string, subject: string, between: string, verb: string) =>
           `${matchCase(subject, 'you')}${between} ${plainVerb(verb)}`,
       )
       .replace(/\b(the user|the person)\b/gi, (found) =>
         matchCase(found, 'you'),
       )
-      // "her" is "your" before a word ("her plan") and "you" otherwise.
-      .replace(
-        /\bher\b(\s+[a-z])?/gi,
-        (found, next: string | undefined) =>
-          `${matchCase(found, next === undefined ? 'you' : 'your')}${next ?? ''}`,
-      )
-      .replace(/\b[a-z]+(?:['’][a-z]+)?\b/gi, (word) => {
-        const lower = word.toLowerCase().replace('’', "'")
-        const swap = PLURAL[lower] ?? SINGULAR[lower]
-        return swap === undefined ? word : matchCase(word, swap)
-      })
+  )
+}
+
+/** The instructions for the pass that rewrites the finished thinking. */
+export const VOICE_REWRITE = `You edit text. The text is a health coach's notes to itself while it worked out a reply to the person it coaches. The person will read these notes, so rewrite them to speak to that person.
+
+Wherever a word means the person being coached ("they", "them", "their", "he", "she", "his", "her", "the user", "the person", "the client", or their name), use "you", "your" or "yourself", and fix the verb that goes with it ("she has" becomes "you have", "the user asks" becomes "you ask", "Sam's dinner" becomes "your dinner").
+
+Leave every other word as it is. A pronoun that means a food, a meal, an option, a number, or another person (a partner, a child, a friend, a doctor) stays exactly as written. The coach's own "I" and "my" stay. Do not add, drop, reorder or reword anything else, and keep the paragraph breaks.
+
+Reply with the rewritten text only, nothing before or after it.`
+
+/**
+ * Whether a rewrite only changed pronouns. A pronoun swap barely changes
+ * the length, so a much shorter or longer answer means the model did more
+ * than asked, and the plain version is kept.
+ */
+export function onlyPronounsChanged(before: string, after: string): boolean {
+  const shorter = Math.min(before.length, after.length)
+  const longer = Math.max(before.length, after.length)
+  return (
+    after.trim() !== '' &&
+    longer - shorter <= Math.max(20, before.length * 0.1) &&
+    after.split(/\n\s*\n/).length === before.split(/\n\s*\n/).length
   )
 }

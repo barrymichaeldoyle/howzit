@@ -1096,6 +1096,35 @@ export const think = internalMutation({
 })
 
 /**
+ * Swaps in the finished thinking rewritten to speak to the person, and adds
+ * what the rewrite cost to the reply's own count.
+ */
+export const rethink = internalMutation({
+  args: {
+    replyId: v.id('messages'),
+    thinking: v.string(),
+    inputTokens: v.number(),
+    outputTokens: v.number(),
+    costUsd: v.optional(v.number()),
+  },
+  handler: async (ctx, { replyId, thinking, ...used }) => {
+    const reply = await ctx.db.get(replyId)
+    if (reply === null || reply.status !== 'done') {
+      return null
+    }
+    await ctx.db.patch(replyId, {
+      thinking,
+      inputTokens: (reply.inputTokens ?? 0) + used.inputTokens,
+      outputTokens: (reply.outputTokens ?? 0) + used.outputTokens,
+      ...(reply.costUsd === undefined || used.costUsd === undefined
+        ? {}
+        : { costUsd: reply.costUsd + used.costUsd }),
+    })
+    return null
+  },
+})
+
+/**
  * Tells the person's phones the coach has answered. The app hides it while
  * the chat is on screen. The words pass through Expo and Apple, so they say
  * nothing about the reply itself.
