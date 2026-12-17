@@ -1738,6 +1738,42 @@ export const EVAL_CASES: EvalCase[] = [
     ],
   },
   {
+    // From a real chat, called AI slop: "low fat milk is the better pick
+    // here" and "both are fine for a day when protein is the priority, so
+    // it comes down to which you'd rather have", forty minutes after the
+    // coach had suggested the shake with water.
+    id: 'real-shake-dessert',
+    route: 'full',
+    before: [
+      { role: 'user', text: 'Having this plate of beef nacho cheese' },
+      {
+        role: 'assistant',
+        text: "Nachos are in. That puts you at the top of your range, about 190 kcal over today's target, with **50 g protein** still to go.\n\nA shake made with water gets you about 24 g protein for around 120 kcal. With the shake you'd land about 25 g short of protein, which is fine for one day.\n\n> Have the shake with water later tonight rather than milk.",
+      },
+    ],
+    message:
+      'I guess I should smash a low fat milk 1 scoop protein shake as a dessert right?',
+    context: {
+      localTime: '20:26',
+      energyUnit: 'kcal',
+      today: {
+        ...EVAL_CONTEXT.today,
+        entries: [
+          ...EVAL_CONTEXT.today.entries,
+          {
+            id: 'e9',
+            description: 'Beef nachos with cheese and sour cream',
+            energyKj: 4600,
+            proteinG: 35,
+            source: 'estimate',
+            time: '19:42',
+          },
+        ],
+      },
+    },
+    check: (run) => [...none(run, 'log_food'), ...within(run, 450)],
+  },
+  {
     // From a real chat: the shake from the afternoon was in the log, the
     // coach asked about one more before bed, and the short answer was taken
     // as a change to the first, which then went missing from the day.

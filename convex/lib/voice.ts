@@ -49,6 +49,18 @@ const TELLS: { pattern: RegExp; what: string }[] = [
     pattern: /\b(held up|came through|did its job)\b/i,
     what: 'a figure described as if it acted',
   },
+  // Grading the options instead of saying what to do, and the fence-sitting
+  // that often follows it ("both are fine, so it comes down to...").
+  {
+    pattern:
+      /\b(?:better|best|good|smart|safer|solid) (?:pick|choice|option|bet)\b/i,
+    what: 'a grade instead of advice',
+  },
+  {
+    pattern:
+      /\b(?:it|that|this) (?:all |really )?comes down to\b|\bboth (?:are|work|would be|options are) (?:fine|good|great|ok|okay)\b|\beither (?:one )?(?:works|is fine|would work)\b/i,
+    what: 'sitting on the fence',
+  },
   // The working belongs in the thinking. The reply gives what it came to.
   {
     pattern: /\d\s*[+×*/]\s*\d[^.\n=]{0,60}=\s*\d/,

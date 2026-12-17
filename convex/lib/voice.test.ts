@@ -112,3 +112,25 @@ describe('working in a reply', () => {
     )
   })
 })
+
+describe('grading and fence-sitting', () => {
+  it('catches the phrases from a real reply', () => {
+    expect(tellsIn('Yes, low fat milk is the better pick here.')).toEqual([
+      'a grade instead of advice',
+    ])
+    expect(
+      tellsIn(
+        'Both are fine for a day when protein is the priority, so it comes down to which you would rather have.',
+      ),
+    ).toEqual(['sitting on the fence'])
+  })
+
+  it('leaves plain advice alone', () => {
+    expect(
+      tellsIn(
+        "Go for it. With low fat milk it's about 240 kcal and 32 g protein.",
+      ),
+    ).toEqual([])
+    expect(tellsIn('Pick up some eggs on the way home.')).toEqual([])
+  })
+})
