@@ -36,12 +36,12 @@ const READ = [
   'HKCharacteristicTypeIdentifierBiologicalSex',
 ] as const
 
-const ASLEEP: readonly CategoryValueSleepAnalysis[] = [
+const ASLEEP: ReadonlySet<CategoryValueSleepAnalysis> = new Set([
   CategoryValueSleepAnalysis.asleepUnspecified,
   CategoryValueSleepAnalysis.asleepCore,
   CategoryValueSleepAnalysis.asleepDeep,
   CategoryValueSleepAnalysis.asleepREM,
-]
+])
 
 export function healthAvailable(): boolean {
   return Platform.OS === 'ios' && isHealthDataAvailable()
@@ -137,7 +137,7 @@ export async function readHealthDay(
     )
     return minutesCovered(
       samples
-        .filter((sample) => ASLEEP.includes(sample.value))
+        .filter((sample) => ASLEEP.has(sample.value))
         .map((sample) => ({
           start: sample.startDate.getTime(),
           end: sample.endDate.getTime(),
@@ -294,6 +294,14 @@ export type HealthKind = (typeof HEALTH_KINDS)[number]
 
 const STATUS_DAYS = 30
 
+async function some(read: () => Promise<readonly unknown[]>): Promise<boolean> {
+  try {
+    return (await read()).length > 0
+  } catch {
+    return false
+  }
+}
+
 /**
  * Which kinds of data came back from the last 30 days. Apple never says
  * whether reading was allowed, so "nothing found" is all that can be known:
@@ -304,13 +312,6 @@ export async function readHealthStatus(
 ): Promise<Record<HealthKind, boolean>> {
   const startDate = startOf(shiftDay(today, -STATUS_DAYS))
   const filter = { date: { startDate } }
-  const some = async (read: () => Promise<readonly unknown[]>) => {
-    try {
-      return (await read()).length > 0
-    } catch {
-      return false
-    }
-  }
   const quantity = (
     type:
       | 'HKQuantityTypeIdentifierStepCount'

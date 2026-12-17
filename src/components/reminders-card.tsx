@@ -48,6 +48,12 @@ export function explainBlocked() {
   )
 }
 
+async function sendTest() {
+  if (!(await sendTestReminder())) {
+    explainBlocked()
+  }
+}
+
 /** Which nudges the phone sends, and when the evening one arrives. */
 export function RemindersGroup({ reminders }: { reminders?: Reminders }) {
   const theme = useTheme()
@@ -64,12 +70,6 @@ export function RemindersGroup({ reminders }: { reminders?: Reminders }) {
       return
     }
     await setReminders({ reminders: next })
-  }
-
-  const test = async () => {
-    if (!(await sendTestReminder())) {
-      explainBlocked()
-    }
   }
 
   return (
@@ -136,7 +136,7 @@ export function RemindersGroup({ reminders }: { reminders?: Reminders }) {
         icon="bell"
         label="Send a test reminder"
         tone="accent"
-        onPress={() => void test()}
+        onPress={() => void sendTest()}
       />
     </SettingsGroup>
   )

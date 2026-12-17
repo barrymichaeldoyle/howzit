@@ -36,7 +36,10 @@ const FIGURES: [RegExp, Tone][] = [
 function toned(text: string, bold: boolean): ReplySpan[] {
   const found = FIGURES.flatMap(([pattern, tone]) =>
     [...text.matchAll(pattern)].map((match) => ({ match, tone })),
-  ).sort((one, two) => one.match.index - two.match.index)
+  )
+  // Sorted in place: the phone's JavaScript engine has no `toSorted`, and
+  // `flatMap` has already made a copy.
+  found.sort((one, two) => one.match.index - two.match.index)
   const spans: ReplySpan[] = []
   let from = 0
   for (const { match, tone } of found) {

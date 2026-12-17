@@ -446,14 +446,14 @@ export const ingest = internalMutation({
     const inRange = (day: string) =>
       isDay(day) && day <= newest && day >= oldest
 
-    const connectionOf = async (garminUserId: string) =>
+    const connectionByGarminUser = async (garminUserId: string) =>
       await ctx.db
         .query('garminConnections')
         .withIndex('by_garmin_user', (q) => q.eq('garminUserId', garminUserId))
         .first()
 
     for (const userId of push.deregistered) {
-      const connection = await connectionOf(userId)
+      const connection = await connectionByGarminUser(userId)
       if (connection !== null) {
         await ctx.db.delete(connection._id)
         await deleteGarminDays(ctx, connection.profileId)
@@ -461,14 +461,14 @@ export const ingest = internalMutation({
     }
 
     for (const { userId, permissions } of push.permissions) {
-      const connection = await connectionOf(userId)
+      const connection = await connectionByGarminUser(userId)
       if (connection !== null) {
         await ctx.db.patch(connection._id, { permissions })
       }
     }
 
     for (const update of push.updates) {
-      const connection = await connectionOf(update.userId)
+      const connection = await connectionByGarminUser(update.userId)
       if (connection === null) {
         continue
       }

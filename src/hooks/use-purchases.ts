@@ -70,11 +70,13 @@ export function useOffers(): {
       return
     }
     let live = true
-    void fetchOffers().then((found) => {
+    const load = async () => {
+      const found = await fetchOffers()
       if (live) {
         setOffers(found)
       }
-    })
+    }
+    void load()
     return () => {
       live = false
     }

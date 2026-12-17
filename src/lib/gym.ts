@@ -42,7 +42,9 @@ export function prescription(text: string): Prescription {
   }
 }
 
-type GymSet = { reps: number; done: boolean }
+// Sets are only ever added to the end, so a set's place when it is made
+// stays its id for the whole session.
+type GymSet = { id: number; reps: number; done: boolean }
 
 export type GymExercise = {
   name: string
@@ -76,6 +78,7 @@ export function startingExercise(
     plan: line.rest,
     weightKg: planned.weightKg ?? last?.weightKg ?? 0,
     sets: Array.from({ length: count }, (_, index) => ({
+      id: index,
       reps:
         planned.reps ?? last?.reps[index] ?? last?.reps.at(-1) ?? DEFAULT_REPS,
       done: false,

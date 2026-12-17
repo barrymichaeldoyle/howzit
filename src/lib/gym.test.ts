@@ -47,7 +47,7 @@ describe('startingExercise', () => {
     )
     expect(exercise.weightKg).toBe(60)
     expect(exercise.sets).toEqual(
-      Array.from({ length: 4 }, () => ({ reps: 8, done: false })),
+      Array.from({ length: 4 }, (_, id) => ({ id, reps: 8, done: false })),
     )
   })
 
@@ -65,7 +65,11 @@ describe('startingExercise', () => {
       name: 'Plank',
       plan: '',
       weightKg: 0,
-      sets: Array.from({ length: 3 }, () => ({ reps: 10, done: false })),
+      sets: Array.from({ length: 3 }, (_, id) => ({
+        id,
+        reps: 10,
+        done: false,
+      })),
     })
   })
 })
@@ -86,16 +90,16 @@ describe('liftsDone', () => {
           plan: '',
           weightKg: 40,
           sets: [
-            { reps: 8, done: true },
-            { reps: 8, done: true },
-            { reps: 8, done: false },
+            { id: 0, reps: 8, done: true },
+            { id: 1, reps: 8, done: true },
+            { id: 2, reps: 8, done: false },
           ],
         },
         {
           name: 'Lunge',
           plan: '',
           weightKg: 0,
-          sets: [{ reps: 10, done: false }],
+          sets: [{ id: 0, reps: 10, done: false }],
         },
       ]),
     ).toEqual([{ exercise: 'Squat', weightKg: 40, reps: [8, 8] }])

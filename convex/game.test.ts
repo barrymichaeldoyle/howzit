@@ -36,6 +36,16 @@ async function setUp() {
   return { t, asBarry, profileId }
 }
 
+async function planned(asBarry: Awaited<ReturnType<typeof setUp>>['asBarry']) {
+  const range = await asBarry.query(api.plans.range, {
+    from: today,
+    count: 15,
+  })
+  return range
+    .filter((day) => day.plans.length > 0)
+    .map((day) => `${day.day} ${day.plans.length}`)
+}
+
 describe('game.summary', () => {
   it('is null signed out and empty for a new profile', async () => {
     const { t, asBarry } = await setUp()
@@ -217,18 +227,6 @@ describe('plans', () => {
 })
 
 describe('routines', () => {
-  async function planned(
-    asBarry: Awaited<ReturnType<typeof setUp>>['asBarry'],
-  ) {
-    const range = await asBarry.query(api.plans.range, {
-      from: today,
-      count: 15,
-    })
-    return range
-      .filter((day) => day.plans.length > 0)
-      .map((day) => `${day.day} ${day.plans.length}`)
-  }
-
   it('fills two weeks, links an existing plan and tops up later', async () => {
     const { t, asBarry, profileId } = await setUp()
     // Already in the plan for next Friday, as a one-off.

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { activityOf, loggedName, plannedTwin } from './plan'
 
+const plan = (
+  title: string,
+  extra: { kind?: 'workout' | 'meal'; doneAt?: number } = {},
+): { title: string; kind: 'workout' | 'meal'; doneAt?: number } => ({
+  title,
+  kind: 'workout',
+  ...extra,
+})
+
 describe('loggedName', () => {
   it('drops the meal label and the notes', () => {
     expect(
@@ -57,15 +66,6 @@ describe('activityOf', () => {
 })
 
 describe('plannedTwin', () => {
-  const plan = (
-    title: string,
-    extra: { kind?: 'workout' | 'meal'; doneAt?: number } = {},
-  ): { title: string; kind: 'workout' | 'meal'; doneAt?: number } => ({
-    title,
-    kind: 'workout',
-    ...extra,
-  })
-
   it('finds the one open plan of the same kind', () => {
     const run = plan('Run, 4 km easy')
     expect(plannedTwin([run, plan('Gym, full body')], 'Run, 4.2 km')).toBe(run)

@@ -68,22 +68,22 @@ describe('changeText', () => {
   })
 })
 
-describe('gramsAverage', () => {
-  const withFibre = (
-    name: string,
-    fibreG: number | null,
-    logged = true,
-  ): DayTotal => ({
-    day: name,
-    energyKj: 0,
-    proteinG: 0,
-    fibreG,
-    minutes: 0,
-    logged,
-  })
-  const fibre = (one: DayTotal) => one.fibreG
-  const enough = (grams: number) => grams >= 25
+const withFibre = (
+  name: string,
+  fibreG: number | null,
+  logged = true,
+): DayTotal => ({
+  day: name,
+  energyKj: 0,
+  proteinG: 0,
+  fibreG,
+  minutes: 0,
+  logged,
+})
+const fibre = (one: DayTotal) => one.fibreG
+const enough = (grams: number) => grams >= 25
 
+describe('gramsAverage', () => {
   it('averages only the days with a figure', () => {
     expect(
       gramsAverage(

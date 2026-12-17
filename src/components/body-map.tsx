@@ -32,9 +32,8 @@ export function BodyMap({ load, height = 240 }: BodyMapProps) {
   const theme = useTheme()
   const heat = [theme.heatLow, theme.heatMid, theme.heatHigh, theme.heatMax]
   // Sorted in place: the phone has no `toSorted`, and `filter` copies.
-  const lit = MUSCLES.filter((muscle) => (load[muscle] ?? 0) > 0).sort(
-    (a, b) => (load[b] ?? 0) - (load[a] ?? 0),
-  )
+  const lit = MUSCLES.filter((muscle) => (load[muscle] ?? 0) > 0)
+  lit.sort((a, b) => (load[b] ?? 0) - (load[a] ?? 0))
   const fillOf = (part: BodyPart) => {
     if (part.muscle === null) {
       return { fill: theme.textSecondary, opacity: 0.12 }

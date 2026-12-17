@@ -1699,10 +1699,10 @@ function Questions({
               ALCOHOLS.find(({ value }) => value === answers.alcohol),
               SMOKINGS.find(({ value }) => value === answers.smoking),
             ]
-              .map((found, index) =>
+              .map((found, place) =>
                 found === undefined
                   ? null
-                  : `${index === 0 ? 'Drinks' : 'Smokes'}: ${found.label.toLowerCase()}`,
+                  : `${place === 0 ? 'Drinks' : 'Smokes'}: ${found.label.toLowerCase()}`,
               )
               .filter((text) => text !== null)
               .join(', ') || 'Not said',

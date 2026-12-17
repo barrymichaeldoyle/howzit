@@ -128,13 +128,13 @@ export function laterQuestion(
     return null
   }
   // Onboarding used to ask sleep and habits, and marked them asked.
-  const lifestyle = profile.lifestyleAsked === true
+  const askedInOnboarding = profile.lifestyleAsked === true
   const done: Record<Later, boolean> = {
     usual: false,
     moves: profile.moves !== undefined,
-    sleep: lifestyle || profile.sleep !== undefined,
+    sleep: askedInOnboarding || profile.sleep !== undefined,
     habits:
-      lifestyle ||
+      askedInOnboarding ||
       profile.alcohol !== undefined ||
       profile.smoking !== undefined,
   }
@@ -142,11 +142,14 @@ export function laterQuestion(
   return LATER.find((one) => !done[one] && !asked.includes(one)) ?? null
 }
 
+// Their own words, as a sentence to add after a lifestyle answer.
+function own(notes: string | undefined): string {
+  return notes === undefined ? '' : ` In their words: ${notes}`
+}
+
 /** The lifestyle answers as lines for the coach. Empty when none given. */
 export function lifestyleLines(life: LifestyleRead): string[] {
   const lines: string[] = []
-  const own = (notes: string | undefined) =>
-    notes === undefined ? '' : ` In their words: ${notes}`
   if (life.sleep !== undefined || life.sleepNotes !== undefined) {
     const kind = life.sleep === undefined ? '' : ` ${SLEEP_TEXT[life.sleep]}.`
     lines.push(`Sleep:${kind}${own(life.sleepNotes)}`)
@@ -229,15 +232,16 @@ export function aimOf(details: {
   goal: Goal
   focus?: readonly Focus[] | undefined
 }): Aim {
-  const { goal, focus } = details
-  const weight = goal === 'lose' ? 'down' : goal === 'gain' ? 'up' : 'same'
-  if (focus === undefined) {
-    return { weight, muscle: goal === 'gain', event: goal === 'train' }
+  const { goal: aimGoal, focus: aimFocus } = details
+  const weight =
+    aimGoal === 'lose' ? 'down' : aimGoal === 'gain' ? 'up' : 'same'
+  if (aimFocus === undefined) {
+    return { weight, muscle: aimGoal === 'gain', event: aimGoal === 'train' }
   }
   return {
     weight,
-    muscle: focus.includes('muscle'),
-    event: focus.includes('event') || goal === 'train',
+    muscle: aimFocus.includes('muscle'),
+    event: aimFocus.includes('event') || aimGoal === 'train',
   }
 }
 
@@ -349,13 +353,13 @@ export function suggestWeightGoal(
     minKg: Math.ceil(HEALTHY_BMI.min * metres * metres),
     maxKg: Math.floor(maxBmi * metres * metres),
   }
-  const goal =
+  const suggested =
     details.weightKg < range.minKg
       ? 'gain'
       : details.weightKg > range.maxKg
         ? 'lose'
         : 'maintain'
-  return { goal, range }
+  return { goal: suggested, range }
 }
 
 /** Below the usual healthy range for their height. */

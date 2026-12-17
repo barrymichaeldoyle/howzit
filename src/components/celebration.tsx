@@ -113,8 +113,9 @@ export function Celebration() {
 
   const days = game?.days.total
   const earned = game?.badges.filter((badge) => badge.earned)
-  const earnedKey = earned?.map((badge) => badge.id).join(',')
 
+  // Runs again whenever the game updates, but only a change in days or in
+  // which badges are earned adds a cheer: each run compares with the last.
   useEffect(() => {
     if (days === undefined || earned === undefined) {
       return
@@ -154,9 +155,7 @@ export function Celebration() {
       // oxlint-disable-next-line react/set-state-in-effect
       setQueue((current) => [...current, ...cheers].slice(0, MAX_QUEUE))
     }
-    // `earnedKey` stands in for `earned`, which is a new array every render.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
-  }, [days, earnedKey])
+  }, [days, earned])
 
   const showing = queue[0]
   const showingKey = showing?.key

@@ -326,8 +326,7 @@ export default function GymScreen() {
 
             {exercise.sets.map((set, setIndex) => (
               <View
-                // Sets are only ever added to the end, so the place is stable.
-                key={String(setIndex)}
+                key={set.id}
                 style={[styles.set, { borderTopColor: theme.separator }]}
               >
                 <ThemedText themeColor="textSecondary" style={styles.setName}>
@@ -377,7 +376,11 @@ export default function GymScreen() {
                   ...one,
                   sets: [
                     ...one.sets,
-                    { reps: one.sets.at(-1)?.reps ?? 10, done: false },
+                    {
+                      id: one.sets.length,
+                      reps: one.sets.at(-1)?.reps ?? 10,
+                      done: false,
+                    },
                   ],
                 }))
               }

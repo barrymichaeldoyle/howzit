@@ -3,9 +3,9 @@ import Constants from 'expo-constants'
 import * as Notifications from 'expo-notifications'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useEffect } from 'react'
-import { Platform } from 'react-native'
+import { AppState, Platform } from 'react-native'
 import { api } from '@/convex/_generated/api'
-import { mondayOf } from '@/convex/lib/day'
+import { localDay, mondayOf } from '@/convex/lib/day'
 import type { Reminders } from '@/convex/lib/person'
 import { useWeights } from '@/hooks/use-day'
 import { useGame } from '@/hooks/use-game'
@@ -218,7 +218,6 @@ async function pushToken(): Promise<string | null> {
  * have run out.
  */
 export function usePushRegistration() {
-  const today = useToday()
   const profile = useProfile()
   const register = useMutation(api.push.register)
   // Coach replies need the token too, so any signed-in person with
@@ -229,19 +228,37 @@ export function usePushRegistration() {
     if (!allowed) {
       return
     }
-    void (async () => {
-      const token = await pushToken()
-      if (token !== null) {
-        await register({
-          token,
-          utcOffsetMinutes: -new Date().getTimezoneOffset(),
-          replies: true,
-        }).catch(() => {
-          // Not worth an error screen. The next open tries again.
-        })
+    // Registers now, then again the first time the app comes back on a new
+    // day, the way `useToday` moves on. The server reads `seenAt` to tell
+    // who has been away, and the offset can change with daylight saving.
+    let registeredFor: string | null = null
+    const registerToday = () => {
+      const day = localDay(new Date())
+      if (day === registeredFor) {
+        return
       }
-    })()
-  }, [allowed, today, register])
+      registeredFor = day
+      void (async () => {
+        const token = await pushToken()
+        if (token !== null) {
+          await register({
+            token,
+            utcOffsetMinutes: -new Date().getTimezoneOffset(),
+            replies: true,
+          }).catch(() => {
+            // Not worth an error screen. The next open tries again.
+          })
+        }
+      })()
+    }
+    registerToday()
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        registerToday()
+      }
+    })
+    return () => subscription.remove()
+  }, [allowed, register])
 }
 
 /** Call before signing out, so this phone stops getting their pushes. */

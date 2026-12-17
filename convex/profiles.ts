@@ -208,6 +208,12 @@ function kept(texts: { notes?: string; moves?: string }) {
   ) as { notes?: string | undefined; moves?: string | undefined }
 }
 
+/** Notes on a lifestyle answer, cleaned, and absent when empty. */
+function lifestyleNotes(raw: string | undefined) {
+  const notes = cleanNotes(raw)
+  return notes === '' ? undefined : notes
+}
+
 /**
  * The sleep and habit answers as a patch. A missing answer clears the
  * field, so sending the whole set replaces what was there.
@@ -216,16 +222,12 @@ function lifestylePatch(life: Lifestyle | undefined) {
   if (life === undefined) {
     return {}
   }
-  const text = (raw: string | undefined) => {
-    const notes = cleanNotes(raw)
-    return notes === '' ? undefined : notes
-  }
   return {
     sleep: life.sleep,
-    sleepNotes: text(life.sleepNotes),
+    sleepNotes: lifestyleNotes(life.sleepNotes),
     alcohol: life.alcohol,
     smoking: life.smoking,
-    habitNotes: text(life.habitNotes),
+    habitNotes: lifestyleNotes(life.habitNotes),
     // Skipping every question still counts as having been asked.
     lifestyleAsked: true,
   }

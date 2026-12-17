@@ -15,13 +15,20 @@ import {
 // The server refuses a larger batch. The newest sessions matter most.
 const MAX_WORKOUTS = 150
 
+type HealthDay = Awaited<ReturnType<typeof readHealthDay>>
+
 /** Everything Apple Health holds for the last `count` days, today included. */
 async function readBatch(today: string, count: number) {
   const from = shiftDay(today, 1 - count)
-  const days = []
-  for (let back = count - 1; back >= 0; back -= 1) {
-    days.push(await readHealthDay(shiftDay(today, -back)))
-  }
+  // One day at a time, oldest first. A backfill is four weeks of days, each
+  // several HealthKit queries, and reading them all at once would put every
+  // query in flight together. A failed day also stops the rest unread.
+  const days = await Array.from({ length: count }, (_, index) =>
+    shiftDay(from, index),
+  ).reduce<Promise<HealthDay[]>>(
+    async (read, day) => [...(await read), await readHealthDay(day)],
+    Promise.resolve([]),
+  )
   return {
     days,
     workouts: (await readHealthWorkouts(from)).slice(-MAX_WORKOUTS),

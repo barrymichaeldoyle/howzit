@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { plannedMeals, watchText } from './glance'
 
+const meal = (title: string, energyKj: number, proteinG: number) => ({
+  kind: 'meal' as const,
+  title,
+  energyKj,
+  proteinG,
+})
+
 describe('watchText', () => {
   it('turns list markers into bullets and drops quote and bold markers', () => {
     expect(
@@ -16,13 +23,6 @@ describe('watchText', () => {
 })
 
 describe('plannedMeals', () => {
-  const meal = (title: string, energyKj: number, proteinG: number) => ({
-    kind: 'meal' as const,
-    title,
-    energyKj,
-    proteinG,
-  })
-
   it('is null with no open meals', () => {
     expect(plannedMeals([])).toBeNull()
     expect(plannedMeals([{ ...meal('Lunch', 2000, 30), doneAt: 1 }])).toBeNull()

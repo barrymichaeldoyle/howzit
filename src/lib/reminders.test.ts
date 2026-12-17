@@ -15,6 +15,11 @@ const input = (over: Partial<ReminderInput> = {}): ReminderInput => ({
   ...over,
 })
 
+const recap = (loggedThisWeek: boolean) =>
+  planReminders(
+    input({ reminders: { ...none, log: true }, loggedThisWeek }),
+  ).filter((reminder) => reminder.title === 'Your week in numbers')
+
 describe('planReminders', () => {
   it('queues nothing when everything is off', () => {
     expect(planReminders(input({ lastWeighIn: '2026-12-01' }))).toEqual([])
@@ -97,10 +102,6 @@ describe('planReminders', () => {
   })
 
   it('announces the recap on Monday morning after a week with a log', () => {
-    const recap = (loggedThisWeek: boolean) =>
-      planReminders(
-        input({ reminders: { ...none, log: true }, loggedThisWeek }),
-      ).filter((reminder) => reminder.title === 'Your week in numbers')
     expect(recap(false)).toEqual([])
     expect(recap(true).map((reminder) => reminder.at)).toEqual([
       at('2026-12-14', '08:00'),

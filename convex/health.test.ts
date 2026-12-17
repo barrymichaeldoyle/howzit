@@ -22,6 +22,9 @@ async function setUp() {
   return { t, asBarry, profileId }
 }
 
+const workoutsOn = (t: ReturnType<typeof convexTest>) =>
+  t.run((ctx) => ctx.db.query('workouts').collect())
+
 beforeEach(() => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date(`${today}T10:00:00Z`))
@@ -183,9 +186,6 @@ describe('health.sync, more than one session in a day', () => {
   const second = { ...run, id: 'HK-RUN-2', day: today }
   const first = { ...run, id: 'HK-RUN-0', day: today }
   const days = [{ day: today }]
-  const workoutsOn = (t: ReturnType<typeof convexTest>) =>
-    t.run((ctx) => ctx.db.query('workouts').collect())
-
   it('keeps a second workout that arrives in a later sync', async () => {
     const { t, asBarry } = await setUp()
     await asBarry.mutation(api.health.sync, { days, workouts: [first] })

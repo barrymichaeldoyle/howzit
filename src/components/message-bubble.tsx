@@ -10,6 +10,7 @@ import { reactionOf } from '@/convex/lib/chat'
 import { useSnug } from '@/hooks/use-snug'
 import { useTheme } from '@/hooks/use-theme'
 import { keepUnits } from '@/lib/format'
+import { keyedByContent } from '@/lib/keys'
 import { replyParagraphs, standsAlone, type ReplyLine } from '@/lib/reply'
 
 type MessageBubbleProps = {
@@ -193,24 +194,24 @@ function LineWords({ line }: { line: ReplyLine }) {
   return (
     <>
       {line.lead !== null && <Text style={styles.lead}>{line.lead}</Text>}
-      {line.spans.map((span, place) =>
-        span.bold || span.tone !== undefined ? (
-          // oxlint-disable-next-line react/no-array-index-key
-          <Text
-            key={place}
-            style={[
-              span.bold && styles.lead,
-              span.tone !== undefined && {
-                color: theme[`${span.tone}Ink`],
-                fontWeight: 600,
-              },
-            ]}
-          >
-            {span.text}
-          </Text>
-        ) : (
-          span.text
-        ),
+      {keyedByContent(line.spans, (span) => span.text).map(
+        ({ item: span, key }) =>
+          span.bold || span.tone !== undefined ? (
+            <Text
+              key={key}
+              style={[
+                span.bold && styles.lead,
+                span.tone !== undefined && {
+                  color: theme[`${span.tone}Ink`],
+                  fontWeight: 600,
+                },
+              ]}
+            >
+              {span.text}
+            </Text>
+          ) : (
+            span.text
+          ),
       )}
     </>
   )

@@ -475,6 +475,50 @@ function workoutDetail(
   ].join(', ')
 }
 
+// Navigation calls headerRight as a plain function, so this builds one per
+// render from the screen's state rather than defining a component inline.
+function dayArrows({
+  keyboardVisible,
+  back,
+  setBack,
+  color,
+}: {
+  keyboardVisible: boolean
+  back: number
+  setBack: (back: number) => void
+  color: string
+}) {
+  return () =>
+    // While typing, the day arrows give way to a way out of the
+    // keyboard.
+    keyboardVisible ? (
+      <HideKeyboard />
+    ) : (
+      <View style={styles.arrows}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Previous day"
+          onPress={() => setBack(back + 1)}
+          hitSlop={8}
+          style={styles.arrow}
+        >
+          <Icon name="back" color={color} size={22} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Next day"
+          accessibilityState={{ disabled: back === -DAYS_AHEAD }}
+          disabled={back === -DAYS_AHEAD}
+          onPress={() => setBack(back - 1)}
+          hitSlop={8}
+          style={[styles.arrow, back === -DAYS_AHEAD && styles.dimmed]}
+        >
+          <Icon name="forward" color={color} size={22} />
+        </Pressable>
+      </View>
+    )
+}
+
 export default function TodayScreen() {
   const theme = useTheme()
   const router = useRouter()
@@ -601,35 +645,12 @@ export default function TodayScreen() {
                 : back === -1
                   ? 'Tomorrow'
                   : dayLabel(shown),
-          headerRight: () =>
-            // While typing, the day arrows give way to a way out of the
-            // keyboard.
-            keyboardVisible ? (
-              <HideKeyboard />
-            ) : (
-              <View style={styles.arrows}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Previous day"
-                  onPress={() => setBack(back + 1)}
-                  hitSlop={8}
-                  style={styles.arrow}
-                >
-                  <Icon name="back" color={theme.text} size={22} />
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Next day"
-                  accessibilityState={{ disabled: back === -DAYS_AHEAD }}
-                  disabled={back === -DAYS_AHEAD}
-                  onPress={() => setBack(back - 1)}
-                  hitSlop={8}
-                  style={[styles.arrow, back === -DAYS_AHEAD && styles.dimmed]}
-                >
-                  <Icon name="forward" color={theme.text} size={22} />
-                </Pressable>
-              </View>
-            ),
+          headerRight: dayArrows({
+            keyboardVisible,
+            back,
+            setBack,
+            color: theme.text,
+          }),
         }}
       />
       {Math.abs(back) <= 1 && (

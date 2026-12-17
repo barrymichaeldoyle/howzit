@@ -236,11 +236,11 @@ const PAST_REPLY_CHARACTERS = 500
  * cut short: what it saved is in <context>, and resending all of it on
  * every message is most of what a long chat costs.
  */
-export function pastReply(text: string, age: number): string {
-  if (age <= RECENT_MESSAGES || text.length <= PAST_REPLY_CHARACTERS) {
-    return text
+export function pastReply(reply: string, age: number): string {
+  if (age <= RECENT_MESSAGES || reply.length <= PAST_REPLY_CHARACTERS) {
+    return reply
   }
-  return `${text.slice(0, PAST_REPLY_CHARACTERS).trimEnd()} (cut short)`
+  return `${reply.slice(0, PAST_REPLY_CHARACTERS).trimEnd()} (cut short)`
 }
 
 /**
@@ -248,8 +248,8 @@ export function pastReply(text: string, age: number): string {
  * eggs and toast" from Sunday reads as today's breakfast, and the coach
  * logs it again when today's log does not show it.
  */
-export function sentOn(day: string, today: string): string {
-  return day === today ? '' : `(Sent ${day}.) `
+export function sentOn(sentDay: string, today: string): string {
+  return sentDay === today ? '' : `(Sent ${sentDay}.) `
 }
 
 const PREAMBLE_CHARACTERS = 200
@@ -258,8 +258,8 @@ const PREAMBLE_CHARACTERS = 200
 // which the last part is taken to say it again.
 const REPEATED_WORDS = 0.6
 
-function wordsOf(text: string): Set<string> {
-  return new Set(text.toLowerCase().match(/[a-z0-9]+/g) ?? [])
+function wordsOf(passage: string): Set<string> {
+  return new Set(passage.toLowerCase().match(/[a-z0-9]+/g) ?? [])
 }
 
 /** Whether `later` says most of what `earlier` says, in about its words. */
@@ -288,7 +288,7 @@ function repeats(earlier: string, later: string): boolean {
 export function wholeReply(beforeTools: string[], last: string): string {
   return [
     ...beforeTools.filter(
-      (text) => text.length >= PREAMBLE_CHARACTERS && !repeats(text, last),
+      (part) => part.length >= PREAMBLE_CHARACTERS && !repeats(part, last),
     ),
     last,
   ].join('\n\n')
@@ -334,8 +334,8 @@ const NOT_SAVED =
  * Whether a reply tells the person something was saved. Questions and
  * sentences with a negation or a condition do not count.
  */
-export function claimsSaved(text: string): boolean {
-  return text
+export function claimsSaved(reply: string): boolean {
+  return reply
     .split(/(?<=[.!?\n])/)
     .map((sentence) => sentence.trim())
     .filter((sentence) => sentence !== '' && !sentence.endsWith('?'))

@@ -35,16 +35,18 @@ async function fetchLatest(): Promise<boolean> {
 export function UpdateGate() {
   const theme = useTheme()
   const { needed, storeUrl } = useRelease()
-  const [attempt, setAttempt] = useState(0)
   const [state, setState] = useState<'fetching' | 'failed' | 'none'>('fetching')
 
+  // Runs whenever the gate is fetching: on first show, and again when
+  // "Try again" puts it back to fetching after a failure.
   useEffect(() => {
-    if (needed !== 'bundle') {
+    if (needed !== 'bundle' || state !== 'fetching') {
       return
     }
     let stale = false
-    fetchLatest()
-      .then(async (found) => {
+    const fetchAndRestart = async () => {
+      try {
+        const found = await fetchLatest()
         if (stale) {
           return
         }
@@ -53,16 +55,17 @@ export function UpdateGate() {
         } else {
           setState('none')
         }
-      })
-      .catch(() => {
+      } catch {
         if (!stale) {
           setState('failed')
         }
-      })
+      }
+    }
+    void fetchAndRestart()
     return () => {
       stale = true
     }
-  }, [needed, attempt])
+  }, [needed, state])
 
   if (needed === 'none') {
     return null
@@ -96,13 +99,7 @@ export function UpdateGate() {
               Howzit could not download the latest version. Check your
               connection and try again.
             </ThemedText>
-            <Button
-              label="Try again"
-              onPress={() => {
-                setState('fetching')
-                setAttempt((count) => count + 1)
-              }}
-            />
+            <Button label="Try again" onPress={() => setState('fetching')} />
           </>
         ) : (
           <>

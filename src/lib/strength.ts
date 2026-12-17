@@ -118,14 +118,16 @@ export function weekMuscles(lifts: LiftRow[], today: string): WeekMuscles {
       counts.set(muscle, (counts.get(muscle) ?? 0) + sets)
     }
   }
+  const busiest = MUSCLES.flatMap((muscle) => {
+    const count = counts.get(muscle) ?? 0
+    return count > 0 ? [{ muscle, sets: count }] : []
+  })
+  // Sorted in place: the phone's JavaScript engine has no `toSorted`, and
+  // `flatMap` has already made a copy.
+  busiest.sort((a, b) => b.sets - a.sets)
   return {
     load: muscleLoad(items),
-    // Sorted in place: the phone's JavaScript engine has no `toSorted`,
-    // and `flatMap` has already made a copy.
-    sets: MUSCLES.flatMap((muscle) => {
-      const sets = counts.get(muscle) ?? 0
-      return sets > 0 ? [{ muscle, sets }] : []
-    }).sort((a, b) => b.sets - a.sets),
+    sets: busiest,
     totalSets: recent.reduce((sum, lift) => sum + lift.reps.length, 0),
     days: new Set(recent.map((lift) => lift.day)).size,
   }

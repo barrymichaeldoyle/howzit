@@ -11,6 +11,7 @@ import type { SleepKind } from '@/convex/lib/person'
 import { useMessages } from '@/hooks/use-coach'
 import { useTheme } from '@/hooks/use-theme'
 import { sentenceLines } from '@/lib/format'
+import { keyedByContent } from '@/lib/keys'
 import { previewSpans } from '@/lib/reply'
 
 type CoachNoteProps = {
@@ -93,12 +94,13 @@ export function CoachNote({
                     sleep,
                   }),
                 )
-              : previewSpans(reply.text).map((span, index) =>
+              : keyedByContent(
+                  previewSpans(reply.text),
+                  (span) => span.text,
+                ).map(({ item: span, key }) =>
                   span.bold || span.tone !== undefined ? (
-                    // Pieces of one fixed string, so the index is stable.
-                    // oxlint-disable-next-line react/no-array-index-key
                     <ThemedText
-                      key={index}
+                      key={key}
                       style={[
                         span.bold && styles.bold,
                         span.tone !== undefined && {

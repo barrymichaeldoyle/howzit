@@ -59,11 +59,11 @@ export function nudgeDue(input: NudgeInput): boolean {
   return NUDGE_DAYS.includes(today - localDayNumber(seenAt, utcOffsetMinutes))
 }
 
-export function nudgeCopy(name: string | undefined, daysAway: number) {
+export function nudgeCopy(name: string | undefined, daysSinceSeen: number) {
   return {
     title: name === undefined ? 'Howzit?' : `Howzit, ${name}?`,
     body:
-      daysAway <= 7
+      daysSinceSeen <= 7
         ? 'It has been a week. Tell the coach what you ate today and carry on from here.'
         : 'It has been a while. One message to the coach is enough to start again.',
   }

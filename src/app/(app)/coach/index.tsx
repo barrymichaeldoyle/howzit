@@ -44,6 +44,12 @@ function Welcome() {
   )
 }
 
+// Navigation calls headerRight as a plain function, so this builds one per
+// render rather than defining a component inline.
+function hideKeyboardButton(keyboardVisible: boolean) {
+  return () => (keyboardVisible ? <HideKeyboard /> : null)
+}
+
 export default function CoachScreen() {
   const theme = useTheme()
   useCoachOnScreen()
@@ -119,7 +125,7 @@ export default function CoachScreen() {
     >
       <Stack.Screen
         options={{
-          headerRight: () => (keyboardVisible ? <HideKeyboard /> : null),
+          headerRight: hideKeyboardButton(keyboardVisible),
         }}
       />
       <KeyboardAvoidingView

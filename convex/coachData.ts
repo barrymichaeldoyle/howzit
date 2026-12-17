@@ -429,6 +429,18 @@ const MAX_CARD_ENTRIES = 20
 
 type CardField = 'logged' | 'workouts' | 'plans' | 'weights'
 
+// A card's ids with one more on the end, or null when it is already there
+// or the card is full, so the reply is left unpatched.
+function add<Table extends 'entries' | 'workouts' | 'plans' | 'weights'>(
+  before: Id<Table>[] | undefined,
+  id: Id<Table>,
+): Id<Table>[] | null {
+  return before?.includes(id) === true ||
+    (before?.length ?? 0) >= MAX_CARD_ENTRIES
+    ? null
+    : [...(before ?? []), id]
+}
+
 /**
  * Notes on a reply that it saved something, for the card under it. Ids
  * are kept as written, so one field per table keeps them typed.
@@ -446,13 +458,6 @@ async function noteSaved(
   if (reply === null) {
     return
   }
-  const add = <Table extends 'entries' | 'workouts' | 'plans' | 'weights'>(
-    before: Id<Table>[] | undefined,
-    id: Id<Table>,
-  ): Id<Table>[] | null =>
-    before?.includes(id) === true || (before?.length ?? 0) >= MAX_CARD_ENTRIES
-      ? null
-      : [...(before ?? []), id]
   let patch: Partial<Pick<Doc<'messages'>, CardField>> | null = null
   switch (saved.field) {
     case 'logged': {

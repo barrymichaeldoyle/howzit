@@ -23,6 +23,27 @@ const day = (over: Partial<DayStat> = {}): DayStat => ({
   ...over,
 })
 
+// Mondays: 30 November, 7, 14 and 21 December 2026.
+const week = (monday: string, days: number) =>
+  Array.from({ length: days }, (_, offset) => {
+    const date = new Date(`${monday}T00:00:00Z`)
+    date.setUTCDate(date.getUTCDate() + offset)
+    return day({ day: date.toISOString().slice(0, 10) })
+  })
+
+const recapDay = (date: string, extra: Partial<DayStat> = {}): DayStat => ({
+  day: date,
+  energyKj: 8000,
+  proteinG: 130,
+  entries: 2,
+  workouts: 0,
+  minutes: 0,
+  weighed: false,
+  targetEnergyKj: 8000,
+  targetProteinG: 130,
+  ...extra,
+})
+
 describe('dayWins', () => {
   it('gives every food win on a day that hits the targets', () => {
     expect(dayWins(day())).toEqual({
@@ -132,14 +153,6 @@ describe('badges', () => {
 })
 
 describe('steady weeks', () => {
-  // Mondays: 30 November, 7, 14 and 21 December 2026.
-  const week = (monday: string, days: number) =>
-    Array.from({ length: days }, (_, offset) => {
-      const date = new Date(`${monday}T00:00:00Z`)
-      date.setUTCDate(date.getUTCDate() + offset)
-      return day({ day: date.toISOString().slice(0, 10) })
-    })
-
   it('counts a week with food logged on five days, and not one with four', () => {
     const stats = [...week('2026-11-30', 5), ...week('2026-12-07', 4)]
     expect(countsOf(stats, 0).steadyWeeks).toBe(1)
@@ -191,29 +204,16 @@ describe('earnedDays', () => {
 })
 
 describe('weekRecap', () => {
-  const day = (date: string, extra: Partial<DayStat> = {}): DayStat => ({
-    day: date,
-    energyKj: 8000,
-    proteinG: 130,
-    entries: 2,
-    workouts: 0,
-    minutes: 0,
-    weighed: false,
-    targetEnergyKj: 8000,
-    targetProteinG: 130,
-    ...extra,
-  })
-
   it('covers the last full Monday to Sunday week', () => {
     // 2026-12-16 is a Wednesday. The week before runs 7 to 13 December.
     const recap = weekRecap(
       [
-        day('2026-12-14'),
-        day('2026-12-13', { workouts: 1 }),
-        day('2026-12-08', { proteinG: 60 }),
-        day('2026-12-07'),
-        day('2026-12-06'),
-        day('2026-11-29'),
+        recapDay('2026-12-14'),
+        recapDay('2026-12-13', { workouts: 1 }),
+        recapDay('2026-12-08', { proteinG: 60 }),
+        recapDay('2026-12-07'),
+        recapDay('2026-12-06'),
+        recapDay('2026-11-29'),
       ],
       '2026-12-16',
     )
@@ -229,10 +229,12 @@ describe('weekRecap', () => {
   })
 
   it('on a Monday looks at the week that just ended', () => {
-    expect(weekRecap([day('2026-12-13')], '2026-12-14')?.to).toBe('2026-12-13')
+    expect(weekRecap([recapDay('2026-12-13')], '2026-12-14')?.to).toBe(
+      '2026-12-13',
+    )
   })
 
   it('is null for a week with nothing in it', () => {
-    expect(weekRecap([day('2026-12-14')], '2026-12-16')).toBeNull()
+    expect(weekRecap([recapDay('2026-12-14')], '2026-12-16')).toBeNull()
   })
 })
