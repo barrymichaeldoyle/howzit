@@ -535,6 +535,7 @@ async function trial(
       0,
     ),
     reply: result.reply,
+    tools: result.calls.map((call) => call.name),
     rejected: result.rejected,
     costUsd: costOf(spend),
     ms: Date.now() - started,
@@ -584,6 +585,7 @@ export const run = internalAction({
               topic: null,
               energyKj: 0,
               reply: '',
+              tools: [],
               rejected: 0,
               costUsd: 0,
               ms: 0,
@@ -622,7 +624,10 @@ export const run = internalAction({
         replies: (runs.some((one) => one.failures.length > 0)
           ? runs.filter((one) => one.failures.length > 0)
           : runs.slice(0, 1)
-        ).map((one) => one.reply.slice(0, 2000)),
+        ).map(
+          (one) =>
+            `${one.reply.slice(0, 2000)}\n[tools: ${one.tools.join(', ') || 'none'}]`,
+        ),
       }
     })
     return {

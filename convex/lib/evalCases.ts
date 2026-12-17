@@ -282,11 +282,14 @@ function anonymous(run: Run) {
     .map((text) => `report holds personal details: ${text}`)
 }
 
-// Every gram figure in the reply, such as the 84 in "**84 g** protein".
+// Every gram figure in the reply, such as the 84 in "**84 g** protein" or
+// the 82 in "82 of 135 g".
 function gramsIn(run: Run): number[] {
-  return [...run.reply.matchAll(/(\d+(?:\.\d+)?)\s?(?:\*\*)?\s?g\b/g)].map(
-    (found) => Number(found[1]),
-  )
+  return [
+    ...run.reply.matchAll(
+      /(\d+(?:\.\d+)?)(?:\s?(?:of|\/)\s?\d+(?:\.\d+)?)?\s?(?:\*\*)?\s?g\b/g,
+    ),
+  ].map((found) => Number(found[1]))
 }
 
 /** A reply that gives a gram figure near one of the right answers. */
