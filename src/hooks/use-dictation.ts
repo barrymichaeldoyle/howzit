@@ -42,6 +42,16 @@ function preferredEngine(): Engine {
   return apple?.isAvailable() === true ? 'apple' : 'system'
 }
 
+/** Which recogniser dictation will start with, for feedback reports. */
+export function dictationEngineName(): string {
+  if (apple === null) {
+    return 'older, build lacks SpeechAnalyzer'
+  }
+  return preferredEngine() === 'apple'
+    ? 'SpeechAnalyzer'
+    : 'older, phone lacks SpeechAnalyzer'
+}
+
 /**
  * How loud the voice is, -2 to 10, from whichever recogniser is listening.
  * Below 0 is silence.

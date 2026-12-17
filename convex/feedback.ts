@@ -53,7 +53,7 @@ export const send = mutation({
       kind: args.kind,
       text: args.text.trim(),
       ...(args.replyTo === undefined ? {} : { replyTo: args.replyTo }),
-      ...(args.app === undefined ? {} : { app: args.app.slice(0, 80) }),
+      ...(args.app === undefined ? {} : { app: args.app.slice(0, 160) }),
     })
     await ctx.scheduler.runAfter(0, internal.feedback.deliver, { id })
     return null

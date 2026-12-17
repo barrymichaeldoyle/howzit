@@ -16,6 +16,7 @@ import { Screen } from '@/components/screen'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
 import type { FeedbackKind } from '@/convex/lib/feedback'
+import { dictationEngineName } from '@/hooks/use-dictation'
 import { useSendFeedback } from '@/hooks/use-feedback'
 import { useTheme } from '@/hooks/use-theme'
 import { problemText } from '@/lib/problem'
@@ -42,7 +43,7 @@ function appDetails(): string {
   const version = Application.nativeApplicationVersion ?? '?'
   const build = Application.nativeBuildVersion ?? '?'
   const system = Platform.OS === 'ios' ? 'iOS' : Platform.OS
-  return `${version} (${build}), ${system} ${String(Platform.Version)}`
+  return `${version} (${build}), ${system} ${String(Platform.Version)}, dictation: ${dictationEngineName()}`
 }
 
 /**
@@ -188,6 +189,12 @@ export default function FeedbackScreen() {
             />
           </View>
         )}
+
+        {/* Sent with the message too, so a report says which build and
+            which dictation the phone was on. */}
+        <ThemedText type="small" themeColor="textSecondary" selectable>
+          {`Sent with it: Howzit ${appDetails()}`}
+        </ThemedText>
 
         {error !== null && (
           <ThemedText
