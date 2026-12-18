@@ -25,7 +25,7 @@ import { Icon } from '@/components/icon'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
 import type { Id } from '@/convex/_generated/dataModel'
-import { EXERCISES } from '@/convex/lib/exercises'
+import { EXERCISES, exerciseFor } from '@/convex/lib/exercises'
 import { liftWeight, toKg, type WeightUnit } from '@/convex/lib/weight'
 import { useKeyboardVisible } from '@/hooks/use-keyboard-visible'
 import { useRemoveWorkout } from '@/hooks/use-log'
@@ -1133,34 +1133,69 @@ function CardHead({
   last: string | null
 }) {
   const theme = useTheme()
+  // Open in the card, so checking form mid-set never leaves the workout.
+  const [open, setOpen] = useState(false)
+  const cues = exerciseFor(name)?.cues ?? []
+  const more = () => {
+    Keyboard.dismiss()
+    router.push({ pathname: '/exercise', params: { name } })
+  }
   return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityHint="Shows how to do it and your past sets"
-      onPress={() => {
-        Keyboard.dismiss()
-        router.push({ pathname: '/exercise', params: { name } })
-      }}
-      style={styles.cardHead}
-    >
-      <View style={styles.cardTitle}>
-        <ThemedText type="heading">{name}</ThemedText>
-        {plan !== '' && (
-          <ThemedText type="small" themeColor="training">
-            {plan}
-          </ThemedText>
-        )}
-        {last !== null && (
-          <ThemedText type="small" themeColor="textSecondary">
-            Last time {last}
-          </ThemedText>
-        )}
+    <View style={styles.cardHeadWrap}>
+      <View style={styles.cardHead}>
+        <View style={styles.cardTitle}>
+          <ThemedText type="heading">{name}</ThemedText>
+          {plan !== '' && (
+            <ThemedText type="small" themeColor="training">
+              {plan}
+            </ThemedText>
+          )}
+          {last !== null && (
+            <ThemedText type="small" themeColor="textSecondary">
+              Last time {last}
+            </ThemedText>
+          )}
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`How to do ${name}`}
+          accessibilityState={{ expanded: cues.length > 0 && open }}
+          hitSlop={8}
+          onPress={() => (cues.length === 0 ? more() : setOpen(!open))}
+          style={[styles.how, { backgroundColor: theme.raised }]}
+        >
+          <ThemedText type="small">How to</ThemedText>
+          <View
+            style={
+              cues.length > 0 && {
+                transform: [{ rotate: open ? '-90deg' : '90deg' }],
+              }
+            }
+          >
+            <Icon name="forward" color={theme.textSecondary} size={12} />
+          </View>
+        </Pressable>
       </View>
-      <View style={[styles.how, { backgroundColor: theme.raised }]}>
-        <ThemedText type="small">How to</ThemedText>
-        <Icon name="forward" color={theme.textSecondary} size={12} />
-      </View>
-    </Pressable>
+      {open && cues.length > 0 && (
+        <View style={styles.cues}>
+          {cues.map((cue) => (
+            <View key={cue} style={styles.cue}>
+              <View
+                style={[styles.cueDot, { backgroundColor: theme.training }]}
+              />
+              <ThemedText type="small" style={styles.cueText}>
+                {cue}
+              </ThemedText>
+            </View>
+          ))}
+          <Pressable accessibilityRole="link" onPress={more} hitSlop={8}>
+            <ThemedText type="small" themeColor="training">
+              Muscles worked and your past sets
+            </ThemedText>
+          </Pressable>
+        </View>
+      )}
+    </View>
   )
 }
 
@@ -1342,6 +1377,11 @@ function AddExercise({
 }
 
 const styles = StyleSheet.create({
+  cardHeadWrap: { gap: Spacing.two },
+  cues: { gap: Spacing.one + 2 },
+  cue: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
+  cueDot: { width: 6, height: 6, borderRadius: 3, marginTop: 6 },
+  cueText: { flex: 1 },
   allDone: { gap: Spacing.two, alignItems: 'stretch' },
   fill: { flex: 1 },
   gone: { padding: Spacing.five, gap: Spacing.four },
