@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { spendReport, spendText, worthAlerting } from './spend'
+import {
+  monthText,
+  MONTH_ALERT_USD,
+  spendReport,
+  spendText,
+  worthAlerting,
+} from './spend'
 
 describe('spendReport', () => {
   it('adds the credit tax and skips replies with no cost', () => {
@@ -38,5 +44,21 @@ describe('spendReport', () => {
     expect(report.standouts).toEqual([])
     expect(worthAlerting(report)).toBe(true)
     expect(spendText(report)).toContain('above the $20.00 a day')
+  })
+})
+
+describe('monthText', () => {
+  it('names who cost more than a month of Plus, with their plan', () => {
+    const report = spendReport(
+      [
+        // 30 cents a day never trips the daily dollar, but adds up.
+        ...Array.from({ length: 30 }, () => ({ profileId: 'a', costUsd: 0.3 })),
+        { profileId: 'b', costUsd: 1 },
+      ],
+      MONTH_ALERT_USD,
+    )
+    expect(report.standouts.map((person) => person.profileId)).toEqual(['a'])
+    const text = monthText(report, new Map([['a', 'plus']]))
+    expect(text).toContain('- a (plus): $10.35 over 30 replies')
   })
 })

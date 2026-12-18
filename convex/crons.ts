@@ -20,4 +20,13 @@ crons.cron('email gap reports', '0 5 * * 1', internal.gaps.sendDigest, {})
 // person's, was out of line.
 crons.cron('check AI spend', '0 4 * * *', internal.spend.check, {})
 
+// Monday, after the daily check: anyone who cost more over 30 days than a
+// month of Plus brings in.
+crons.cron(
+  'check AI spend per person over a month',
+  '30 4 * * 1',
+  internal.spend.checkMonth,
+  {},
+)
+
 export default crons
