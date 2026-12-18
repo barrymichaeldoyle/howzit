@@ -54,6 +54,7 @@ import {
   savedLift,
   typedNumber,
   withoutLastSet,
+  withoutSet,
   withReps,
   withSet,
   withWeight,
@@ -709,6 +710,15 @@ export default function GymScreen() {
               onTick={(setId) => tick(index, setId)}
               onMore={() => updateSets(index, withSet)}
               onFewer={() => updateSets(index, withoutLastSet)}
+              onDropSet={(setId) => {
+                const wasDone =
+                  item.sets.find((one) => one.id === setId)?.done === true
+                const next = updateSets(index, (one) => withoutSet(one, setId))
+                // A done set was saved, so the saved lift loses it too.
+                if (next !== null && wasDone) {
+                  save(next)
+                }
+              }}
               onHold={(setId) => startHold(index, setId)}
               holding={
                 hold !== null && hold.index === index ? hold.setId : null
@@ -903,6 +913,8 @@ type SetsCardProps = {
   onTick: (setId: number) => void
   onMore: () => void
   onFewer: () => void
+  // Takes out one set, after asking.
+  onDropSet: (setId: number) => void
   onHold: (setId: number) => void
   // The set being timed, if one in this exercise is.
   holding: number | null
@@ -920,6 +932,7 @@ function SetsCard({
   onTick,
   onMore,
   onFewer,
+  onDropSet,
   onHold,
   holding,
   onRemove,
@@ -980,9 +993,27 @@ function SetsCard({
               styles.setRowBox,
             ]}
           >
-            <ThemedText type="label" style={styles.setNumber}>
-              {index + 1}
-            </ThemedText>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={name}
+              accessibilityHint={
+                item.sets.length > 1 ? 'Hold to remove this set' : undefined
+              }
+              disabled={item.sets.length === 1}
+              onLongPress={() =>
+                Alert.alert(`Remove ${name.toLowerCase()}?`, undefined, [
+                  {
+                    text: 'Remove',
+                    style: 'destructive',
+                    onPress: () => onDropSet(set.id),
+                  },
+                  { text: 'Cancel', style: 'cancel' },
+                ])
+              }
+              style={[styles.setNumber, styles.setNumberBox]}
+            >
+              <ThemedText type="label">{index + 1}</ThemedText>
+            </Pressable>
             {weighted && (
               <NumberCell
                 label={`${name} weight in ${unit === 'kg' ? 'kilograms' : 'pounds'}`}
@@ -1478,6 +1509,7 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
   },
   setNumber: { width: 32, textAlign: 'center' },
+  setNumberBox: { alignItems: 'center', justifyContent: 'center' },
   cellHead: { flex: 1, textAlign: 'center' },
   cell: {
     flex: 1,

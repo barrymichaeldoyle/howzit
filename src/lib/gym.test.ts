@@ -15,6 +15,7 @@ import {
   startingItem,
   typedNumber,
   withoutLastSet,
+  withoutSet,
   withReps,
   withSet,
   withWeight,
@@ -206,6 +207,12 @@ describe('changing sets', () => {
     expect(withReps(curl, 0, 9).sets.map((set) => set.reps)).toEqual([
       9, 12, 12,
     ])
+  })
+
+  it('takes out any one set, but never the only one', () => {
+    expect(withoutSet(curl, 0).sets.map((set) => set.id)).toEqual([1, 2])
+    const single: SetsItem = { ...curl, sets: curl.sets.slice(0, 1) }
+    expect(withoutSet(single, 0)).toBe(single)
   })
 
   it('adds a set like the last, and takes off one not done', () => {

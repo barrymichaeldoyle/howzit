@@ -273,6 +273,13 @@ export function withoutLastSet(item: SetsItem): SetsItem {
     : { ...item, sets: item.sets.slice(0, -1) }
 }
 
+/** One set taken out, done or not. The last set always stays. */
+export function withoutSet(item: SetsItem, id: number): SetsItem {
+  return item.sets.length === 1
+    ? item
+    : { ...item, sets: item.sets.filter((set) => set.id !== id) }
+}
+
 /**
  * What to save for an exercise: its done sets in order, with per-set
  * weights only when they differ. Null when nothing is done.
