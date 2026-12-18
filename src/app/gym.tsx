@@ -56,6 +56,7 @@ import {
   withWeight,
   workoutItems,
   nextUp,
+  sessionMinutes,
   followServer,
   liftSignature,
   todaySignatures,
@@ -234,6 +235,7 @@ export default function GymScreen() {
         hold: null,
         items,
         startedAt: current.startedAt ?? Date.now(),
+        lastAt: Date.now(),
         ticked: current.ticked?.includes(itemKey(next.name))
           ? current.ticked
           : [...(current.ticked ?? []), itemKey(next.name)],
@@ -317,7 +319,7 @@ export default function GymScreen() {
 
   const items = draft.items
   const startedAt = draft.startedAt
-  const minutes = startedAt === null ? 0 : (now - startedAt) / 60_000
+  const minutes = sessionMinutes(startedAt, draft.lastAt, now)
   const counts = progress([...items])
   const title = plan?.title ?? 'Gym session'
 
@@ -342,6 +344,7 @@ export default function GymScreen() {
       }),
       startedAt:
         started && current.startedAt === null ? Date.now() : current.startedAt,
+      ...(started ? { lastAt: Date.now() } : {}),
     }))
     return changed
   }
@@ -706,6 +709,13 @@ export default function GymScreen() {
               onRemove={() => remove(index)}
             />
           ),
+        )}
+
+        {counts.total > 0 && counts.done === counts.total && (
+          <View style={styles.allDone}>
+            <ThemedText type="label">Every set is ticked off.</ThemedText>
+            <Button label="Finish the session" onPress={confirmFinish} />
+          </View>
         )}
 
         <AddExercise
@@ -1332,6 +1342,7 @@ function AddExercise({
 }
 
 const styles = StyleSheet.create({
+  allDone: { gap: Spacing.two, alignItems: 'stretch' },
   fill: { flex: 1 },
   gone: { padding: Spacing.five, gap: Spacing.four },
   bar: {

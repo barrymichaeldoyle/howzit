@@ -10,6 +10,7 @@ import {
   progress,
   restFor,
   savedLift,
+  sessionMinutes,
   startingItem,
   typedNumber,
   withoutLastSet,
@@ -500,5 +501,26 @@ describe('nextUp', () => {
         0,
       ),
     ).toBe(undefined)
+  })
+})
+
+describe('sessionMinutes', () => {
+  const start = 1_000_000
+  const minute = 60_000
+
+  it('is nothing before anything is ticked', () => {
+    expect(sessionMinutes(null, undefined, start + 5 * minute)).toBe(0)
+  })
+
+  it('runs on while sets are being ticked', () => {
+    expect(
+      sessionMinutes(start, start + 40 * minute, start + 45 * minute),
+    ).toBe(45)
+  })
+
+  it('stops a few minutes after the last tick once idle', () => {
+    expect(
+      sessionMinutes(start, start + 50 * minute, start + 3 * 60 * minute),
+    ).toBe(53)
   })
 })

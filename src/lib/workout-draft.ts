@@ -23,6 +23,9 @@ export type Draft = {
   hold?: Hold | null
   // When the first thing was ticked off. Null until then.
   startedAt: number | null
+  // When the last set or part was ticked, so a session finished long
+  // after its last set does not count the wait as training.
+  lastAt?: number
   // Cardio logged on its own in a session with no plan, by name, so
   // untick can take it back off.
   cardioWorkouts: Readonly<Record<string, string>>

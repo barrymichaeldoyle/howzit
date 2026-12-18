@@ -325,6 +325,29 @@ export function anyDone(items: GymItem[]): boolean {
   return progress(items).done > 0
 }
 
+const IDLE_MS = 20 * 60_000
+const WIND_DOWN_MS = 3 * 60_000
+
+/**
+ * How long the session has run, in minutes. Once nothing has been ticked
+ * for 20 minutes it is taken to have ended a few minutes after the last
+ * tick, so finishing it on the drive home does not count the drive.
+ */
+export function sessionMinutes(
+  startedAt: number | null,
+  lastAt: number | undefined,
+  now: number,
+): number {
+  if (startedAt === null) {
+    return 0
+  }
+  const end =
+    lastAt !== undefined && now - lastAt > IDLE_MS
+      ? Math.min(now, lastAt + WIND_DOWN_MS)
+      : now
+  return Math.max(0, (end - startedAt) / 60_000)
+}
+
 /** "1:05" for 65 seconds. Never below zero. */
 export function clock(seconds: number): string {
   const whole = Math.max(0, Math.ceil(seconds))
