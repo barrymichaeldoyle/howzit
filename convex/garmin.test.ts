@@ -82,6 +82,9 @@ describe('garmin.ingest', () => {
         activeKj: null,
         steps: 6500,
         sleepMinutes: 420,
+        restingHr: null,
+        hrvMs: null,
+        usual: null,
         sources: ['Garmin'],
       },
     )
@@ -103,6 +106,9 @@ describe('garmin.ingest', () => {
         activeKj: null,
         steps: 5000,
         sleepMinutes: 400,
+        restingHr: null,
+        hrvMs: null,
+        usual: null,
         sources: ['Apple Health', 'Garmin'],
       },
     )

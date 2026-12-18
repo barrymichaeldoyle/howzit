@@ -1,4 +1,4 @@
-import { healthOn } from './lib/healthDay'
+import { healthOn, usualBefore } from './lib/healthDay'
 import { ConvexError, v } from 'convex/values'
 import { query } from './_generated/server'
 import { findProfile } from './lib/auth'
@@ -81,6 +81,14 @@ export const get = query({
               activeKj: health.figures.activeKj ?? null,
               steps: health.figures.steps ?? null,
               sleepMinutes: health.figures.sleepMinutes ?? null,
+              restingHr: health.figures.restingHr ?? null,
+              hrvMs: health.figures.hrvMs ?? null,
+              // Read only when there is a heart figure to set it against.
+              usual:
+                health.figures.restingHr === undefined &&
+                health.figures.hrvMs === undefined
+                  ? null
+                  : await usualBefore(ctx, profile._id, args.day),
               sources: health.sources,
             },
       energyKj,

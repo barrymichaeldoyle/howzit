@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native'
 import { Icon, type IconName } from '@/components/icon'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing, type ThemeColor } from '@/constants/theme'
-import { sleepText } from '@/convex/lib/health'
+import { recoveryText, sleepText } from '@/convex/lib/health'
 import { formatEnergy, type EnergyUnit } from '@/convex/lib/energy'
 import { useTheme } from '@/hooks/use-theme'
 
@@ -10,6 +10,9 @@ type Figures = {
   activeKj: number | null
   steps: number | null
   sleepMinutes: number | null
+  restingHr: number | null
+  hrvMs: number | null
+  usual: { restingHr?: number; hrvMs?: number } | null
   sources: string[]
 }
 
@@ -65,7 +68,8 @@ export function HealthTiles({
           },
         ]),
   ]
-  if (tiles.length === 0) {
+  const recovery = recoveryText(health)
+  if (tiles.length === 0 && recovery === null) {
     return null
   }
   return (
@@ -74,32 +78,48 @@ export function HealthTiles({
       <ThemedText type="small" themeColor="textSecondary">
         {health.sources.join(' and ')}
       </ThemedText>
-      <View style={styles.row}>
-        {tiles.map(({ icon, hue, value, label }) => (
-          <View
-            key={label}
-            style={[styles.tile, { backgroundColor: `${theme[hue]}24` }]}
-            accessible
-            accessibilityLabel={`${label}: ${value}`}
-          >
-            <View style={[styles.icon, { backgroundColor: `${theme[hue]}33` }]}>
-              <Icon name={icon} color={theme[hue]} size={17} />
-            </View>
-            <ThemedText
-              type="label"
-              numeric
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              style={[styles.value, { color: theme[hue] }]}
+      {tiles.length > 0 && (
+        <View style={styles.row}>
+          {tiles.map(({ icon, hue, value, label }) => (
+            <View
+              key={label}
+              style={[styles.tile, { backgroundColor: `${theme[hue]}24` }]}
+              accessible
+              accessibilityLabel={`${label}: ${value}`}
             >
-              {value}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {label}
-            </ThemedText>
-          </View>
-        ))}
-      </View>
+              <View
+                style={[styles.icon, { backgroundColor: `${theme[hue]}33` }]}
+              >
+                <Icon name={icon} color={theme[hue]} size={17} />
+              </View>
+              <ThemedText
+                type="label"
+                numeric
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[styles.value, { color: theme[hue] }]}
+              >
+                {value}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {label}
+              </ThemedText>
+            </View>
+          ))}
+        </View>
+      )}
+      {recovery !== null && (
+        <ThemedText
+          type="small"
+          themeColor="textSecondary"
+          accessibilityLabel={recovery.replaceAll(
+            'HRV',
+            'Heart rate variability',
+          )}
+        >
+          {recovery}
+        </ThemedText>
+      )}
     </View>
   )
 }

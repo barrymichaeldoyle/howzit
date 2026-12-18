@@ -98,3 +98,41 @@ export function usualHealth(
   }
   return usual.nights === 0 ? null : usual
 }
+
+type Recovery = {
+  restingHr: number | null
+  hrvMs: number | null
+  usual: { restingHr?: number; hrvMs?: number } | null
+}
+
+/** ", usually 52", ", as usual", or nothing before there is a usual. */
+function against(value: number, typical: number | undefined, unit = '') {
+  if (typical === undefined) {
+    return ''
+  }
+  return typical === value ? ', as usual' : `, usually ${typical}${unit}`
+}
+
+/**
+ * Resting heart rate and HRV against the person's usual, for under the
+ * day's tiles: "Resting heart rate 50, usually 52. HRV 64 ms, usually 58."
+ * Readings with no verdict on them, since they are not a diagnosis. Null
+ * when there are neither.
+ */
+export function recoveryText({
+  restingHr,
+  hrvMs,
+  usual,
+}: Recovery): string | null {
+  const parts = [
+    ...(restingHr === null
+      ? []
+      : [
+          `Resting heart rate ${restingHr}${against(restingHr, usual?.restingHr)}.`,
+        ]),
+    ...(hrvMs === null
+      ? []
+      : [`HRV ${hrvMs} ms${against(hrvMs, usual?.hrvMs, ' ms')}.`]),
+  ]
+  return parts.length === 0 ? null : parts.join(' ')
+}

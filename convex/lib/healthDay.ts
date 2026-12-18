@@ -1,6 +1,7 @@
 import type { Id } from '../_generated/dataModel'
 import type { QueryCtx } from '../_generated/server'
-import type { HealthFigures } from './health'
+import { shiftDay } from './day'
+import { usualHealth, type HealthFigures } from './health'
 
 export type HealthSource = 'Apple Health' | 'Garmin'
 
@@ -43,4 +44,38 @@ export async function healthOn(
     }
   }
   return sources.length === 0 ? null : { figures, sources }
+}
+
+// The nights before a day that make up the person's usual.
+const USUAL_DAYS = 7
+
+/** What Apple Health and Garmin gave for each of `days` that has anything. */
+export async function healthFor(
+  ctx: QueryCtx,
+  profileId: Id<'profiles'>,
+  days: string[],
+) {
+  const found = []
+  for (const day of days) {
+    const health = await healthOn(ctx, profileId, day)
+    if (health !== null) {
+      found.push({ day, ...health.figures })
+    }
+  }
+  return found
+}
+
+/** The person's usual figures over the nights before `day`. */
+export async function usualBefore(
+  ctx: QueryCtx,
+  profileId: Id<'profiles'>,
+  day: string,
+) {
+  return usualHealth(
+    await healthFor(
+      ctx,
+      profileId,
+      Array.from({ length: USUAL_DAYS }, (_, back) => shiftDay(day, -1 - back)),
+    ),
+  )
 }

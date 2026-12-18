@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { cleanHealth, healthParts, sleepText, usualHealth } from './health'
+import {
+  cleanHealth,
+  healthParts,
+  sleepText,
+  usualHealth,
+  recoveryText,
+} from './health'
 
 describe('cleanHealth', () => {
   it('rounds what is plausible and drops the rest', () => {
@@ -46,5 +52,32 @@ describe('usualHealth', () => {
     expect(
       usualHealth([{ sleepMinutes: 420 }, { sleepMinutes: 400 }, {}]),
     ).toBeNull()
+  })
+})
+
+describe('recoveryText', () => {
+  it('sets each reading against the usual', () => {
+    expect(
+      recoveryText({
+        restingHr: 50,
+        hrvMs: 64,
+        usual: { restingHr: 52, hrvMs: 58 },
+      }),
+    ).toBe('Resting heart rate 50, usually 52. HRV 64 ms, usually 58 ms.')
+  })
+
+  it('says as usual, and leaves the usual out before there is one', () => {
+    expect(
+      recoveryText({ restingHr: 52, hrvMs: 64, usual: { restingHr: 52 } }),
+    ).toBe('Resting heart rate 52, as usual. HRV 64 ms.')
+    expect(recoveryText({ restingHr: null, hrvMs: 40, usual: null })).toBe(
+      'HRV 40 ms.',
+    )
+  })
+
+  it('is null with no heart figures', () => {
+    expect(recoveryText({ restingHr: null, hrvMs: null, usual: null })).toBe(
+      null,
+    )
   })
 })

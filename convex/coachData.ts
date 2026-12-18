@@ -1,5 +1,4 @@
-import { healthOn } from './lib/healthDay'
-import { usualHealth } from './lib/health'
+import { healthFor, usualBefore } from './lib/healthDay'
 import { internal } from './_generated/api'
 import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
@@ -128,23 +127,6 @@ async function dayWorkouts(
 }
 
 // The nights before today that a person's usual sleep and HRV come from.
-const USUAL_DAYS = 7
-
-/** What Apple Health and Garmin gave for each of `days` that has anything. */
-async function healthFor(
-  ctx: QueryCtx,
-  profileId: Id<'profiles'>,
-  days: string[],
-) {
-  const found = []
-  for (const day of days) {
-    const health = await healthOn(ctx, profileId, day)
-    if (health !== null) {
-      found.push({ day, ...health.figures })
-    }
-  }
-  return found
-}
 
 async function dayLog(ctx: QueryCtx, profileId: Id<'profiles'>, day: string) {
   return {
@@ -373,15 +355,7 @@ export const context = internalQuery({
       week,
       weights: weights.map((weight) => ({ day: weight.day, kg: weight.kg })),
       health: await healthFor(ctx, profileId, [day, shiftDay(day, -1)]),
-      healthUsual: usualHealth(
-        await healthFor(
-          ctx,
-          profileId,
-          Array.from({ length: USUAL_DAYS }, (_, back) =>
-            shiftDay(day, -1 - back),
-          ),
-        ),
-      ),
+      healthUsual: await usualBefore(ctx, profileId, day),
       lifts: (
         await ctx.db
           .query('lifts')
