@@ -2,7 +2,13 @@ import { convexTest } from 'convex-test'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
-import { ALSO_ASKED, QUICK_MODEL } from './lib/coach'
+import {
+  ALSO_ASKED,
+  FULL_MODEL,
+  HAND_OVER,
+  QUICK_MODEL,
+  UNSAVED_CLAIM,
+} from './lib/coach'
 import { noUsage } from './lib/cost'
 import type { ChatReply, ChatRequest, ToolCall } from './lib/llm'
 import schema from './schema'
@@ -49,10 +55,21 @@ const cappuccino: ToolCall = {
   },
 }
 
-async function send(text: string) {
+async function send(text: string, { free = false } = {}) {
   const t = convexTest(schema, modules)
   const asBarry = t.withIdentity(barry)
   await asBarry.mutation(api.messages.send, { text, ...at })
+  if (free) {
+    // A trial that ended a day ago.
+    await t.run(async (ctx) => {
+      const profile = await ctx.db.query('profiles').first()
+      if (profile !== null) {
+        await ctx.db.patch(profile._id, {
+          trialEndsAt: Date.now() - 24 * 60 * 60 * 1000,
+        })
+      }
+    })
+  }
   const ids = await t.run(async (ctx) => {
     const profile = await ctx.db.query('profiles').first()
     const pending = await ctx.db
@@ -66,6 +83,14 @@ async function send(text: string) {
   })
   await t.action(internal.coach.reply, { ...ids, ...at })
   return { t, ...ids }
+}
+
+function handOver(about: string): ToolCall {
+  return { id: 'call-hand', name: HAND_OVER, input: { about } }
+}
+
+async function entries(t: ReturnType<typeof convexTest>) {
+  return await t.run(async (ctx) => await ctx.db.query('entries').collect())
 }
 
 async function stored(t: ReturnType<typeof convexTest>, id: Id<'messages'>) {
@@ -122,6 +147,62 @@ describe('coach.reply', () => {
 
     const second = chat.mock.calls[1]?.[0]
     expect(lastUserText(second)).toEqual([])
+  })
+
+  it('hands a message over before logging anything from it', async () => {
+    // The quick model logs and hands over in one go. The full model starts
+    // again, so the quick model's log must not be saved as well.
+    chat
+      .mockResolvedValueOnce(reply('', [cappuccino, handOver('other')]))
+      .mockResolvedValueOnce({ ...reply('', [cappuccino]), model: FULL_MODEL })
+      .mockResolvedValueOnce({
+        ...reply('Cappuccino logged. Have it with lunch rather than after.'),
+        model: FULL_MODEL,
+      })
+    const { t, replyId } = await send(
+      'Having a cappuccino, when should I have my next one?',
+    )
+
+    expect(chat.mock.calls.map(([request]) => request.model)).toEqual([
+      QUICK_MODEL,
+      FULL_MODEL,
+      FULL_MODEL,
+    ])
+    expect(await entries(t)).toHaveLength(1)
+    expect((await stored(t, replyId))?.model).toBe(FULL_MODEL)
+  })
+
+  it('sends back a reply that says Logged when nothing was saved', async () => {
+    chat
+      .mockResolvedValueOnce(reply('Logged a cappuccino, about 95 kcal.'))
+      .mockResolvedValueOnce(reply('', [cappuccino]))
+      .mockResolvedValueOnce(reply('Logged a cappuccino, about 95 kcal.'))
+    const { t, replyId } = await send('Having a low fat cappuccino')
+
+    // The loop keeps adding to one list of turns, so the last request
+    // holds the whole exchange: the claim, the note, then the real save.
+    const notes = (chat.mock.calls[2]?.[0].turns ?? []).flatMap((turn) =>
+      turn.role === 'user'
+        ? turn.parts.flatMap((part) =>
+            part.type === 'text' ? [part.text] : [],
+          )
+        : [],
+    )
+    expect(notes).toContain(UNSAVED_CLAIM)
+    expect(await entries(t)).toHaveLength(1)
+    expect((await stored(t, replyId))?.logged).toHaveLength(1)
+  })
+
+  it('holds back a training plan on the free plan', async () => {
+    chat.mockResolvedValueOnce(reply('', [handOver('training_plan')]))
+    const { t, replyId } = await send('Write me a 12 week marathon plan', {
+      free: true,
+    })
+
+    expect(chat).toHaveBeenCalledTimes(1)
+    const saved = await stored(t, replyId)
+    expect(saved?.heldBack).toBe(true)
+    expect(saved?.text).toContain('Training plans are part of Plus.')
   })
 
   it('reports an error to the person when the model fails', async () => {
