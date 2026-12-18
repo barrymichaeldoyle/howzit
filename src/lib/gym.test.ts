@@ -12,6 +12,7 @@ import {
   restFor,
   savedLift,
   sessionMinutes,
+  startFor,
   tickedAt,
   startingItem,
   typedNumber,
@@ -22,6 +23,7 @@ import {
   withWeight,
   todaySignatures,
   workoutItems,
+  type GymItem,
   type SetsItem,
 } from './gym'
 
@@ -624,5 +626,35 @@ describe('tickedAt', () => {
         start + 60 * minute,
       ),
     ).toBe(33)
+  })
+})
+
+describe('startFor', () => {
+  const now = Date.UTC(2026, 11, 18, 17)
+  const base = { name: 'x', plan: '' }
+
+  it('goes back a minute for a set of reps', () => {
+    const item: GymItem = {
+      ...base,
+      kind: 'sets',
+      timed: false,
+      sets: [{ id: 0, weightKg: 12, reps: 10, done: true }],
+    }
+    expect(startFor(item, now)).toBe(now - 60_000)
+  })
+
+  it('goes back by the seconds held', () => {
+    const item: GymItem = {
+      ...base,
+      kind: 'sets',
+      timed: true,
+      sets: [{ id: 0, weightKg: 0, reps: 45, done: true }],
+    }
+    expect(startFor(item, now)).toBe(now - 45_000)
+  })
+
+  it('goes back by the cardio minutes', () => {
+    const item: GymItem = { ...base, kind: 'cardio', minutes: 10, done: true }
+    expect(startFor(item, now)).toBe(now - 600_000)
   })
 })

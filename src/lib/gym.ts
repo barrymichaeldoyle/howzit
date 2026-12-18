@@ -424,6 +424,26 @@ export function tickedAt(lastAt: number | undefined, now: number): number {
   return lastAt !== undefined && now - lastAt > IDLE_MS ? lastAt : now
 }
 
+// About how long a set of reps takes, for a session's first tick.
+const SET_MS = 60_000
+
+/**
+ * When a session began, judged at its first tick. The tick lands as the
+ * work ends, so the start goes back by that work: the cardio's minutes,
+ * the seconds held, or about a minute for a set of reps.
+ */
+export function startFor(item: GymItem, now: number): number {
+  if (item.kind === 'cardio') {
+    return now - item.minutes * 60_000
+  }
+  if (!item.timed) {
+    return now - SET_MS
+  }
+  // The last set done, which is nearly always the one just ticked.
+  const held = item.sets.reduce((last, set) => (set.done ? set.reps : last), 0)
+  return now - held * 1000
+}
+
 /** "1:05" for 65 seconds. Never below zero. */
 export function clock(seconds: number): string {
   const whole = Math.max(0, Math.ceil(seconds))
