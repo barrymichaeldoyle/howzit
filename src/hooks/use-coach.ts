@@ -4,7 +4,7 @@ import { Alert } from 'react-native'
 import { api } from '@/convex/_generated/api'
 import type { Id } from '@/convex/_generated/dataModel'
 import { localDay, localTime } from '@/convex/lib/day'
-import { addOutgoing, removeOutgoing, useOutgoing } from '@/lib/outgoing'
+import { addOutgoing, settleOutgoing, useOutgoing } from '@/lib/outgoing'
 import { problemText } from '@/lib/problem'
 
 export type Photo = {
@@ -24,12 +24,22 @@ type Message = NonNullable<
  */
 export function useMessages() {
   const messages = useQuery(api.messages.list, { rich: true })
-  const outgoing = useOutgoing()
-  if (messages === undefined || outgoing.length === 0) {
+  const { outgoing, local } = useOutgoing()
+  if (messages === undefined) {
     return messages
   }
+  const shown =
+    local.size === 0
+      ? messages
+      : messages.map((message) => {
+          const uri = local.get(message._id)
+          return uri === undefined ? message : { ...message, imageUrl: uri }
+        })
+  if (outgoing.length === 0) {
+    return shown
+  }
   return [
-    ...messages,
+    ...shown,
     ...outgoing.map((message): Message => ({
       _id: `outgoing-${message.id}` as Id<'messages'>,
       day: message.day,
@@ -125,6 +135,7 @@ export function useSendMessage() {
       uri: photo.uri,
       day: localDay(new Date()),
     })
+    let messageId: Id<'messages'> | null = null
     try {
       const file = await (await fetch(photo.uri)).blob()
       const upload = await fetch(await generateUploadUrl(), {
@@ -137,7 +148,7 @@ export function useSendMessage() {
       }
       const body: { storageId: Id<'_storage'> } = await upload.json()
       const now = new Date()
-      await send({
+      messageId = await send({
         text,
         day: localDay(now),
         localTime: localTime(now),
@@ -145,7 +156,7 @@ export function useSendMessage() {
         ...(photo.label === true ? { scan: 'label' as const } : {}),
       })
     } finally {
-      removeOutgoing(outgoingId)
+      settleOutgoing(outgoingId, messageId)
     }
   }
 }

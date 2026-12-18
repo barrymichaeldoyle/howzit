@@ -124,7 +124,16 @@ export const send = mutation({
     imageId: v.optional(v.id('_storage')),
     scan: v.optional(v.literal('label')),
   },
-  handler: async (ctx, args) => {
-    await sendMessage(ctx, await requireProfile(ctx), args)
+  // The person's message, so the phone can keep showing its own copy of a
+  // photo instead of downloading the one it just uploaded.
+  handler: async (ctx, args): Promise<Id<'messages'> | null> => {
+    const profile = await requireProfile(ctx)
+    await sendMessage(ctx, profile, args)
+    const sent = await ctx.db
+      .query('messages')
+      .withIndex('by_profile', (q) => q.eq('profileId', profile._id))
+      .order('desc')
+      .take(2)
+    return sent.find((message) => message.role === 'user')?._id ?? null
   },
 })
