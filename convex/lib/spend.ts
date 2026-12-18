@@ -88,9 +88,14 @@ export function monthText(
 ): string {
   const lines = [
     `The coach cost ${usd(report.totalUsd)} in the last 30 days, including ${CREDIT_TAX * 100}% tax on credits: ${report.replies} replies to ${report.people} people.`,
+  ]
+  if (report.standouts.length === 0) {
+    return lines[0] ?? ''
+  }
+  lines.push(
     '',
     `People above ${usd(MONTH_ALERT_USD)}, about the least a month of Plus brings in after Apple's cut:`,
-  ]
+  )
   for (const person of report.standouts) {
     const plan = plans.get(person.profileId) ?? 'unknown plan'
     lines.push(

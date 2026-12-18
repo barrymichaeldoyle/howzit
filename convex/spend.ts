@@ -117,7 +117,7 @@ export const checkMonth = internalAction({
     }
     const report = spendReport(replies, MONTH_ALERT_USD)
     if (report.standouts.length === 0) {
-      return spendText(spendReport(replies))
+      return monthText(report, new Map())
     }
     const plans = new Map(
       await ctx.runQuery(internal.spend.plansOf, {
