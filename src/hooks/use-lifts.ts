@@ -63,12 +63,15 @@ export type ActiveWorkout = {
 // What the phone's own copy of the workout adds, when it has one.
 function fromDraft(
   draft: Draft | undefined,
-): Pick<ActiveWorkout, 'lastAt' | 'allDone'> {
+): Partial<Pick<ActiveWorkout, 'startedAt'>> &
+  Pick<ActiveWorkout, 'lastAt' | 'allDone'> {
   if (draft === undefined) {
     return { allDone: false }
   }
   const counts = progress([...draft.items])
   return {
+    // The phone's start counts the first set, the server's is its tick.
+    ...(draft.startedAt === null ? {} : { startedAt: draft.startedAt }),
     ...(draft.lastAt === undefined ? {} : { lastAt: draft.lastAt }),
     allDone: counts.total > 0 && counts.done === counts.total,
   }

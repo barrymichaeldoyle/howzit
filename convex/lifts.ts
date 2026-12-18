@@ -29,8 +29,20 @@ export const history = query({
       .order('desc')
       .take(HISTORY)
     return lifts.map(
-      ({ _id, day, exercise, weightKg, reps, setWeightsKg, timed }) => ({
+      ({
         _id,
+        _creationTime,
+        day,
+        exercise,
+        weightKg,
+        reps,
+        setWeightsKg,
+        timed,
+      }) => ({
+        _id,
+        // When it was first saved, so a session can leave out lifts from
+        // an earlier one the same day.
+        at: _creationTime,
         day,
         exercise,
         weightKg,

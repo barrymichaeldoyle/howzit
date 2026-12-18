@@ -462,7 +462,7 @@ export function typedNumber(text: string): number | null {
     : value
 }
 
-type DayLift = SavedLift & { day: string }
+type DayLift = SavedLift & { day: string; at?: number }
 
 /**
  * Everything in a workout to tick off: the plan's lines, then anything
@@ -475,6 +475,9 @@ export function workoutItems(input: {
   cardioDone: readonly { name: string; minutes: number }[]
   lifts: readonly DayLift[]
   today: string
+  // For a planned session: lifts first saved before this are from an
+  // earlier session today, so only those the plan names come in.
+  since?: number
 }): GymItem[] {
   const last = new Map(
     exerciseHistories(input.lifts.filter((lift) => lift.day < input.today)).map(
@@ -518,8 +521,13 @@ export function workoutItems(input: {
           name: today.exercise,
         }
   })
+  const since = input.since
   const extra = saved
     .filter((lift) => !used.has(lift))
+    .filter(
+      (lift) =>
+        since === undefined || lift.at === undefined || lift.at >= since,
+    )
     // Oldest first, as they were done.
     .toReversed()
     .map((lift): GymItem => {

@@ -138,6 +138,7 @@ export default function GymScreen() {
             cardioDone: plan?.cardioDone ?? [],
             lifts: history,
             today,
+            ...(plan == null ? {} : { since: plan.startedAt ?? now }),
           }),
           rest: null,
           startedAt: plan?.startedAt ?? null,

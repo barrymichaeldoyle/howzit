@@ -337,6 +337,36 @@ describe('workoutItems', () => {
     expect(items[4]).toMatchObject({ timed: true })
   })
 
+  it('leaves out lifts from an earlier session the same day', () => {
+    const start = Date.UTC(2026, 11, 18, 17)
+    const items = workoutItems({
+      details: 'Rowing machine, 10 min',
+      cardioDone: [],
+      lifts: [
+        {
+          day: '2026-12-18',
+          exercise: 'Leg press',
+          weightKg: 100,
+          reps: [12],
+          at: start - 3_600_000,
+        },
+        {
+          day: '2026-12-18',
+          exercise: 'Face pulls',
+          weightKg: 20,
+          reps: [15],
+          at: start + 60_000,
+        },
+      ],
+      today: '2026-12-18',
+      since: start,
+    })
+    expect(items.map((item) => item.name)).toEqual([
+      'Rowing machine',
+      'Face pulls',
+    ])
+  })
+
   it('picks up what was done today, here or with the coach', () => {
     const items = workoutItems({
       details,
