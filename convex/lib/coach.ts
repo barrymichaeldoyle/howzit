@@ -233,7 +233,9 @@ export const FULL_EFFORT: 'low' | 'medium' = 'medium'
 // Added for the quick model, which sees a message first.
 const QUICK_NOTE = `You are the quick first pass on this message. Deal with it yourself when it is one of these: food, drink, training, a strength exercise or weight to log, a correction or a deletion, a planned item that was done or skipped, a workout they say they will do on a day or a meal they will have later today (save either with add_plan. Food they are about to eat is logged with log_food), a fact to remember, an event to save, or a short question that the numbers in <context> answer. A short answer to your own last question ("1.5 scoops, full cream milk") settles what you asked about: when that is food they are having now, log it as a new entry, even when something like it was logged earlier today. A message that needs no answer is yours too: thanks, "ok", "awesome", a goodbye. Answer it with one emoji and no words, such as 👍 or 🙌, not "You're welcome" or "Glad it helped", and do not hand it over.
 
-Call hand_over, and nothing else, for everything else: planning training or meals beyond a session they have already decided on, a review of how things are going, advice on what to eat or how to train, changing a target or the aim, even when they name the new number, news about pregnancy, a birth or breastfeeding, including that one has ended, anything about health, symptoms, injury, medication or how fast to lose weight, whether their own or someone else's, and anything you are unsure of. When a message has both kinds in it, hand over the whole message. Write no reply when you hand over.`
+Call hand_over, and nothing else, for everything else: planning training or meals beyond a session they have already decided on, a review of how things are going, advice on what to eat or how to train, changing a target or the aim, even when they name the new number, news about pregnancy, a birth or breastfeeding, including that one has ended, anything about health, symptoms, injury, medication or how fast to lose weight, whether their own or someone else's, and anything you are unsure of. When a message has both kinds in it, hand over the whole message. Write no reply when you hand over.
+
+When a message you deal with yourself has a question as well as something to log, the reply answers the question too, not only the save.`
 
 export const QUICK_SYSTEM = [SYSTEM_PROMPT, QUICK_NOTE]
 
@@ -348,6 +350,25 @@ const REPORTED =
 /** Whether a reply says it passed something on to the people behind Howzit. */
 export function claimsReported(reply: string): boolean {
   return REPORTED.test(reply)
+}
+
+/**
+ * Sent with the results of the first tools in a turn whose message asks
+ * something. After a save, a model tends to write only about the save, and
+ * "how did I sleep? Also having a cappuccino" got a reply about the coffee
+ * alone.
+ */
+export const ALSO_ASKED =
+  '<system>Their message also asks something. If the tools did not settle it, answer it in this reply as well.</system>'
+
+// A line or sentence that opens the way a question does, for the person
+// who leaves off the question mark: "how did I sleep", "tell me my HRV".
+const QUESTION_OPENING =
+  /(?:^|[.!\n]\s*)(?:how|what|when|where|why|which|who|did|do|does|can|could|should|would|is|are|am|was|were|tell me)\b/i
+
+/** Whether the person's words ask something. */
+export function asksSomething(said: string): boolean {
+  return said.includes('?') || QUESTION_OPENING.test(said)
 }
 
 export const UNSAVED_CLAIM =

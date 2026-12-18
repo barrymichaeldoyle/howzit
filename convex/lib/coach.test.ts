@@ -20,6 +20,7 @@ import {
   pastReply,
   sentOn,
   wholeReply,
+  asksSomething,
   styleProblems,
   QUICK_TOOLS,
   TOOLS,
@@ -1103,5 +1104,26 @@ describe('mayNeedReport', () => {
     ]) {
       expect(mayNeedReport(said)).toBe(false)
     }
+  })
+})
+
+describe('asksSomething', () => {
+  it('finds a question with a question mark', () => {
+    expect(
+      asksSomething(
+        'Morning, how did I sleep?\n\nAlso I’m having a low fat milk cappuccino now',
+      ),
+    ).toBe(true)
+  })
+
+  it('finds a question without one', () => {
+    expect(asksSomething('Having toast. How did I sleep')).toBe(true)
+    expect(asksSomething('tell me my HRV and log 2 eggs')).toBe(true)
+  })
+
+  it('leaves a plain log alone', () => {
+    expect(asksSomething('Two eggs and toast')).toBe(false)
+    expect(asksSomething('I’m having another cappuccino')).toBe(false)
+    expect(asksSomething('Ran 5 km this morning, felt good')).toBe(false)
   })
 })

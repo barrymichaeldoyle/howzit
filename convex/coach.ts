@@ -26,6 +26,8 @@ import {
   pastReply,
   sentOn,
   wholeReply,
+  ALSO_ASKED,
+  asksSomething,
   FULL_EFFORT,
   FULL_MODEL,
   HAND_OVER,
@@ -550,6 +552,9 @@ export const reply = internalAction({
         // rewrite, see `styleProblems`. The rewrite runs without tools.
         let checkedStyle = false
         let rewriting = false
+        // Whether the note that the message also asks something has gone
+        // in, see `ALSO_ASKED`. Once is enough.
+        let remindedOfQuestion = !asksSomething(said)
         for (let request = 0; request < MAX_REQUESTS; request++) {
           const last = request === MAX_REQUESTS - 1
           if (last) {
@@ -719,6 +724,10 @@ export const reply = internalAction({
                 isError: true,
               })
             }
+          }
+          if (!remindedOfQuestion) {
+            remindedOfQuestion = true
+            results.push({ type: 'text', text: ALSO_ASKED })
           }
           turn.push({ role: 'user', parts: results })
         }
