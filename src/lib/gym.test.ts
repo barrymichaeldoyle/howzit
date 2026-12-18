@@ -3,6 +3,8 @@ import { exerciseFor } from '@/convex/lib/exercises'
 import {
   addedItem,
   clock,
+  followServer,
+  liftSignature,
   prescription,
   progress,
   restFor,
@@ -13,6 +15,7 @@ import {
   withReps,
   withSet,
   withWeight,
+  todaySignatures,
   workoutItems,
   type SetsItem,
 } from './gym'
@@ -372,5 +375,89 @@ describe('workoutItems', () => {
         { weightKg: 12, reps: 10 },
       ],
     })
+  })
+})
+
+describe('sets saved elsewhere while the workout is open', () => {
+  const today = '2026-12-18'
+  const curl: SetsItem = {
+    kind: 'sets',
+    name: 'Concentration curl',
+    plan: '3 x 12',
+    timed: false,
+    sets: [
+      { id: 0, weightKg: 12, reps: 12, done: true },
+      { id: 1, weightKg: 12, reps: 12, done: false },
+      { id: 2, weightKg: 12, reps: 12, done: false },
+    ],
+  }
+  const before = [
+    { day: today, exercise: 'Concentration curl', weightKg: 12, reps: [12] },
+  ]
+  const seen = todaySignatures(before, today)
+
+  it('changes nothing while the server stays the same', () => {
+    expect(followServer({ items: [curl], seen }, before, today)).toBeNull()
+  })
+
+  it('brings in sets told to the coach, keeping the ones still to do', () => {
+    const told = [
+      {
+        day: today,
+        exercise: 'Concentration curl',
+        weightKg: 12,
+        reps: [12, 10],
+        setWeightsKg: [12, 10],
+      },
+    ]
+    const next = followServer({ items: [curl], seen }, told, today)
+    expect(next?.items[0]).toMatchObject({
+      sets: [
+        { id: 0, weightKg: 12, reps: 12, done: true },
+        { id: 1, weightKg: 10, reps: 10, done: true },
+        { id: 2, weightKg: 10, reps: 12, done: false },
+      ],
+    })
+    expect(next?.seen).toEqual(todaySignatures(told, today))
+  })
+
+  it('adds an exercise the workout did not have', () => {
+    const told = [
+      ...before,
+      { day: today, exercise: 'Plank', weightKg: 0, reps: [45], timed: true },
+    ]
+    const next = followServer({ items: [curl], seen }, told, today)
+    expect(next?.items).toHaveLength(2)
+    expect(next?.items[1]).toMatchObject({
+      name: 'Plank',
+      timed: true,
+      sets: [{ reps: 45, done: true }],
+    })
+  })
+
+  it('takes its own late saves as known, not as news', () => {
+    const ticked: SetsItem = {
+      ...curl,
+      sets: curl.sets.map((set) => ({ ...set, done: set.id < 3 })),
+    }
+    const mine = savedLift(ticked)
+    if (mine === null) {
+      throw new Error('expected done sets')
+    }
+    const landed = [{ day: today, ...mine }]
+    const next = followServer(
+      {
+        items: [ticked],
+        seen,
+        sent: { 'concentration curl': [liftSignature(mine)] },
+      },
+      landed,
+      today,
+    )
+    expect(next?.items[0]).toBe(ticked)
+  })
+
+  it('starts watching a draft kept before it had anything seen', () => {
+    expect(followServer({ items: [curl] }, before, today)?.seen).toEqual(seen)
   })
 })

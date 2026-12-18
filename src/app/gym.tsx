@@ -55,6 +55,9 @@ import {
   withSet,
   withWeight,
   workoutItems,
+  followServer,
+  liftSignature,
+  todaySignatures,
   type CardioItem,
   type GymItem,
   type SetsItem,
@@ -129,8 +132,21 @@ export default function GymScreen() {
           rest: null,
           startedAt: plan?.startedAt ?? null,
           cardioWorkouts: {},
+          seen: todaySignatures(history, today),
         }
       : null)
+
+  // Sets told to the coach while this was open come in, here or when
+  // coming back to it.
+  useEffect(() => {
+    if (history === undefined) {
+      return
+    }
+    patchDraft(key, (current) => {
+      const next = followServer(current, history, today)
+      return next === null ? current : { ...current, ...next }
+    })
+  }, [history, key, today])
 
   const rest = draft?.rest ?? null
   useEffect(() => {
@@ -161,6 +177,15 @@ export default function GymScreen() {
 
   const save = (item: SetsItem) => {
     const lift = savedLift(item)
+    const sentKey = itemKey(item.name)
+    const signature = liftSignature(lift ?? undefined)
+    patchDraft(key, (current) => ({
+      ...current,
+      sent: {
+        ...current.sent,
+        [sentKey]: [...(current.sent?.[sentKey] ?? []).slice(-4), signature],
+      },
+    }))
     logSets({
       today,
       exercise: item.name,

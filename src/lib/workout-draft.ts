@@ -29,6 +29,11 @@ export type Draft = {
   // Exercises with a set ticked here, by key, so a session with no plan
   // is named for what was done in it and not for the whole day's log.
   ticked?: readonly string[]
+  // Today's lifts on the server when last looked at, and what this screen
+  // saved itself, by exercise key. Sets saved elsewhere meanwhile, such
+  // as through the coach, are brought in by comparing the two.
+  seen?: Readonly<Record<string, string>>
+  sent?: Readonly<Record<string, readonly string[]>>
 }
 
 let drafts: ReadonlyMap<string, Draft> = new Map()

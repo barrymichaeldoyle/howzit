@@ -120,7 +120,10 @@ const DEFAULT_MINUTES = 10
 const MAX_SETS = 10
 
 /** The weight of one set of a saved lift. */
-function setWeight(lift: SavedLift, index: number): number {
+function setWeight(
+  lift: Pick<SavedLift, 'weightKg' | 'setWeightsKg'>,
+  index: number,
+): number {
   return lift.setWeightsKg?.[index] ?? lift.weightKg
 }
 
@@ -412,6 +415,149 @@ export function workoutItems(input: {
         : item
     })
   return [...planned, ...extra]
+}
+
+/**
+ * What a saved lift holds, as one string, so two readings of the server
+ * can be compared. An exercise with nothing saved is the empty string.
+ */
+export function liftSignature(
+  lift: Omit<SavedLift, 'exercise'> | undefined,
+): string {
+  if (lift === undefined || lift.reps.length === 0) {
+    return ''
+  }
+  const sets = lift.reps.map(
+    (reps, index) => `${String(reps)}@${String(setWeight(lift, index))}`,
+  )
+  return `${sets.join(',')}${lift.timed === true ? ' s' : ''}`
+}
+
+/** Today's saved lifts as signatures, by exercise key. */
+export function todaySignatures(
+  lifts: readonly DayLift[],
+  today: string,
+): Record<string, string> {
+  return Object.fromEntries(
+    lifts
+      .filter((lift) => lift.day === today)
+      .map((lift) => [itemKey(lift.exercise), liftSignature(lift)]),
+  )
+}
+
+// Today's lift for one exercise put into the workout: its sets come in
+// done, and the sets still to do after them stay as they were.
+function adopt(
+  items: readonly GymItem[],
+  key: string,
+  lift: DayLift | undefined,
+): GymItem[] {
+  let at = items.findIndex(
+    (item) => item.kind === 'sets' && itemKey(item.name) === key,
+  )
+  if (at === -1) {
+    // The coach may have used another name for the same exercise. Only
+    // one not started here, since a started one is saved under its own.
+    at = items.findIndex(
+      (item) =>
+        item.kind === 'sets' &&
+        !item.sets.some((set) => set.done) &&
+        exerciseKey(item.name) === exerciseKey(key),
+    )
+  }
+  const found = items[at]
+  if (lift === undefined) {
+    // Taken off the log elsewhere, so nothing here counts as done.
+    return items.map((item, index) =>
+      index === at && item.kind === 'sets'
+        ? { ...item, sets: item.sets.map((set) => ({ ...set, done: false })) }
+        : item,
+    )
+  }
+  const done: GymSet[] = lift.reps.map((reps, index) => ({
+    id: index,
+    weightKg: setWeight(lift, index),
+    reps,
+    done: true,
+  }))
+  if (found?.kind !== 'sets') {
+    return [
+      ...items,
+      {
+        kind: 'sets',
+        name: lift.exercise,
+        plan: '',
+        timed: lift.timed === true,
+        sets: done,
+      },
+    ]
+  }
+  const count = Math.max(0, found.sets.length - done.length)
+  const undone = found.sets.filter((set) => !set.done)
+  const current = done.at(-1)?.weightKg ?? 0
+  const left = (count === 0 ? [] : undone.slice(-count)).map((set, index) => ({
+    ...set,
+    id: done.length + index,
+    weightKg: current,
+  }))
+  return items.map((item, index) =>
+    index === at
+      ? {
+          ...found,
+          // Saved under the server's name from here, so it replaces that
+          // lift rather than adding a second one beside it.
+          name: lift.exercise,
+          timed: found.timed || lift.timed === true,
+          sets: [...done, ...left],
+        }
+      : item,
+  )
+}
+
+/**
+ * Brings in sets saved elsewhere while the workout was open, such as an
+ * exercise told to the coach. `seen` is what the server held when last
+ * looked at, and `sent` what this screen saved itself, so its own saves
+ * landing late are not mistaken for someone else's. Null when nothing
+ * changed.
+ */
+export function followServer(
+  draft: {
+    items: readonly GymItem[]
+    seen?: Readonly<Record<string, string>>
+    sent?: Readonly<Record<string, readonly string[]>>
+  },
+  lifts: readonly DayLift[],
+  today: string,
+): { items: GymItem[]; seen: Record<string, string> } | null {
+  const now = todaySignatures(lifts, today)
+  if (draft.seen === undefined) {
+    // A draft from before this was kept: start watching from here.
+    return { items: [...draft.items], seen: now }
+  }
+  const seen = draft.seen
+  const keys = new Set([...Object.keys(seen), ...Object.keys(now)])
+  let items = [...draft.items]
+  let moved = false
+  for (const key of keys) {
+    const was = seen[key] ?? ''
+    const is = now[key] ?? ''
+    if (was === is) {
+      continue
+    }
+    moved = true
+    if (draft.sent?.[key]?.includes(is) === true) {
+      continue
+    }
+    items = adopt(
+      items,
+      key,
+      lifts.find(
+        (lift) => lift.day === today && itemKey(lift.exercise) === key,
+      ),
+    )
+  }
+  return moved ? { items, seen: now } : null
 }
 
 /** A new exercise added in the gym screen, started from last time. */
