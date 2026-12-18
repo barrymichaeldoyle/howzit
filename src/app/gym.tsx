@@ -55,6 +55,7 @@ import {
   withSet,
   withWeight,
   workoutItems,
+  nextUp,
   followServer,
   liftSignature,
   todaySignatures,
@@ -163,6 +164,16 @@ export default function GymScreen() {
     return () => clearTimeout(timer)
   }, [rest, key])
 
+  // Worked out again as sets change, so it never names an exercise that
+  // was finished meanwhile, here or through the coach.
+  const upNext =
+    rest === null || draft === null
+      ? undefined
+      : nextUp(
+          draft.items,
+          draft.items.findIndex((item) => item.name === rest.next),
+        )
+
   const hold = draft?.hold ?? null
   const heldItem = hold === null ? undefined : draft?.items[hold.index]
   const heldSeconds =
@@ -214,13 +225,14 @@ export default function GymScreen() {
         ),
       }
       held = next
-      const after = next.sets.every((one) => one.done)
-        ? current.items[over.index + 1]?.name
-        : next.name
+      const items = current.items.map((one, at) =>
+        at === over.index ? next : one,
+      )
+      const after = nextUp(items, over.index)
       return {
         ...current,
         hold: null,
-        items: current.items.map((one, at) => (at === over.index ? next : one)),
+        items,
         startedAt: current.startedAt ?? Date.now(),
         ticked: current.ticked?.includes(itemKey(next.name))
           ? current.ticked
@@ -259,7 +271,11 @@ export default function GymScreen() {
         void Notifications.getPermissionsAsync().then(async (permission) => {
           if (permission.granted) {
             reminder.current = await Notifications.scheduleNotificationAsync({
-              content: { title: 'Rest over', body: `Next: ${rest.next}` },
+              content: {
+                title: 'Rest over',
+                body:
+                  upNext === undefined ? 'Time to finish' : `Next: ${upNext}`,
+              },
               trigger: {
                 type: Notifications.SchedulableTriggerInputTypes.DATE,
                 date: rest.endsAt,
@@ -271,7 +287,7 @@ export default function GymScreen() {
       }
     })
     return () => listener.remove()
-  }, [rest])
+  }, [rest, upNext])
 
   function setDraft(change: (current: Draft) => Draft) {
     if (draft !== null) {
@@ -388,8 +404,10 @@ export default function GymScreen() {
           },
     )
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
-    const lastSet = next.sets.every((one) => one.done)
-    const after = lastSet ? items[index + 1]?.name : next.name
+    const after = nextUp(
+      items.map((one, at) => (at === index ? next : one)),
+      index,
+    )
     if (after !== undefined) {
       setDraft((current) => ({
         ...current,
@@ -763,7 +781,7 @@ export default function GymScreen() {
         >
           <View style={styles.restWords}>
             <ThemedText type="small" themeColor="textSecondary">
-              Rest, then {rest.next}
+              {upNext === undefined ? 'Rest' : `Rest, then ${upNext}`}
             </ThemedText>
             <ThemedText type="figure" themeColor="training">
               {clock((rest.endsAt - now) / 1000)}

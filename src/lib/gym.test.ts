@@ -5,6 +5,7 @@ import {
   clock,
   followServer,
   liftSignature,
+  nextUp,
   prescription,
   progress,
   restFor,
@@ -459,5 +460,45 @@ describe('sets saved elsewhere while the workout is open', () => {
 
   it('starts watching a draft kept before it had anything seen', () => {
     expect(followServer({ items: [curl] }, before, today)?.seen).toEqual(seen)
+  })
+})
+
+const exercise = (name: string, done: boolean[]): SetsItem => ({
+  kind: 'sets',
+  name,
+  plan: '',
+  timed: false,
+  sets: done.map((one, id) => ({ id, weightKg: 0, reps: 10, done: one })),
+})
+
+describe('nextUp', () => {
+  const items = [
+    exercise('Leg press', [true, false]),
+    exercise('Concentration curl', [true, true]),
+    exercise('Plank', [false]),
+  ]
+
+  it('stays on an exercise with sets left', () => {
+    expect(nextUp(items, 0)).toBe('Leg press')
+  })
+
+  it('skips one finished meanwhile', () => {
+    expect(nextUp(items, 1)).toBe('Plank')
+  })
+
+  it('wraps round to one skipped earlier', () => {
+    const later = [items[0], items[1], exercise('Plank', [true])].filter(
+      (item) => item !== undefined,
+    )
+    expect(nextUp(later, 2)).toBe('Leg press')
+  })
+
+  it('is undefined when everything is done', () => {
+    expect(
+      nextUp(
+        [items[1]].filter((item) => item !== undefined),
+        0,
+      ),
+    ).toBe(undefined)
   })
 })

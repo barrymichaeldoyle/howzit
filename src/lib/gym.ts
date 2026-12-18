@@ -560,6 +560,21 @@ export function followServer(
   return moved ? { items, seen: now } : null
 }
 
+/**
+ * The exercise to go to next: the one at `from` while it has sets left,
+ * then the next one with work left, wrapping round to any skipped.
+ */
+export function nextUp(
+  items: readonly GymItem[],
+  from: number,
+): string | undefined {
+  const left = (item: GymItem) =>
+    item.kind === 'sets' ? item.sets.some((set) => !set.done) : !item.done
+  const start = Math.max(0, from)
+  const order = [...items.slice(start), ...items.slice(0, start)]
+  return order.find(left)?.name
+}
+
 /** A new exercise added in the gym screen, started from last time. */
 export function addedItem(
   name: string,
