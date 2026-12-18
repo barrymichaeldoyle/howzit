@@ -86,13 +86,19 @@ export function Composer({
     // the box after it has been cleared.
     dictation.discard()
     setSending(true)
-    const sent = await onSend(message, photo)
-    if (sent) {
-      setText('')
-      setPhoto(null)
-      // Clearing through the native command as well makes iOS measure the
-      // box again. With the state change alone a tall box stays tall.
-      input.current?.clear()
+    // Cleared at once, as a chat app does. The message shows in the chat
+    // while it goes, and comes back here if it does not.
+    const outgoingPhoto = photo
+    setText('')
+    setPhoto(null)
+    // Clearing through the native command as well makes iOS measure the
+    // box again. With the state change alone a tall box stays tall.
+    input.current?.clear()
+    const sent = await onSend(message, outgoingPhoto)
+    if (!sent) {
+      // Unless they have started on something else meanwhile.
+      setText((typed) => (typed === '' ? message : typed))
+      setPhoto((chosen) => chosen ?? outgoingPhoto)
     }
     setSending(false)
   }

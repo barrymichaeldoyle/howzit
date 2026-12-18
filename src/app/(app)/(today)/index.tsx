@@ -126,19 +126,24 @@ function HomeComposer({
     // Out of the way at once, so the reply and the rings are in view.
     Keyboard.dismiss()
     onSend()
+    // Straight to the chat, where the message already shows, as it would
+    // in any chat app.
+    router.navigate('/coach')
     try {
       await sendMessage(text, photo)
     } catch (caught) {
-      setError(
-        problemText(
-          caught,
-          'That did not send. Check your connection and try again.',
-        ),
+      const problem = problemText(
+        caught,
+        'That did not send. Check your connection and try again.',
+      )
+      // Here for when they come back, where the message waits in the box.
+      setError(problem)
+      Alert.alert(
+        'That did not send',
+        `${problem}\n\nIt is back in the box on Today.`,
       )
       return false
     }
-    // Only after it landed, so a failure stays here beside its message.
-    router.navigate('/coach')
     return true
   }
   return (

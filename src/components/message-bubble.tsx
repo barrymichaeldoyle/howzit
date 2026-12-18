@@ -105,7 +105,8 @@ export function MessageBubble({
           )}
         </View>
       )}
-      {status === 'pending' && text === '' ? (
+      {/* A photo of their own still uploading has no words, and no dots. */}
+      {!mine && status === 'pending' && text === '' ? (
         <View style={styles.wait}>
           <View style={styles.working}>
             <TypingDots />

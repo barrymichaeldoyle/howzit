@@ -4,6 +4,7 @@ import { Alert } from 'react-native'
 import { api } from '@/convex/_generated/api'
 import type { Id } from '@/convex/_generated/dataModel'
 import { localDay, localTime } from '@/convex/lib/day'
+import { addOutgoing, removeOutgoing, useOutgoing } from '@/lib/outgoing'
 import { problemText } from '@/lib/problem'
 
 export type Photo = {
@@ -13,9 +14,39 @@ export type Photo = {
   label?: boolean
 }
 
-/** The conversation, oldest first. `undefined` while loading. */
+type Message = NonNullable<
+  ReturnType<typeof useQuery<typeof api.messages.list>>
+>[number]
+
+/**
+ * The conversation, oldest first, with any photo still uploading at the
+ * end. `undefined` while loading.
+ */
 export function useMessages() {
-  return useQuery(api.messages.list, { rich: true })
+  const messages = useQuery(api.messages.list, { rich: true })
+  const outgoing = useOutgoing()
+  if (messages === undefined || outgoing.length === 0) {
+    return messages
+  }
+  return [
+    ...messages,
+    ...outgoing.map((message): Message => ({
+      _id: `outgoing-${message.id}` as Id<'messages'>,
+      day: message.day,
+      role: 'user',
+      text: message.text.trim(),
+      status: 'pending',
+      activity: null,
+      thinking: null,
+      heldBack: false,
+      imageUrl: message.uri,
+      replies: [],
+      logged: null,
+      workouts: [],
+      plans: [],
+      weights: [],
+    })),
+  ]
 }
 
 /** Whether the app can reach the server right now. */
@@ -81,8 +112,20 @@ export function useSendMessage() {
       )
       return
     }
-    let imageId: Id<'_storage'> | null = null
-    if (photo !== null) {
+    if (photo === null) {
+      const now = new Date()
+      await send({ text, day: localDay(now), localTime: localTime(now) })
+      return
+    }
+    // In the chat at once, while the photo goes up. By the time `send`
+    // resolves, the list from the server has the message, so it does not
+    // blink out and back.
+    const outgoingId = addOutgoing({
+      text,
+      uri: photo.uri,
+      day: localDay(new Date()),
+    })
+    try {
       const file = await (await fetch(photo.uri)).blob()
       const upload = await fetch(await generateUploadUrl(), {
         method: 'POST',
@@ -93,17 +136,16 @@ export function useSendMessage() {
         throw new Error('The photo did not upload')
       }
       const body: { storageId: Id<'_storage'> } = await upload.json()
-      imageId = body.storageId
+      const now = new Date()
+      await send({
+        text,
+        day: localDay(now),
+        localTime: localTime(now),
+        imageId: body.storageId,
+        ...(photo.label === true ? { scan: 'label' as const } : {}),
+      })
+    } finally {
+      removeOutgoing(outgoingId)
     }
-    const now = new Date()
-    await send({
-      text,
-      day: localDay(now),
-      localTime: localTime(now),
-      ...(imageId === null ? {} : { imageId }),
-      ...(imageId !== null && photo?.label === true
-        ? { scan: 'label' as const }
-        : {}),
-    })
   }
 }
