@@ -602,8 +602,13 @@ export default function GymScreen() {
         </Pressable>
         <View style={styles.clock}>
           {startedAt !== null && (
+            // One line however large the text: a wrapped clock reads as
+            // two numbers.
             <ThemedText
               type="figure"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              maxFontSizeMultiplier={1.5}
               accessibilityLabel={`${Math.floor(minutes)} ${Math.floor(minutes) === 1 ? 'minute' : 'minutes'} in`}
             >
               {clock(minutes * 60)}
@@ -965,6 +970,8 @@ function SetsCard({
         <ThemedText
           type="small"
           themeColor="textSecondary"
+          numberOfLines={1}
+          adjustsFontSizeToFit
           style={styles.setNumber}
         >
           Set
