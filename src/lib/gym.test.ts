@@ -190,9 +190,15 @@ describe('changing sets', () => {
     expect(changed.sets.map((set) => set.weightKg)).toEqual([12, 10, 14])
   })
 
-  it('changes reps for one set only', () => {
-    expect(withReps(curl, 1, 8).sets.map((set) => set.reps)).toEqual([
-      12, 8, 12,
+  it('carries a new rep target to the later sets that shared it', () => {
+    expect(withReps(curl, 1, 8).sets.map((set) => set.reps)).toEqual([12, 8, 8])
+    const split = withReps(withReps(curl, 2, 10), 1, 8)
+    expect(split.sets.map((set) => set.reps)).toEqual([12, 8, 10])
+  })
+
+  it('corrects a done set alone', () => {
+    expect(withReps(curl, 0, 9).sets.map((set) => set.reps)).toEqual([
+      9, 12, 12,
     ])
   })
 

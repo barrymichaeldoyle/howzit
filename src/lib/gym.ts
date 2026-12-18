@@ -222,11 +222,26 @@ export function withWeight(
   }
 }
 
-/** New reps, or seconds, for one set only. */
+/**
+ * New reps, or seconds. A set already done is a correction to that set
+ * alone. A set still to come is a new target, so later sets that shared
+ * the old one follow it.
+ */
 export function withReps(item: SetsItem, id: number, reps: number): SetsItem {
+  const at = item.sets.findIndex((set) => set.id === id)
+  const edited = item.sets[at]
   return {
     ...item,
-    sets: item.sets.map((set) => (set.id === id ? { ...set, reps } : set)),
+    sets: item.sets.map((set, index) =>
+      index === at ||
+      (edited !== undefined &&
+        !edited.done &&
+        index > at &&
+        !set.done &&
+        set.reps === edited.reps)
+        ? { ...set, reps }
+        : set,
+    ),
   }
 }
 
