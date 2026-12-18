@@ -63,6 +63,7 @@ import {
   type Best,
   nextUp,
   sessionMinutes,
+  tickedAt,
   followServer,
   liftSignature,
   todaySignatures,
@@ -241,7 +242,7 @@ export default function GymScreen() {
         hold: null,
         items,
         startedAt: current.startedAt ?? Date.now(),
-        lastAt: Date.now(),
+        lastAt: tickedAt(current.lastAt, Date.now()),
         ticked: current.ticked?.includes(itemKey(next.name))
           ? current.ticked
           : [...(current.ticked ?? []), itemKey(next.name)],
@@ -351,7 +352,7 @@ export default function GymScreen() {
       }),
       startedAt:
         started && current.startedAt === null ? Date.now() : current.startedAt,
-      ...(started ? { lastAt: Date.now() } : {}),
+      ...(started ? { lastAt: tickedAt(current.lastAt, Date.now()) } : {}),
     }))
     return changed
   }

@@ -12,6 +12,7 @@ import {
   restFor,
   savedLift,
   sessionMinutes,
+  tickedAt,
   startingItem,
   typedNumber,
   withoutLastSet,
@@ -601,5 +602,27 @@ describe('newBest', () => {
       { day: '2026-12-15', exercise: 'Push-ups', weightKg: 0, reps: [20] },
     ]
     expect(newBest(pushUps, did, today)).toEqual({ kind: 'reps', value: 21 })
+  })
+})
+
+describe('tickedAt', () => {
+  const minute = 60_000
+  const start = Date.UTC(2026, 11, 18, 17)
+
+  it('moves on with each tick during a session', () => {
+    expect(tickedAt(undefined, start)).toBe(start)
+    expect(tickedAt(start, start + 5 * minute)).toBe(start + 5 * minute)
+    expect(tickedAt(start, start + 20 * minute)).toBe(start + 20 * minute)
+  })
+
+  it('keeps the end where it was for a set ticked after the session went idle', () => {
+    expect(tickedAt(start, start + 60 * minute)).toBe(start)
+    expect(
+      sessionMinutes(
+        start - 30 * minute,
+        tickedAt(start, start + 60 * minute),
+        start + 60 * minute,
+      ),
+    ).toBe(33)
   })
 })

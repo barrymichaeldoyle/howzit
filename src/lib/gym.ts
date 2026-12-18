@@ -415,6 +415,15 @@ export function sessionMinutes(
   return Math.max(0, (end - startedAt) / 60_000)
 }
 
+/**
+ * When a tick should count as the last one. A set ticked after the
+ * session went idle, say one forgotten until home, is saved but does not
+ * stretch the session over the gap.
+ */
+export function tickedAt(lastAt: number | undefined, now: number): number {
+  return lastAt !== undefined && now - lastAt > IDLE_MS ? lastAt : now
+}
+
 /** "1:05" for 65 seconds. Never below zero. */
 export function clock(seconds: number): string {
   const whole = Math.max(0, Math.ceil(seconds))
