@@ -1,8 +1,8 @@
 import { useMutation, useQuery } from 'convex/react'
 import { useState } from 'react'
 import { api } from '@/convex/_generated/api'
-import { anyDone } from '@/lib/gym'
-import { useDrafts } from '@/lib/workout-draft'
+import { anyDone, progress } from '@/lib/gym'
+import { useDrafts, type Draft } from '@/lib/workout-draft'
 import { useToday } from '@/hooks/use-today'
 
 /** Every exercise logged, newest first. Undefined while loading. */
@@ -43,6 +43,24 @@ export type ActiveWorkout = {
   planId: string | null
   title: string
   startedAt: number
+  // When a set was last ticked on this phone, if one was.
+  lastAt?: number
+  // Every set ticked, with only Finish left.
+  allDone: boolean
+}
+
+// What the phone's own copy of the workout adds, when it has one.
+function fromDraft(
+  draft: Draft | undefined,
+): Pick<ActiveWorkout, 'lastAt' | 'allDone'> {
+  if (draft === undefined) {
+    return { allDone: false }
+  }
+  const counts = progress([...draft.items])
+  return {
+    ...(draft.lastAt === undefined ? {} : { lastAt: draft.lastAt }),
+    allDone: counts.total > 0 && counts.done === counts.total,
+  }
 }
 
 /**
@@ -62,6 +80,7 @@ export function useActiveWorkout(): ActiveWorkout | null {
       planId: planned._id,
       title: planned.title,
       startedAt: planned.startedAt,
+      ...fromDraft(drafts.get(planned._id)),
     }
   }
   for (const draft of drafts.values()) {
@@ -72,7 +91,12 @@ export function useActiveWorkout(): ActiveWorkout | null {
       now - draft.startedAt < ACTIVE_MS &&
       anyDone([...draft.items])
     ) {
-      return { planId: null, title: 'Gym session', startedAt: draft.startedAt }
+      return {
+        planId: null,
+        title: 'Gym session',
+        startedAt: draft.startedAt,
+        ...fromDraft(draft),
+      }
     }
   }
   return null

@@ -6,6 +6,7 @@ import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
 import { useActiveWorkout } from '@/hooks/use-lifts'
 import { useTheme } from '@/hooks/use-theme'
+import { sessionMinutes } from '@/lib/gym'
 
 /**
  * The way back to a workout left open, so stepping out to ask the coach
@@ -22,11 +23,19 @@ export function ActiveWorkout() {
   if (active === null) {
     return null
   }
-  const minutes = Math.max(0, Math.floor((now - active.startedAt) / 60_000))
+  // The same length Finish will log, so a long gap after the last set
+  // does not keep adding up.
+  const minutes = Math.floor(
+    sessionMinutes(active.startedAt, active.lastAt, now),
+  )
+  const length = `${minutes} min`
+  const next = active.allDone
+    ? 'every set done, tap to finish'
+    : 'back to your sets'
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${active.title}, ${minutes} minutes in. Back to your sets`}
+      accessibilityLabel={`${active.title}, ${length}, ${next}`}
       onPress={() =>
         router.push({
           pathname: '/gym',
@@ -44,7 +53,7 @@ export function ActiveWorkout() {
           {active.title}
         </ThemedText>
         <ThemedText type="small" style={{ color: theme.background }}>
-          {`${minutes} min in · back to your sets`}
+          {`${length} · ${next}`}
         </ThemedText>
       </View>
       <Icon name="forward" color={theme.background} size={16} />
