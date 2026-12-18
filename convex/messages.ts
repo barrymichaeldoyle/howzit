@@ -1,6 +1,7 @@
 import { v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import { findProfile, requireProfile } from './lib/auth'
+import { sessionLines } from './lib/exercises'
 import { plainText } from './lib/rich'
 import { sendMessage } from './lib/sendMessage'
 import type { Id } from './_generated/dataModel'
@@ -99,6 +100,10 @@ export const list = query({
             energyKj: plan.energyKj,
             proteinG: plan.proteinG,
             done: plan.doneAt !== undefined,
+            // Whether the gym screen can lay out its sets, so the card can
+            // offer to log them.
+            loggable:
+              plan.kind === 'workout' && sessionLines(plan.details).length > 0,
           })),
           weights: weights.filter((weight) => weight !== null),
         }

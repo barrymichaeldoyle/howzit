@@ -134,6 +134,7 @@ type Plan = {
   energyKj: number
   proteinG: number
   done: boolean
+  loggable: boolean
 }
 
 // With more than this a card of buttons is a wall, so a long plan is
@@ -162,6 +163,7 @@ export function PlanCard({ plans }: { plans: Plan[] }) {
         {ordered.map((plan) => {
           const [weekday = '', date = ''] = dayLabel(plan.day).split(' ')
           const when = plan.day === today ? 'Today' : dayLabel(plan.day)
+          const loggable = plan.loggable && !plan.done && plan.day <= today
           return (
             <CardRow
               key={plan._id}
@@ -194,12 +196,18 @@ export function PlanCard({ plans }: { plans: Plan[] }) {
               }
             >
               {plan.kind === 'workout' && (
+                // A session it can lay out opens straight to its sets,
+                // which shows the whole plan anyway.
                 <CardAction
-                  label="Open"
-                  hint={`Shows ${plan.title}, where you can log its sets`}
+                  label={loggable ? 'Log sets' : 'Open'}
+                  hint={
+                    loggable
+                      ? 'Tick off sets as you go. You can leave and come back.'
+                      : `Shows ${plan.title}`
+                  }
                   onPress={() =>
                     router.push({
-                      pathname: '/session',
+                      pathname: loggable ? '/gym' : '/session',
                       params: { planId: plan._id },
                     })
                   }
