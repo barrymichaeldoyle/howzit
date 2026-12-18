@@ -55,6 +55,8 @@ import {
   withSet,
   withWeight,
   workoutItems,
+  newBest,
+  type Best,
   nextUp,
   sessionMinutes,
   followServer,
@@ -321,7 +323,8 @@ export default function GymScreen() {
   const startedAt = draft.startedAt
   const minutes = sessionMinutes(startedAt, draft.lastAt, now)
   const counts = progress([...items])
-  const title = plan?.title ?? 'Gym session'
+  // Blank, not a stand-in name, while a plan's own is still loading.
+  const title = plan?.title ?? (planId === null ? 'Gym session' : '')
 
   // Changes one item from the store's latest copy, never this render's,
   // so a tick and a weight typed just before it both land. Gives back
@@ -599,7 +602,7 @@ export default function GymScreen() {
               type="figure"
               accessibilityLabel={`${Math.floor(minutes)} ${Math.floor(minutes) === 1 ? 'minute' : 'minutes'} in`}
             >
-              {clock((now - startedAt) / 1000)}
+              {clock(minutes * 60)}
             </ThemedText>
           )}
         </View>
@@ -693,6 +696,7 @@ export default function GymScreen() {
               item={item}
               unit={unit}
               last={lastText(item.name, history ?? [], today, unit)}
+              best={bestText(newBest(item, history ?? [], today), unit)}
               onWeight={(setId, kg) =>
                 edit(index, setId, (one) => withWeight(one, setId, kg))
               }
@@ -857,6 +861,18 @@ function lastText(
   return found === undefined ? null : setsText(found, unit)
 }
 
+function bestText(best: Best | null, unit: WeightUnit): string | null {
+  if (best === null) {
+    return null
+  }
+  if (best.kind === 'kg') {
+    return `${liftWeight(best.value, unit)} ${unit}`
+  }
+  return best.kind === 'seconds'
+    ? `${best.value} s held`
+    : `${best.value} ${best.value === 1 ? 'rep' : 'reps'}`
+}
+
 /** Exercise names to offer when adding: the person's own, then the library. */
 function knownNames(lifts: readonly { exercise: string }[]): string[] {
   const seen = new Set<string>()
@@ -877,6 +893,8 @@ type SetsCardProps = {
   item: SetsItem
   unit: WeightUnit
   last: string | null
+  // What today beat from every session before, such as "14 kg".
+  best: string | null
   onWeight: (setId: number, kg: number) => void
   onReps: (setId: number, reps: number) => void
   onTick: (setId: number) => void
@@ -893,6 +911,7 @@ function SetsCard({
   item,
   unit,
   last,
+  best,
   onWeight,
   onReps,
   onTick,
@@ -911,7 +930,7 @@ function SetsCard({
   const untouched = item.sets.every((set) => !set.done)
   return (
     <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
-      <CardHead name={item.name} plan={item.plan} last={last} />
+      <CardHead name={item.name} plan={item.plan} last={last} best={best} />
 
       <View
         style={styles.setRow}
@@ -1067,7 +1086,7 @@ function CardioCard({
   const theme = useTheme()
   return (
     <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
-      <CardHead name={item.name} plan={item.plan} last={null} />
+      <CardHead name={item.name} plan={item.plan} last={null} best={null} />
       <View
         style={[
           styles.setRow,
@@ -1127,10 +1146,12 @@ function CardHead({
   name,
   plan,
   last,
+  best,
 }: {
   name: string
   plan: string
   last: string | null
+  best: string | null
 }) {
   const theme = useTheme()
   // Open in the card, so checking form mid-set never leaves the workout.
@@ -1153,6 +1174,11 @@ function CardHead({
           {last !== null && (
             <ThemedText type="small" themeColor="textSecondary">
               Last time {last}
+            </ThemedText>
+          )}
+          {best !== null && (
+            <ThemedText type="small" themeColor="gold">
+              New best: {best}
             </ThemedText>
           )}
         </View>

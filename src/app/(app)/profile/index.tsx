@@ -59,6 +59,7 @@ import type { IconName } from '@/components/icon'
 import { PRIVACY_URL, TERMS_URL } from '@/lib/links'
 import { problemText } from '@/lib/problem'
 import { useTheme } from '@/hooks/use-theme'
+import { forgetWorkouts } from '@/lib/workout-draft'
 
 const UNITS: { unit: EnergyUnit; label: string }[] = [
   { unit: 'kJ', label: 'Kilojoules' },
@@ -419,6 +420,7 @@ export default function ProfileScreen() {
   const leave = async () => {
     await forgetPhone()
     await forgetGlance()
+    forgetWorkouts()
     await signOut()
   }
   const router = useRouter()
@@ -436,6 +438,7 @@ export default function ProfileScreen() {
     }
     // The keys went with the profile. This clears the copies on the phone.
     await forgetGlance()
+    forgetWorkouts()
     // From here the profile is gone and this screen is about to unmount,
     // so a failure is reported in an alert, which outlives the screen.
     try {

@@ -5,6 +5,7 @@ import {
   clock,
   followServer,
   liftSignature,
+  newBest,
   nextUp,
   prescription,
   progress,
@@ -535,5 +536,63 @@ describe('sessionMinutes', () => {
     expect(
       sessionMinutes(start, start + 50 * minute, start + 3 * 60 * minute),
     ).toBe(53)
+  })
+})
+
+const curlWith = (weights: number[], done = true): SetsItem => ({
+  kind: 'sets',
+  name: 'Concentration curl',
+  plan: '',
+  timed: false,
+  sets: weights.map((weightKg, id) => ({ id, weightKg, reps: 10, done })),
+})
+
+describe('newBest', () => {
+  const today = '2026-12-18'
+  const before = [
+    {
+      day: '2026-12-15',
+      exercise: 'Concentration curls',
+      weightKg: 12,
+      reps: [10, 10],
+    },
+  ]
+
+  it('names a heavier weight than any session before', () => {
+    expect(newBest(curlWith([12, 14]), before, today)).toEqual({
+      kind: 'kg',
+      value: 14,
+    })
+  })
+
+  it('is null when nothing was beaten, or on the first go', () => {
+    expect(newBest(curlWith([12, 12]), before, today)).toBeNull()
+    expect(newBest(curlWith([14]), [], today)).toBeNull()
+    expect(newBest(curlWith([14], false), before, today)).toBeNull()
+  })
+
+  it('counts a longer hold and more bodyweight reps', () => {
+    const plank: SetsItem = {
+      kind: 'sets',
+      name: 'Plank',
+      plan: '',
+      timed: true,
+      sets: [{ id: 0, weightKg: 0, reps: 60, done: true }],
+    }
+    const held = [
+      { day: '2026-12-15', exercise: 'Plank', weightKg: 0, reps: [45, 50] },
+    ]
+    expect(newBest(plank, held, today)).toEqual({ kind: 'seconds', value: 60 })
+    const pushUps: SetsItem = {
+      kind: 'sets',
+      name: 'Push-ups',
+      plan: '',
+      timed: false,
+      sets: [{ id: 0, weightKg: 0, reps: 21, done: true }],
+    }
+    const did = [
+      { day: '2026-12-15', exercise: 'Push-ups', weightKg: 0, reps: [20] },
+    ]
+    expect(newBest(pushUps, did, today)).toEqual({ kind: 'reps', value: 21 })
   })
 })

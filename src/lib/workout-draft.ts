@@ -1,3 +1,4 @@
+import * as SecureStore from 'expo-secure-store'
 import { useSyncExternalStore } from 'react'
 import type { GymItem } from '@/lib/gym'
 
@@ -5,7 +6,9 @@ import type { GymItem } from '@/lib/gym'
  * The workout open in the gym screen, kept here rather than in the
  * screen so the person can leave it, look something up or talk to the
  * coach, and come back to it as it was. Done sets are also saved to the
- * server as they are ticked, so a restart rebuilds from there.
+ * server as they are ticked. The draft itself is kept on the phone too,
+ * so iOS closing the app on the drive home keeps when the last set was
+ * ticked, and a session with no plan.
  */
 type Rest = { endsAt: number; next: string }
 
@@ -39,14 +42,57 @@ export type Draft = {
   sent?: Readonly<Record<string, readonly string[]>>
 }
 
-let drafts: ReadonlyMap<string, Draft> = new Map()
+const STORE_KEY = 'workout-drafts'
+// A workout is over well within this. Anything older is dropped on load.
+const KEEP_MS = 12 * 60 * 60_000
+
+type Stored = { savedAt: number; drafts: [string, Draft][] }
+
+// Never throws: a lost draft costs the rest timer and the session length,
+// and the sets are on the server anyway.
+function load(): ReadonlyMap<string, Draft> {
+  try {
+    const raw = SecureStore.getItem(STORE_KEY)
+    if (raw === null) {
+      return new Map()
+    }
+    const stored = JSON.parse(raw) as Stored
+    if (Date.now() - stored.savedAt > KEEP_MS) {
+      return new Map()
+    }
+    return new Map(stored.drafts)
+  } catch {
+    return new Map()
+  }
+}
+
+function store(next: ReadonlyMap<string, Draft>) {
+  try {
+    if (next.size === 0) {
+      SecureStore.deleteItemAsync(STORE_KEY).catch(() => {})
+      return
+    }
+    const stored: Stored = { savedAt: Date.now(), drafts: [...next] }
+    SecureStore.setItem(STORE_KEY, JSON.stringify(stored))
+  } catch {
+    // Kept in memory still. Only a restart loses it.
+  }
+}
+
+let drafts: ReadonlyMap<string, Draft> = load()
 const listeners = new Set<() => void>()
 
 function changed(next: ReadonlyMap<string, Draft>) {
   drafts = next
+  store(next)
   for (const listener of listeners) {
     listener()
   }
+}
+
+/** Forgets every draft, on signing out, so the next person starts clean. */
+export function forgetWorkouts(): void {
+  changed(new Map())
 }
 
 /** The key a workout's draft is kept under. */

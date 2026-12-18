@@ -658,6 +658,46 @@ export function nextUp(
   return order.find(left)?.name
 }
 
+function most(values: number[]): number {
+  return Math.max(0, ...values)
+}
+
+export type Best = { kind: 'kg' | 'seconds' | 'reps'; value: number }
+
+/**
+ * What today's done sets beat from every earlier session of the same
+ * exercise: the heaviest weight, the longest hold, or for bodyweight
+ * work the most reps. Null the first time, since anything would be a
+ * best then, and when nothing was beaten.
+ */
+export function newBest(
+  item: SetsItem,
+  lifts: readonly DayLift[],
+  today: string,
+): Best | null {
+  const key = exerciseKey(item.name)
+  const before = lifts.filter(
+    (lift) => lift.day < today && exerciseKey(lift.exercise) === key,
+  )
+  const done = item.sets.filter((set) => set.done && set.reps > 0)
+  if (before.length === 0 || done.length === 0) {
+    return null
+  }
+  if (item.timed) {
+    const was = most(before.flatMap((lift) => lift.reps))
+    const now = most(done.map((set) => set.reps))
+    return now > was ? { kind: 'seconds', value: now } : null
+  }
+  const wasKg = most(before.map((lift) => lift.weightKg))
+  const nowKg = most(done.map((set) => set.weightKg))
+  if (nowKg > 0 || wasKg > 0) {
+    return nowKg > wasKg ? { kind: 'kg', value: nowKg } : null
+  }
+  const was = most(before.flatMap((lift) => lift.reps))
+  const now = most(done.map((set) => set.reps))
+  return now > was ? { kind: 'reps', value: now } : null
+}
+
 /** A new exercise added in the gym screen, started from last time. */
 export function addedItem(
   name: string,
