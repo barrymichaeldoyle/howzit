@@ -544,14 +544,18 @@ export default function GymScreen() {
     }
   }
 
+  // A session with no plan only counts once something was ticked in it,
+  // so sets already in today's log do not become a second workout.
+  const underway = planId !== null || startedAt !== null
+
   const confirmFinish = () => {
     Keyboard.dismiss()
-    // A session with no plan only counts once something was ticked in it,
-    // so sets already in today's log do not become a second workout.
-    if (counts.done === 0 || (planId === null && startedAt === null)) {
+    if (counts.done === 0 || !underway) {
       Alert.alert(
-        'Nothing ticked off yet',
-        'Tick each set as you finish it. It is saved straight away.',
+        counts.done === 0 ? 'Nothing ticked off yet' : 'Nothing new to finish',
+        counts.done === 0
+          ? 'Tick each set as you finish it. It is saved straight away.'
+          : 'These sets are already in today’s log. Tick a new set to start a session.',
       )
       return
     }
@@ -734,7 +738,7 @@ export default function GymScreen() {
           ),
         )}
 
-        {counts.total > 0 && counts.done === counts.total && (
+        {underway && counts.total > 0 && counts.done === counts.total && (
           <View style={styles.allDone}>
             <ThemedText type="label">Every set is ticked off.</ThemedText>
             <Button label="Finish the session" onPress={confirmFinish} />
