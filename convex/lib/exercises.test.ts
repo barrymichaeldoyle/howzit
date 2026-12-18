@@ -91,6 +91,19 @@ describe('sessionLines', () => {
     ])
   })
 
+  it('splits the numbers off a line with no colon', () => {
+    const lines = sessionLines(
+      'Concentration curl 3 x 12\nPlank 3x45 seconds\nRowing machine, 10 min\nLat pulldown - 45 kg, 3 x 10\nGoblet squat 12 reps',
+    )
+    expect(lines.map((line) => [line.name, line.rest])).toEqual([
+      ['Concentration curl', '3 x 12'],
+      ['Plank', '3x45 seconds'],
+      ['Rowing machine', '10 min'],
+      ['Lat pulldown', '45 kg, 3 x 10'],
+      ['Goblet squat', '12 reps'],
+    ])
+  })
+
   it('keeps a labelled line it does not know', () => {
     expect(sessionLines('Warm-up: 5 min easy bike')[0]).toEqual({
       name: 'Warm-up',

@@ -6,6 +6,7 @@ import { Icon } from '@/components/icon'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
 import type { Id } from '@/convex/_generated/dataModel'
+import { sessionLines } from '@/convex/lib/exercises'
 import { formatEnergy, type EnergyUnit } from '@/convex/lib/energy'
 import { useCompletePlan, useRemovePlan } from '@/hooks/use-plans'
 import { useTheme } from '@/hooks/use-theme'
@@ -30,6 +31,17 @@ type PlanListProps = {
   today: string
   // Plans for a later day can be read and removed, not ticked off.
   future: boolean
+}
+
+// Only a workout with exercises in it opens the set by set screen. A run
+// or a class is ticked off whole.
+function loggable(plan: PlanItem, future: boolean): boolean {
+  return (
+    plan.kind === 'workout' &&
+    !plan.done &&
+    !future &&
+    sessionLines(plan.details).length > 0
+  )
 }
 
 function figures(plan: PlanItem, unit: EnergyUnit): string {
@@ -100,52 +112,73 @@ export function PlanList({ plans, unit, today, future }: PlanListProps) {
           >
             {plan.done && <Icon name="check" color={theme.onMedal} size={18} />}
           </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint={
-              plan.kind === 'workout'
-                ? 'Shows the session and the muscles it works'
-                : 'Removes this from the plan after asking'
-            }
-            onPress={() =>
-              plan.kind === 'workout'
-                ? router.push({
-                    pathname: '/session',
+          <View style={styles.text}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint={
+                plan.kind === 'workout'
+                  ? 'Shows the session and the muscles it works'
+                  : 'Removes this from the plan after asking'
+              }
+              onPress={() =>
+                plan.kind === 'workout'
+                  ? router.push({
+                      pathname: '/session',
+                      params: { planId: plan._id },
+                    })
+                  : confirmRemove(plan)
+              }
+              style={styles.body}
+            >
+              <View style={styles.title}>
+                {plan.kind === 'workout' ? (
+                  <Icon name="dumbbell" color={theme.textSecondary} size={18} />
+                ) : (
+                  <Text
+                    style={styles.emoji}
+                    allowFontScaling={false}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no"
+                  >
+                    {foodEmoji(plan.title)}
+                  </Text>
+                )}
+                <ThemedText
+                  style={[styles.grow, plan.done && styles.struck]}
+                  themeColor={plan.done ? 'textSecondary' : 'text'}
+                >
+                  {plan.title}
+                </ThemedText>
+              </View>
+              {plan.details !== '' && (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {plan.details}
+                </ThemedText>
+              )}
+              <ThemedText type="small" themeColor="textSecondary">
+                {figures(plan, unit)}
+              </ThemedText>
+            </Pressable>
+            {loggable(plan, future) && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityHint="Tick off sets as you go. You can leave and come back."
+                onPress={() =>
+                  router.push({
+                    pathname: '/gym',
                     params: { planId: plan._id },
                   })
-                : confirmRemove(plan)
-            }
-            style={styles.text}
-          >
-            <View style={styles.title}>
-              {plan.kind === 'workout' ? (
-                <Icon name="dumbbell" color={theme.textSecondary} size={18} />
-              ) : (
-                <Text
-                  style={styles.emoji}
-                  allowFontScaling={false}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no"
-                >
-                  {foodEmoji(plan.title)}
-                </Text>
-              )}
-              <ThemedText
-                style={[styles.grow, plan.done && styles.struck]}
-                themeColor={plan.done ? 'textSecondary' : 'text'}
+                }
+                hitSlop={8}
+                style={[styles.log, { backgroundColor: theme.training }]}
               >
-                {plan.title}
-              </ThemedText>
-            </View>
-            {plan.details !== '' && (
-              <ThemedText type="small" themeColor="textSecondary">
-                {plan.details}
-              </ThemedText>
+                <Icon name="dumbbell" color={theme.background} size={14} />
+                <ThemedText type="label" style={{ color: theme.background }}>
+                  Log sets
+                </ThemedText>
+              </Pressable>
             )}
-            <ThemedText type="small" themeColor="textSecondary">
-              {figures(plan, unit)}
-            </ThemedText>
-          </Pressable>
+          </View>
         </Card>
       ))}
     </>
@@ -163,7 +196,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 2,
   },
-  text: { flex: 1, gap: 2 },
+  text: { flex: 1, gap: Spacing.two },
+  body: { gap: 2 },
+  log: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one + 2,
+    borderRadius: 999,
+  },
   title: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   grow: { flex: 1 },
   struck: { textDecorationLine: 'line-through' },

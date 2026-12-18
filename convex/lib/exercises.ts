@@ -906,6 +906,9 @@ const MARKER = /^\s*(\d+[.)]\s+|[-•*]\s+)/
  * exercise and have no label of their own, such as a closing note, are
  * left out.
  */
+const TRAILING_WORK =
+  /^(.*?[a-z)])\s*(?:[,–—-]\s*|\s)(\d+\s*(?:x|×|reps?\b|sets?\b|rounds?\b|min\b|mins\b|minutes?\b|seconds?\b|secs?\b|s\b|km\b|m\b|kg\b|lbs?\b).*)$/i
+
 export function sessionLines(details: string): SessionLine[] {
   return details.split('\n').flatMap((raw) => {
     const line = raw.replace(MARKER, '').trim()
@@ -914,7 +917,12 @@ export function sessionLines(details: string): SessionLine[] {
     }
     const colon = line.indexOf(':')
     const labelled = colon > 0 && colon <= 40
-    const name = labelled ? line.slice(0, colon).trim() : line
+    // Without a colon the numbers can still follow the name directly:
+    // "Plank 3 x 45 seconds", "Rower, 10 min".
+    const trailing = labelled ? null : TRAILING_WORK.exec(line)
+    const name = labelled
+      ? line.slice(0, colon).trim()
+      : (trailing?.[1] ?? line)
     const exercise = exerciseFor(name)
     // A line with no label of its own has to read as an exercise, not as
     // advice that mentions one ("Start lighter on the leg press if...").
@@ -926,7 +934,7 @@ export function sessionLines(details: string): SessionLine[] {
     return [
       {
         name,
-        rest: labelled ? line.slice(colon + 1).trim() : '',
+        rest: labelled ? line.slice(colon + 1).trim() : (trailing?.[2] ?? ''),
         exercise,
       },
     ]
