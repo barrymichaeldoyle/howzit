@@ -58,6 +58,9 @@ export type Exercise = {
   secondary: Muscle[]
   // How to do it well, a short line each.
   cues: string[]
+  // How it is measured when it is not sets of reps: minutes on a machine,
+  // or seconds held. Absent for sets of reps.
+  kind?: 'cardio' | 'hold'
 }
 
 // Listed loosely by body part. Order only breaks ties, so a pattern can be
@@ -210,7 +213,9 @@ export const EXERCISES: Exercise[] = [
   {
     id: 'lat-pulldown',
     name: 'Lat pulldown',
-    pattern: /\b(lat |wide[- ]grip |close[- ]grip )?pull[- ]?downs?\b/,
+    // "Vertical traction" is what some gyms in Europe label the machine.
+    pattern:
+      /\b(lat |wide[- ]grip |close[- ]grip )?pull[- ]?downs?\b|\bvertical traction\b/,
     primary: ['lats'],
     secondary: ['biceps', 'upperBack'],
     cues: [
@@ -269,7 +274,8 @@ export const EXERCISES: Exercise[] = [
   {
     id: 'row',
     name: 'Row',
-    pattern: /\brows?\b|\browing\b/,
+    // Not "rowing", which is the machine, see `rowing-machine`.
+    pattern: /\brows?\b/,
     primary: ['upperBack', 'lats'],
     secondary: ['biceps', 'rearDelts'],
     cues: [
@@ -372,13 +378,50 @@ export const EXERCISES: Exercise[] = [
     id: 'bicep-curl',
     name: 'Bicep curl',
     pattern:
-      /\b(bicep|biceps|barbell|dumbbell|db|ez[- ]?bar|cable|concentration|preacher|incline|spider) curls?\b|\bcurls?\b/,
+      /\b(bicep|biceps|barbell|dumbbell|db|ez[- ]?bar|cable|spider) curls?\b|\bcurls?\b/,
     primary: ['biceps'],
     secondary: ['forearms'],
     cues: [
       'Elbows stay pinned at your sides.',
       'Curl up, squeeze, then lower slowly all the way down.',
       'If you have to swing, the weight is too heavy.',
+    ],
+  },
+  {
+    id: 'concentration-curl',
+    name: 'Concentration curl',
+    pattern: /\bconcentration curls?\b/,
+    primary: ['biceps'],
+    secondary: ['forearms'],
+    cues: [
+      'Sit on a bench, knees wide, and lean forward a little.',
+      'Brace the back of your working arm against the inside of your thigh.',
+      'Curl the dumbbell up towards your shoulder, squeeze, then lower slowly until your arm is straight.',
+      'Only your forearm moves. Your upper arm stays on your thigh.',
+    ],
+  },
+  {
+    id: 'preacher-curl',
+    name: 'Preacher curl',
+    pattern: /\b(preacher|scott) curls?\b/,
+    primary: ['biceps'],
+    secondary: ['forearms'],
+    cues: [
+      'Armpits snug against the top of the pad, backs of your arms flat on it.',
+      'Curl up without lifting your elbows off the pad.',
+      'Lower slowly, stopping just short of locking your elbows.',
+    ],
+  },
+  {
+    id: 'incline-curl',
+    name: 'Incline dumbbell curl',
+    pattern: /\bincline (dumbbell |db )?curls?\b/,
+    primary: ['biceps'],
+    secondary: ['forearms'],
+    cues: [
+      'Lie back on a bench set at about 45 degrees, arms hanging straight down.',
+      'Curl up while keeping your elbows pointing at the floor.',
+      'Lower all the way, feeling the stretch at the bottom.',
     ],
   },
   {
@@ -654,6 +697,7 @@ export const EXERCISES: Exercise[] = [
       'Elbows under your shoulders, body in one straight line.',
       'Squeeze your glutes and do not let your hips sag.',
     ],
+    kind: 'hold',
   },
   {
     id: 'side-plank',
@@ -662,6 +706,7 @@ export const EXERCISES: Exercise[] = [
     primary: ['obliques'],
     secondary: ['abs', 'glutes'],
     cues: ['Elbow under your shoulder, hips lifted so your body is straight.'],
+    kind: 'hold',
   },
   {
     id: 'crunch',
@@ -723,6 +768,100 @@ export const EXERCISES: Exercise[] = [
     secondary: ['quads', 'frontDelts'],
     cues: ['Hands under your shoulders, drive your knees in one at a time.'],
   },
+  {
+    id: 'wall-sit',
+    name: 'Wall sit',
+    pattern: /\bwall sits?\b/,
+    primary: ['quads'],
+    secondary: ['glutes'],
+    cues: [
+      'Back flat on the wall, knees over your ankles at about 90 degrees.',
+    ],
+    kind: 'hold',
+  },
+  {
+    id: 'dead-hang',
+    name: 'Dead hang',
+    pattern: /\bdead hangs?\b|\bbar hangs?\b/,
+    primary: ['forearms', 'lats'],
+    secondary: ['upperBack'],
+    cues: ['Hang from the bar with straight arms and relaxed shoulders.'],
+    kind: 'hold',
+  },
+  // Cardio machines and the like, logged in minutes rather than sets.
+  {
+    id: 'rowing-machine',
+    name: 'Rowing machine',
+    pattern:
+      /\browing( machine)?\b|\brower\b|\b(row|rowing|concept ?2) ?ergs?\b/,
+    primary: ['quads', 'upperBack', 'lats'],
+    secondary: ['glutes', 'hamstrings', 'biceps'],
+    cues: [
+      'Push with your legs first, then lean back a little, then pull the handle to your lower ribs.',
+      'On the way back reverse it: arms, then lean, then bend your knees.',
+      'Most of the power comes from your legs, not your arms.',
+    ],
+    kind: 'cardio',
+  },
+  {
+    id: 'treadmill',
+    name: 'Treadmill',
+    // Only the machine: a run or walk outside is a session of its own,
+    // not a line in a gym workout.
+    pattern: /\btreadmill\b/,
+    primary: ['quads', 'calves'],
+    secondary: ['hamstrings', 'glutes'],
+    cues: ['Stand tall and land under your hips, not out in front.'],
+    kind: 'cardio',
+  },
+  {
+    id: 'bike',
+    name: 'Bike',
+    pattern:
+      /\b(exercise|stationary|spin|assault|air|echo) bikes?\b|\bspinning\b/,
+    primary: ['quads'],
+    secondary: ['glutes', 'hamstrings', 'calves'],
+    cues: ['Set the seat so your knee is only slightly bent at the bottom.'],
+    kind: 'cardio',
+  },
+  {
+    id: 'cross-trainer',
+    name: 'Cross trainer',
+    pattern: /\bcross[- ]?trainer\b|\belliptical\b/,
+    primary: ['quads', 'glutes'],
+    secondary: ['hamstrings', 'chest', 'upperBack'],
+    cues: ['Push and pull the handles as your legs move, chest up.'],
+    kind: 'cardio',
+  },
+  {
+    id: 'stair-climber',
+    name: 'Stair climber',
+    pattern: /\bstair ?(climber|master|mill)s?\b|\bstepper\b/,
+    primary: ['quads', 'glutes'],
+    secondary: ['calves', 'hamstrings'],
+    cues: ['Stand tall and only rest your hands on the rails.'],
+    kind: 'cardio',
+  },
+  {
+    id: 'ski-erg',
+    name: 'Ski erg',
+    pattern: /\bski ?ergs?\b/,
+    primary: ['lats', 'triceps'],
+    secondary: ['abs', 'upperBack'],
+    cues: ['Pull down with straight-ish arms and hinge at your hips.'],
+    kind: 'cardio',
+  },
+  {
+    id: 'skipping',
+    name: 'Skipping',
+    pattern: /\bskipping\b|\bjump(ing)? rope\b/,
+    primary: ['calves'],
+    secondary: ['quads', 'forearms'],
+    cues: [
+      'Small hops on the balls of your feet, turning the rope with your wrists.',
+    ],
+    kind: 'cardio',
+  },
 ]
 
 /** The exercise a name written by the coach or the person most likely is. */
@@ -755,6 +894,9 @@ export type SessionLine = {
   exercise: Exercise | null
 }
 
+// Longer than this, a line with no label is a note, not an exercise.
+const SHORT_LINE_WORDS = 8
+
 // "1. ", "- " or "• " at the start of a line.
 const MARKER = /^\s*(\d+[.)]\s+|[-•*]\s+)/
 
@@ -774,7 +916,11 @@ export function sessionLines(details: string): SessionLine[] {
     const labelled = colon > 0 && colon <= 40
     const name = labelled ? line.slice(0, colon).trim() : line
     const exercise = exerciseFor(name)
-    if (exercise === null && !labelled) {
+    // A line with no label of its own has to read as an exercise, not as
+    // advice that mentions one ("Start lighter on the leg press if...").
+    const sentence =
+      /[.!]$/.test(line) || line.split(/\s+/).length > SHORT_LINE_WORDS
+    if (!labelled && (exercise === null || sentence)) {
       return []
     }
     return [

@@ -136,6 +136,8 @@ export default defineSchema({
     // The weight of each set, in order, only when it changed between sets
     // (a drop after struggling). Absent means every set used weightKg.
     setWeightsKg: v.optional(v.array(v.number())),
+    // Each set was held for a time, such as a plank, so `reps` are seconds.
+    timed: v.optional(v.boolean()),
   }).index('by_profile_and_day', ['profileId', 'day']),
 
   workouts: defineTable({
@@ -248,6 +250,14 @@ export default defineSchema({
     routineId: v.optional(v.id('routines')),
     // Set once the person sent it to their Garmin, see `garminWorkouts.ts`.
     garminWorkoutId: v.optional(v.number()),
+    // When the first set of a workout was ticked off in the gym screen, so
+    // the time it took and the way back to it survive leaving the screen.
+    startedAt: v.optional(v.number()),
+    // The parts done in minutes rather than sets, such as a warm-up on the
+    // rower, ticked off in the gym screen. Sets go straight into `lifts`.
+    cardioDone: v.optional(
+      v.array(v.object({ name: v.string(), minutes: v.number() })),
+    ),
   }).index('by_profile_and_day', ['profileId', 'day']),
 
   // Something that repeats every week on one weekday. Each routine keeps

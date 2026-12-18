@@ -1,27 +1,44 @@
-import type { SessionLine } from '@/convex/lib/exercises'
+import {
+  exerciseFor,
+  sessionLines,
+  type Exercise,
+  type SessionLine,
+} from '@/convex/lib/exercises'
+import { exerciseHistories, exerciseKey } from '@/lib/strength'
 
 // What a planned line asks for: "4 x 8 at 60 kg, rest 90 s". Each part is
 // null when the line does not say.
 export type Prescription = {
   sets: number | null
-  // The low end of a range, so "8-12" starts at 8.
+  // The low end of a range, so "8-12" starts at 8. Seconds when `timed`.
   reps: number | null
+  // "3 x 45 seconds": each set is held for a time, not counted.
+  timed: boolean
   weightKg: number | null
   restSeconds: number | null
+  // "5 min easy": how long, for something done in one go.
+  minutes: number | null
 }
 
-const SETS_REPS = /(\d+)\s*(?:[x×]|sets?\s+of)\s*(\d+)/i
+const SETS_REPS =
+  /(\d+)\s*(?:[x×]|sets?\s+of)\s*(\d+)(?:\s*[-–]\s*\d+)?\s*(s\b|secs?\b|seconds?\b)?/i
 const WEIGHT = /(\d+(?:[.,]\d+)?)\s*(kg|lb|lbs)\b/i
 const REST =
   /rest\D{0,12}?(\d+(?:[.,]\d+)?)\s*(?:[-–to]+\s*\d+\s*)?(s\b|sec|seconds?|min|minutes?|m\b)/i
+const MINUTES = /(\d+(?:[.,]\d+)?)\s*(?:[-–]\s*\d+\s*)?(?:min|mins|minutes?)\b/i
+const HOLD = /(\d+)\s*(?:s|secs?|seconds?)\b/i
 
 const number = (text: string) => Number(text.replace(',', '.'))
 
-/** Reads the sets, reps, weight and rest out of a planned line. */
+/** Reads the sets, reps, weight, rest and time out of a planned line. */
 export function prescription(text: string): Prescription {
-  const setsReps = SETS_REPS.exec(text)
-  const weight = WEIGHT.exec(text)
   const rest = REST.exec(text)
+  // The rest is not part of the work, so "rest 2 min" is not two minutes
+  // on the rower.
+  const work = rest === null ? text : text.replace(rest[0], '')
+  const setsReps = SETS_REPS.exec(work)
+  const weight = WEIGHT.exec(work)
+  const minutes = MINUTES.exec(work)
   let weightKg: number | null = null
   if (weight !== null) {
     const value = number(weight[1] ?? '')
@@ -34,77 +51,260 @@ export function prescription(text: string): Prescription {
     const value = number(rest[1] ?? '')
     restSeconds = /^m/i.test(rest[2] ?? '') ? value * 60 : value
   }
+  // "Hold 45 s" with no sets is one timed set.
+  const hold = setsReps === null ? HOLD.exec(work) : null
   return {
-    sets: setsReps === null ? null : Number(setsReps[1]),
-    reps: setsReps === null ? null : Number(setsReps[2]),
+    sets: setsReps === null ? (hold === null ? null : 1) : Number(setsReps[1]),
+    reps:
+      setsReps === null
+        ? hold === null
+          ? null
+          : Number(hold[1])
+        : Number(setsReps[2]),
+    timed: setsReps?.[3] !== undefined || hold !== null,
     weightKg,
     restSeconds,
+    minutes:
+      setsReps === null && hold === null && minutes !== null
+        ? number(minutes[1] ?? '')
+        : null,
   }
 }
 
 // Sets are only ever added to the end, so a set's place when it is made
 // stays its id for the whole session.
-type GymSet = { id: number; reps: number; done: boolean }
+type GymSet = {
+  id: number
+  weightKg: number
+  // Seconds held when the exercise is timed.
+  reps: number
+  done: boolean
+}
 
-export type GymExercise = {
+type ItemBase = {
+  // The exercise's name as written, which is also what it is saved as.
   name: string
   // The planned line after the name, shown as a reminder.
   plan: string
-  weightKg: number
+}
+
+export type SetsItem = ItemBase & {
+  kind: 'sets'
+  // Each set is held for a number of seconds, such as a plank.
+  timed: boolean
   sets: GymSet[]
 }
 
-export type LastSession = { weightKg: number; reps: number[] }
+// Something done in one go and measured in minutes, such as the rower.
+export type CardioItem = ItemBase & {
+  kind: 'cardio'
+  minutes: number
+  done: boolean
+}
+
+export type GymItem = SetsItem | CardioItem
+
+// A lift as the server keeps it: one row per exercise per day.
+export type SavedLift = {
+  exercise: string
+  weightKg: number
+  reps: number[]
+  setWeightsKg?: number[]
+  timed?: boolean
+}
 
 const DEFAULT_SETS = 3
 const DEFAULT_REPS = 10
+const DEFAULT_SECONDS = 30
+const DEFAULT_MINUTES = 10
 const MAX_SETS = 10
 
+/** The weight of one set of a saved lift. */
+function setWeight(lift: SavedLift, index: number): number {
+  return lift.setWeightsKg?.[index] ?? lift.weightKg
+}
+
+/** The key two spellings of one exercise in a workout share. */
+export function itemKey(name: string): string {
+  return name.trim().toLowerCase()
+}
+
 /**
- * The sets to start an exercise with. The plan's numbers win, then the
- * last time it was done, then three sets of ten.
+ * What to start an exercise with. The plan's numbers win, then the last
+ * time it was done, then three sets of ten. Sets already saved today come
+ * back ticked, so leaving and coming back carries on where it was.
  */
-export function startingExercise(
-  line: Pick<SessionLine, 'name' | 'rest'>,
-  last: LastSession | undefined,
-): GymExercise {
+export function startingItem(
+  line: Pick<SessionLine, 'name' | 'rest'> & {
+    exercise: Pick<Exercise, 'kind'> | null
+  },
+  last: SavedLift | undefined,
+  saved?: SavedLift,
+): GymItem {
   const planned = prescription(line.rest)
+  const base = { name: line.name, plan: line.rest }
+  const cardio =
+    line.exercise?.kind === 'cardio' ||
+    (line.exercise === null && planned.minutes !== null)
+  if (cardio) {
+    return {
+      ...base,
+      kind: 'cardio',
+      minutes: planned.minutes ?? DEFAULT_MINUTES,
+      done: false,
+    }
+  }
+  const timed =
+    planned.timed ||
+    line.exercise?.kind === 'hold' ||
+    (planned.sets === null && last?.timed === true)
   const count = Math.min(
     planned.sets ?? last?.reps.length ?? DEFAULT_SETS,
     MAX_SETS,
   )
+  const plannedSets: GymSet[] = Array.from({ length: count }, (_, index) => ({
+    id: index,
+    weightKg:
+      planned.weightKg ??
+      (last === undefined
+        ? 0
+        : setWeight(last, Math.min(index, last.reps.length - 1))),
+    reps:
+      planned.reps ??
+      last?.reps[index] ??
+      last?.reps.at(-1) ??
+      (timed ? DEFAULT_SECONDS : DEFAULT_REPS),
+    done: false,
+  }))
+  if (saved === undefined || saved.reps.length === 0) {
+    return { ...base, kind: 'sets', timed, sets: plannedSets }
+  }
+  const done: GymSet[] = saved.reps.map((reps, index) => ({
+    id: index,
+    weightKg: setWeight(saved, index),
+    reps,
+    done: true,
+  }))
+  // The sets still to do carry on at the weight they were last lifting.
+  const current = done.at(-1)?.weightKg ?? 0
+  const left = plannedSets.slice(done.length).map((set, index) => ({
+    ...set,
+    id: done.length + index,
+    weightKg: current,
+  }))
   return {
-    name: line.name,
-    plan: line.rest,
-    weightKg: planned.weightKg ?? last?.weightKg ?? 0,
-    sets: Array.from({ length: count }, (_, index) => ({
-      id: index,
-      reps:
-        planned.reps ?? last?.reps[index] ?? last?.reps.at(-1) ?? DEFAULT_REPS,
-      done: false,
-    })),
+    ...base,
+    kind: 'sets',
+    timed: timed || saved.timed === true,
+    sets: [...done, ...left],
+  }
+}
+
+/**
+ * A new weight for one set. The sets after it that are not done yet and
+ * were at the same weight follow, since a change of dumbbells usually
+ * sticks, but a set already done keeps what it was.
+ */
+export function withWeight(
+  item: SetsItem,
+  id: number,
+  weightKg: number,
+): SetsItem {
+  const at = item.sets.findIndex((set) => set.id === id)
+  const before = item.sets[at]?.weightKg
+  return {
+    ...item,
+    sets: item.sets.map((set, index) =>
+      index === at || (index > at && !set.done && set.weightKg === before)
+        ? { ...set, weightKg }
+        : set,
+    ),
+  }
+}
+
+/** New reps, or seconds, for one set only. */
+export function withReps(item: SetsItem, id: number, reps: number): SetsItem {
+  return {
+    ...item,
+    sets: item.sets.map((set) => (set.id === id ? { ...set, reps } : set)),
+  }
+}
+
+/** One more set, like the last one. */
+export function withSet(item: SetsItem): SetsItem {
+  const last = item.sets.at(-1)
+  return {
+    ...item,
+    sets: [
+      ...item.sets,
+      {
+        id: (last?.id ?? -1) + 1,
+        weightKg: last?.weightKg ?? 0,
+        reps: last?.reps ?? (item.timed ? DEFAULT_SECONDS : DEFAULT_REPS),
+        done: false,
+      },
+    ],
+  }
+}
+
+/** Takes the last set off, when it is not done. */
+export function withoutLastSet(item: SetsItem): SetsItem {
+  const last = item.sets.at(-1)
+  return last === undefined || last.done || item.sets.length === 1
+    ? item
+    : { ...item, sets: item.sets.slice(0, -1) }
+}
+
+/**
+ * What to save for an exercise: its done sets in order, with per-set
+ * weights only when they differ. Null when nothing is done.
+ */
+export function savedLift(item: SetsItem): SavedLift | null {
+  const done = item.sets.filter((set) => set.done && set.reps > 0)
+  if (done.length === 0) {
+    return null
+  }
+  const weights = done.map((set) => set.weightKg)
+  const varies = weights.some((weight) => weight !== weights[0])
+  return {
+    exercise: item.name,
+    weightKg: Math.max(...weights),
+    reps: done.map((set) => set.reps),
+    ...(varies ? { setWeightsKg: weights } : {}),
+    ...(item.timed ? { timed: true } : {}),
   }
 }
 
 const DEFAULT_REST_SECONDS = 90
+const DEFAULT_HOLD_REST_SECONDS = 45
 
 /** How long to rest after a set of this exercise. */
-export function restFor(exercise: Pick<GymExercise, 'plan'>): number {
-  return prescription(exercise.plan).restSeconds ?? DEFAULT_REST_SECONDS
+export function restFor(item: Pick<SetsItem, 'plan' | 'timed'>): number {
+  return (
+    prescription(item.plan).restSeconds ??
+    (item.timed ? DEFAULT_HOLD_REST_SECONDS : DEFAULT_REST_SECONDS)
+  )
 }
 
-/** The lifts to save: each exercise with a set done, and only those sets. */
-export function liftsDone(
-  exercises: GymExercise[],
-): { exercise: string; weightKg: number; reps: number[] }[] {
-  return exercises.flatMap((exercise) => {
-    const reps = exercise.sets
-      .filter((set) => set.done && set.reps > 0)
-      .map((set) => set.reps)
-    return reps.length === 0
-      ? []
-      : [{ exercise: exercise.name, weightKg: exercise.weightKg, reps }]
-  })
+/** How much of a workout is done: sets ticked, and cardio as one each. */
+export function progress(items: GymItem[]): { done: number; total: number } {
+  let done = 0
+  let total = 0
+  for (const item of items) {
+    if (item.kind === 'cardio') {
+      total += 1
+      done += item.done ? 1 : 0
+    } else {
+      total += item.sets.length
+      done += item.sets.filter((set) => set.done).length
+    }
+  }
+  return { done, total }
+}
+
+/** Whether anything in a workout is done yet. */
+export function anyDone(items: GymItem[]): boolean {
+  return progress(items).done > 0
 }
 
 /** "1:05" for 65 seconds. Never below zero. */
@@ -112,4 +312,101 @@ export function clock(seconds: number): string {
   const whole = Math.max(0, Math.ceil(seconds))
   const minutes = Math.floor(whole / 60)
   return `${minutes}:${String(whole % 60).padStart(2, '0')}`
+}
+
+/**
+ * A typed number, or null when it is not one. Takes a comma for the
+ * decimal point, as many keyboards outside the US give.
+ */
+export function typedNumber(text: string): number | null {
+  const value = Number(text.trim().replace(',', '.'))
+  return text.trim() === '' || !Number.isFinite(value) || value < 0
+    ? null
+    : value
+}
+
+type DayLift = SavedLift & { day: string }
+
+/**
+ * Everything in a workout to tick off: the plan's lines, then anything
+ * else already saved today, such as an exercise told to the coach. Sets
+ * saved today come back done, so the screen carries on where it was.
+ * `lifts` is the person's history, newest first.
+ */
+export function workoutItems(input: {
+  details: string
+  cardioDone: readonly { name: string; minutes: number }[]
+  lifts: readonly DayLift[]
+  today: string
+}): GymItem[] {
+  const last = new Map(
+    exerciseHistories(input.lifts.filter((lift) => lift.day < input.today)).map(
+      (found) => [found.key, found.sessions[0]],
+    ),
+  )
+  const saved = input.lifts.filter((lift) => lift.day === input.today)
+  const used = new Set<DayLift>()
+  // The same name first, then the same exercise under another name, so
+  // "Vertical traction" in the plan finds a "Lat pulldown" told to the
+  // coach and saves over it rather than beside it.
+  const savedFor = (name: string): DayLift | undefined => {
+    const found =
+      saved.find(
+        (lift) => !used.has(lift) && itemKey(lift.exercise) === itemKey(name),
+      ) ??
+      saved.find(
+        (lift) =>
+          !used.has(lift) && exerciseKey(lift.exercise) === exerciseKey(name),
+      )
+    if (found !== undefined) {
+      used.add(found)
+    }
+    return found
+  }
+  const planned = sessionLines(input.details).map((line): GymItem => {
+    const item = startingItem(line, last.get(exerciseKey(line.name)))
+    if (item.kind === 'cardio') {
+      const done = input.cardioDone.find(
+        (part) => itemKey(part.name) === itemKey(line.name),
+      )
+      return done === undefined
+        ? item
+        : { ...item, minutes: done.minutes, done: true }
+    }
+    const today = savedFor(line.name)
+    return today === undefined
+      ? item
+      : {
+          ...startingItem(line, last.get(exerciseKey(line.name)), today),
+          name: today.exercise,
+        }
+  })
+  const extra = saved
+    .filter((lift) => !used.has(lift))
+    // Oldest first, as they were done.
+    .toReversed()
+    .map((lift): GymItem => {
+      const item = startingItem(
+        { name: lift.exercise, rest: '', exercise: exerciseFor(lift.exercise) },
+        last.get(exerciseKey(lift.exercise)),
+        lift,
+      )
+      // Nothing planned it, so only what was done shows. More can be added.
+      return item.kind === 'sets'
+        ? { ...item, sets: item.sets.filter((set) => set.done) }
+        : item
+    })
+  return [...planned, ...extra]
+}
+
+/** A new exercise added in the gym screen, started from last time. */
+export function addedItem(
+  name: string,
+  lifts: readonly DayLift[],
+  today: string,
+): GymItem {
+  const last = exerciseHistories(lifts.filter((lift) => lift.day < today)).find(
+    (found) => found.key === exerciseKey(name),
+  )?.sessions[0]
+  return startingItem({ name, rest: '', exercise: exerciseFor(name) }, last)
 }

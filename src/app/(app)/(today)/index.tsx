@@ -16,6 +16,7 @@ import { MAX_WAITING, waitingBehind } from '@/convex/lib/chat'
 import { CoachNote } from '@/components/coach-note'
 import { Composer, type Starter } from '@/components/composer'
 import { LogList } from '@/components/log-list'
+import { ActiveWorkout } from '@/components/active-workout'
 import { PlanList, type PlanItem } from '@/components/plan-list'
 import { openMeals } from '@/lib/meals'
 import { FIBRE_AIM_G, SAT_FAT_LIMIT_G } from '@/lib/nutrients'
@@ -680,6 +681,8 @@ export default function TodayScreen() {
         <TomorrowCard planned={tomorrow.length} onSee={() => setBack(-1)} />
       )}
 
+      {back === 0 && <ActiveWorkout />}
+
       {back === 0 && profile.reminders === undefined && <ReminderPrompt />}
 
       {/* One offer at a time. */}
@@ -810,7 +813,8 @@ export default function TodayScreen() {
           {(day.workouts.length > 0 ||
             day.lifts.length > 0 ||
             day.weightKg !== null ||
-            trainingAhead.length > 0) && (
+            trainingAhead.length > 0 ||
+            back === 0) && (
             <View style={styles.section}>
               <ThemedText type="heading" accessibilityRole="header">
                 {day.weightKg === null ? 'Training' : 'Training and weight'}
@@ -889,6 +893,14 @@ export default function TodayScreen() {
                   plans={trainingAhead}
                   unit={unit}
                   today={today}
+                />
+              )}
+              {back === 0 && trainingAhead.length === 0 && (
+                <Button
+                  kind="quiet"
+                  label="Log a gym session"
+                  accessibilityHint="Add exercises and tick off sets as you go"
+                  onPress={() => router.push('/gym')}
                 />
               )}
             </View>

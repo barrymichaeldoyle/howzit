@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { Fade } from '@/components/fade'
 import { HideKeyboard } from '@/components/hide-keyboard'
 import { LoggedCard } from '@/components/logged-card'
+import { ActiveWorkout } from '@/components/active-workout'
 import { PlanCard, WeightCard, WorkoutCard } from '@/components/saved-cards'
 import { Composer } from '@/components/composer'
 import { MessageBubble } from '@/components/message-bubble'
@@ -197,6 +198,9 @@ export default function CoachScreen() {
           )}
           <Fade color={theme.background} edge="top" />
         </View>
+        <View style={styles.workout}>
+          <ActiveWorkout />
+        </View>
         {error !== null && (
           <ThemedText
             type="label"
@@ -231,4 +235,5 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
   },
   error: { paddingHorizontal: Spacing.three },
+  workout: { paddingHorizontal: Spacing.three },
 })

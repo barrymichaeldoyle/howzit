@@ -11,6 +11,7 @@ import { liftWeight } from '@/convex/lib/weight'
 import { useWeightUnit } from '@/hooks/use-profile'
 import { useLiftHistory } from '@/hooks/use-lifts'
 import { useTheme } from '@/hooks/use-theme'
+import { itemKey } from '@/lib/gym'
 import { dayLabel } from '@/lib/format'
 import {
   exerciseHistories,
@@ -22,6 +23,8 @@ import {
 
 // Enough sessions to see a trend without the points running together.
 const CHART_SESSIONS = 12
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 function watchUrl(name: string): string {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(`how to do a ${name} with good form`)}`
@@ -40,9 +43,23 @@ export default function ExerciseScreen() {
   const history = exerciseHistories(lifts ?? []).find(
     (candidate) => candidate.key === exerciseKey(name),
   )
-  const title = exercise?.name ?? history?.name ?? name
+  // The name as written, since "Cable curl" is not quite a bicep curl, with
+  // the library's name above it when they differ.
+  const written = name.trim()
+  const title =
+    written === '' ? (exercise?.name ?? history?.name ?? '') : capital(written)
+  const like =
+    exercise !== null && itemKey(exercise.name) !== itemKey(title)
+      ? exercise.name
+      : null
+  const cardio = exercise?.kind === 'cardio'
   const sessions = history?.sessions ?? []
+  const timed = sessions[0]?.timed === true || exercise?.kind === 'hold'
   const weighted = sessions.some((session) => session.weightKg > 0)
+  const top = (value: number) =>
+    weighted
+      ? `${Math.round(value * 10) / 10} ${unit}`
+      : `${value}${timed ? ' s' : ''}`
   const charted = sessions.slice(0, CHART_SESSIONS).toReversed()
 
   return (
@@ -52,7 +69,7 @@ export default function ExerciseScreen() {
     >
       <View style={styles.words}>
         <ThemedText type="label" themeColor="training">
-          Exercise
+          {like === null ? 'Exercise' : `A kind of ${like.toLowerCase()}`}
         </ThemedText>
         <ThemedText type="title" accessibilityRole="header">
           {title}
@@ -114,62 +131,64 @@ export default function ExerciseScreen() {
         </>
       )}
 
-      <View style={styles.section}>
-        <ThemedText type="heading" accessibilityRole="header">
-          Your sets
-        </ThemedText>
-        {lifts !== undefined && sessions.length === 0 && (
-          <ThemedText themeColor="textSecondary">
-            Tick your sets off when you start a planned session, or tell the
-            coach what you lifted, such as “{title.toLowerCase()}{' '}
-            {unit === 'kg' ? '40 kg' : '90 lb'}, 10, 10, 8”, and it shows here.
+      {!cardio && (
+        <View style={styles.section}>
+          <ThemedText type="heading" accessibilityRole="header">
+            Your sets
           </ThemedText>
-        )}
-        {history !== undefined && (
-          <>
-            <ThemedText>
-              <ThemedText type="figure" style={{ color: theme.training }}>
-                {weighted
-                  ? `${liftWeight(history.bestKg, unit)} ${unit}`
-                  : `${Math.max(...sessions.map(sessionTop))} reps`}
-              </ThemedText>
-              <ThemedText type="label" themeColor="textSecondary">
-                {weighted ? '  best weight' : '  best set'}
-              </ThemedText>
+          {lifts !== undefined && sessions.length === 0 && (
+            <ThemedText themeColor="textSecondary">
+              {timed
+                ? `Log your holds in the gym screen, or tell the coach, such as “${title.toLowerCase()}, 45, 45 and 40 seconds”, and they show here.`
+                : `Log your sets in the gym screen, or tell the coach what you lifted, such as “${title.toLowerCase()} ${unit === 'kg' ? '40 kg' : '90 lb'}, 10, 10, 8”, and they show here.`}
             </ThemedText>
-            {charted.length >= 2 && (
-              <LineChart
-                points={charted.map((session) => ({
-                  key: session.day,
-                  value: weighted
-                    ? liftWeight(sessionTop(session), unit)
-                    : sessionTop(session),
-                }))}
-                color={theme.training}
-                format={(value) =>
-                  weighted
-                    ? `${Math.round(value * 10) / 10} ${unit}`
-                    : `${value}`
-                }
-                summary={`${weighted ? 'Heaviest weight' : 'Most reps'} in each of the last ${charted.length} sessions`}
-              />
-            )}
-            {sessions.map((session) => (
-              <View
-                key={session.day}
-                style={[styles.session, { borderTopColor: theme.separator }]}
-              >
-                <ThemedText themeColor="textSecondary">
-                  {dayLabel(session.day)}
+          )}
+          {history !== undefined && (
+            <>
+              <ThemedText>
+                <ThemedText type="figure" style={{ color: theme.training }}>
+                  {weighted
+                    ? `${liftWeight(history.bestKg, unit)} ${unit}`
+                    : `${Math.max(...sessions.map(sessionTop))} ${timed ? 's' : 'reps'}`}
                 </ThemedText>
-                <ThemedText type="label" numeric>
-                  {setsText(session, unit)}
+                <ThemedText type="label" themeColor="textSecondary">
+                  {weighted
+                    ? '  best weight'
+                    : timed
+                      ? '  longest hold'
+                      : '  best set'}
                 </ThemedText>
-              </View>
-            ))}
-          </>
-        )}
-      </View>
+              </ThemedText>
+              {charted.length >= 2 && (
+                <LineChart
+                  points={charted.map((session) => ({
+                    key: session.day,
+                    value: weighted
+                      ? liftWeight(sessionTop(session), unit)
+                      : sessionTop(session),
+                  }))}
+                  color={theme.training}
+                  format={top}
+                  summary={`${weighted ? 'Heaviest weight' : timed ? 'Longest hold' : 'Most reps'} in each of the last ${charted.length} sessions`}
+                />
+              )}
+              {sessions.map((session) => (
+                <View
+                  key={session.day}
+                  style={[styles.session, { borderTopColor: theme.separator }]}
+                >
+                  <ThemedText themeColor="textSecondary">
+                    {dayLabel(session.day)}
+                  </ThemedText>
+                  <ThemedText type="label" numeric>
+                    {setsText(session, unit)}
+                  </ThemedText>
+                </View>
+              ))}
+            </>
+          )}
+        </View>
+      )}
     </ScrollView>
   )
 }

@@ -1,13 +1,17 @@
 import * as Haptics from 'expo-haptics'
 import * as Notifications from 'expo-notifications'
 import { router, useLocalSearchParams } from 'expo-router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ComponentRef } from 'react'
 import {
   Alert,
   AppState,
+  InputAccessoryView,
+  Keyboard,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
+  TextInput,
   View,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -16,70 +20,114 @@ import { Icon } from '@/components/icon'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
 import type { Id } from '@/convex/_generated/dataModel'
-import { localDay } from '@/convex/lib/day'
-import { sessionLines } from '@/convex/lib/exercises'
-import { useFinishSession, useLiftHistory } from '@/hooks/use-lifts'
-import { usePlan } from '@/hooks/use-plans'
-import { useTheme } from '@/hooks/use-theme'
+import { EXERCISES } from '@/convex/lib/exercises'
+import { liftWeight, toKg, type WeightUnit } from '@/convex/lib/weight'
+import { useRemoveWorkout } from '@/hooks/use-log'
 import {
-  clock,
-  liftsDone,
-  restFor,
-  startingExercise,
-  type GymExercise,
-} from '@/lib/gym'
-import { exerciseHistories } from '@/lib/strength'
-import { liftWeight, toKg } from '@/convex/lib/weight'
+  useFinishFree,
+  useFinishSession,
+  useLiftHistory,
+  useLogCardio,
+  useLogSets,
+  useTickCardio,
+} from '@/hooks/use-lifts'
+import { usePlan } from '@/hooks/use-plans'
 import { useWeightUnit } from '@/hooks/use-profile'
+import { useTheme } from '@/hooks/use-theme'
+import { useToday } from '@/hooks/use-today'
+import {
+  addedItem,
+  anyDone,
+  clock,
+  itemKey,
+  progress,
+  restFor,
+  savedLift,
+  typedNumber,
+  withoutLastSet,
+  withReps,
+  withSet,
+  withWeight,
+  workoutItems,
+  type CardioItem,
+  type GymItem,
+  type SetsItem,
+} from '@/lib/gym'
+import { problemText } from '@/lib/problem'
+import { setsText } from '@/lib/strength'
+import {
+  changeDraft,
+  draftKey,
+  dropDraft,
+  patchDraft,
+  useDrafts,
+  type Draft,
+} from '@/lib/workout-draft'
 
-// The smallest jump most gyms have in each unit.
-const WEIGHT_STEP = { kg: 2.5, lb: 5 } as const
 const REST_STEP = 15
-
-type Rest = { endsAt: number; next: string }
+// The keyboard's own bar, with a Done key, since the number pad has none.
+const KEYBOARD_BAR = 'gym-numbers'
 
 /**
- * Gym mode: the planned session as sets to tick off, with a rest timer
- * between them. Weights start from the plan or last time. Finishing saves
- * what was ticked and marks the plan done.
+ * Logging a workout as it happens: each exercise's sets to tick off, each
+ * with its own weight and reps, and a rest timer between them. Every tick
+ * is saved at once, so the screen can be left to look something up or ask
+ * the coach and picked up again. With a plan it starts from the plan;
+ * without, exercises are added as they come.
  */
 export default function GymScreen() {
   const theme = useTheme()
   const unit = useWeightUnit()
   const insets = useSafeAreaInsets()
-  const { planId } = useLocalSearchParams<{ planId: Id<'plans'> }>()
+  const today = useToday()
+  const params = useLocalSearchParams<{ planId?: string }>()
+  const planId =
+    params.planId === undefined || params.planId === ''
+      ? null
+      : (params.planId as Id<'plans'>)
   const plan = usePlan(planId)
   const history = useLiftHistory()
-  const finish = useFinishSession()
-  const [startedAt] = useState(() => Date.now())
+  const logSets = useLogSets()
+  const tickCardio = useTickCardio()
+  const logCardio = useLogCardio()
+  const removeWorkout = useRemoveWorkout()
+  const finishPlanned = useFinishSession()
+  const finishFree = useFinishFree()
+  const key = draftKey(planId, today)
+  const kept = useDrafts().get(key)
   const [now, setNow] = useState(() => Date.now())
-  const [exercises, setExercises] = useState<GymExercise[] | null>(null)
-  const [rest, setRest] = useState<Rest | null>(null)
   const [saving, setSaving] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
   const reminder = useRef<string | null>(null)
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null)
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [])
 
-  // The sets are built once, when the plan and history have both loaded,
-  // so later changes on the server do not wipe what has been ticked.
-  if (exercises === null && plan != null && history !== undefined) {
-    const last = new Map(
-      exerciseHistories(history).map((found) => [found.key, found.sessions[0]]),
-    )
-    setExercises(
-      sessionLines(plan.details).map((line) =>
-        startingExercise(
-          line,
-          last.get(line.exercise?.id ?? line.name.trim().toLowerCase()),
-        ),
-      ),
-    )
-  }
+  const loaded = history !== undefined && (planId === null || plan != null)
+  // Until something changes, the workout follows the server, so a set told
+  // to the coach meanwhile shows up here.
+  const draft: Draft | null =
+    kept ??
+    (loaded
+      ? {
+          planId,
+          day: today,
+          items: workoutItems({
+            details: plan?.details ?? '',
+            cardioDone: plan?.cardioDone ?? [],
+            lifts: history,
+            today,
+          }),
+          rest: null,
+          startedAt: plan?.startedAt ?? null,
+          cardioWorkouts: {},
+        }
+      : null)
 
-  const left = rest === null ? 0 : (rest.endsAt - now) / 1000
+  const rest = draft?.rest ?? null
   useEffect(() => {
     if (rest === null) {
       return
@@ -87,12 +135,12 @@ export default function GymScreen() {
     const timer = setTimeout(
       () => {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-        setRest(null)
+        patchDraft(key, (current) => ({ ...current, rest: null }))
       },
       Math.max(0, rest.endsAt - Date.now()),
     )
     return () => clearTimeout(timer)
-  }, [rest])
+  }, [rest, key])
 
   // A rest that ends while the phone is in a pocket still says so.
   useEffect(() => {
@@ -120,7 +168,13 @@ export default function GymScreen() {
     return () => listener.remove()
   }, [rest])
 
-  if (plan === null) {
+  function setDraft(change: (current: Draft) => Draft) {
+    if (draft !== null) {
+      changeDraft(key, draft, change)
+    }
+  }
+
+  if (planId !== null && plan === null) {
     return (
       <View
         style={[
@@ -136,95 +190,242 @@ export default function GymScreen() {
       </View>
     )
   }
-  if (plan === undefined || exercises === null) {
+  if (draft === null) {
     return <View style={[styles.fill, { backgroundColor: theme.background }]} />
   }
 
-  const change = (
-    index: number,
-    next: (exercise: GymExercise) => GymExercise,
-  ) =>
-    setExercises((all) =>
-      all === null
-        ? all
-        : all.map((one, at) => (at === index ? next(one) : one)),
-    )
+  const items = draft.items
+  const startedAt = draft.startedAt
+  const minutes = startedAt === null ? 0 : (now - startedAt) / 60_000
+  const counts = progress([...items])
+  const title = plan?.title ?? 'Gym session'
 
-  const tick = (index: number, setIndex: number) => {
-    const exercise = exercises[index]
-    const set = exercise?.sets[setIndex]
-    if (exercise === undefined || set === undefined) {
-      return
-    }
-    change(index, (one) => ({
-      ...one,
-      sets: one.sets.map((item, at) =>
-        at === setIndex ? { ...item, done: !item.done } : item,
-      ),
+  const failed = (caught: unknown) =>
+    setProblem(problemText(caught, 'That did not save. Check your connection.'))
+
+  // Changes one item from the store's latest copy, never this render's,
+  // so a tick and a weight typed just before it both land. Gives back
+  // the item as it now is.
+  const update = (
+    index: number,
+    change: (item: GymItem) => GymItem,
+    started = false,
+  ): GymItem | undefined => {
+    setProblem(null)
+    let changed: GymItem | undefined
+    setDraft((current) => ({
+      ...current,
+      items: current.items.map((one, at) => {
+        if (at !== index) {
+          return one
+        }
+        changed = change(one)
+        return changed
+      }),
+      startedAt:
+        started && current.startedAt === null ? Date.now() : current.startedAt,
     }))
-    if (set.done) {
-      return
-    }
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
-    const lastSet = exercise.sets.every(
-      (item, at) => at === setIndex || item.done,
+    return changed
+  }
+
+  const updateSets = (
+    index: number,
+    change: (item: SetsItem) => SetsItem,
+    started = false,
+  ): SetsItem | null => {
+    const next = update(
+      index,
+      (item) => (item.kind === 'sets' ? change(item) : item),
+      started,
     )
-    const next = lastSet ? exercises[index + 1]?.name : exercise.name
-    if (next !== undefined) {
-      setRest({ endsAt: Date.now() + restFor(exercise) * 1000, next })
+    return next?.kind === 'sets' ? next : null
+  }
+
+  const save = (item: SetsItem) => {
+    const lift = savedLift(item)
+    logSets({
+      today,
+      exercise: item.name,
+      sets:
+        lift === null
+          ? []
+          : lift.reps.map((reps, index) => ({
+              reps,
+              weightKg: lift.setWeightsKg?.[index] ?? lift.weightKg,
+            })),
+      ...(item.timed ? { timed: true } : {}),
+      ...(planId === null ? {} : { planId }),
+    }).catch(failed)
+  }
+
+  // Saves the exercise when the set changed was already done, so the log
+  // matches what the screen shows.
+  const edit = (
+    index: number,
+    setId: number,
+    change: (item: SetsItem) => SetsItem,
+  ) => {
+    const next = updateSets(index, change)
+    if (next?.sets.find((set) => set.id === setId)?.done === true) {
+      save(next)
     }
   }
 
-  const done = liftsDone(exercises)
-  const minutes = (now - startedAt) / 60_000
+  const tick = (index: number, setId: number) => {
+    Keyboard.dismiss()
+    let ticked = false
+    const next = updateSets(
+      index,
+      (item) => {
+        ticked = item.sets.find((one) => one.id === setId)?.done === false
+        return {
+          ...item,
+          sets: item.sets.map((one) =>
+            one.id === setId ? { ...one, done: !one.done } : one,
+          ),
+        }
+      },
+      true,
+    )
+    if (next === null) {
+      return
+    }
+    save(next)
+    if (!ticked) {
+      return
+    }
+    setDraft((current) =>
+      current.ticked?.includes(itemKey(next.name)) === true
+        ? current
+        : {
+            ...current,
+            ticked: [...(current.ticked ?? []), itemKey(next.name)],
+          },
+    )
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+    const lastSet = next.sets.every((one) => one.done)
+    const after = lastSet ? items[index + 1]?.name : next.name
+    if (after !== undefined) {
+      setDraft((current) => ({
+        ...current,
+        rest: { endsAt: Date.now() + restFor(next) * 1000, next: after },
+      }))
+    }
+  }
 
-  const save = async () => {
+  const tickPart = async (index: number) => {
+    const item = items[index]
+    if (item?.kind !== 'cardio') {
+      return
+    }
+    Keyboard.dismiss()
+    const done = !item.done
+    update(index, (one) => ({ ...one, done }), done)
+    if (done) {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+    }
+    try {
+      if (planId !== null) {
+        await tickCardio({
+          today,
+          planId,
+          name: item.name,
+          minutes: item.minutes,
+          done,
+        })
+        return
+      }
+      const logged = draft.cardioWorkouts[itemKey(item.name)]
+      if (done) {
+        const id = await logCardio({
+          today,
+          name: item.name,
+          minutes: item.minutes,
+        })
+        setDraft((current) => ({
+          ...current,
+          cardioWorkouts: {
+            ...current.cardioWorkouts,
+            [itemKey(item.name)]: id,
+          },
+        }))
+      } else if (logged !== undefined) {
+        await removeWorkout({ workoutId: logged as Id<'workouts'> })
+      }
+    } catch (caught) {
+      update(index, (one) => ({ ...one, done: !done }))
+      failed(caught)
+    }
+  }
+
+  const add = (name: string) => {
+    setDraft((current) => ({
+      ...current,
+      items: [...current.items, addedItem(name, history ?? [], today)],
+    }))
+  }
+
+  const finished = () => {
+    dropDraft(key)
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+    router.back()
+  }
+
+  const finish = async () => {
     setSaving(true)
     try {
-      await finish({
-        today: localDay(new Date()),
-        planId: plan._id,
-        minutes,
-        lifts: done,
-      })
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-      router.dismissAll()
-    } catch (error) {
+      if (planId === null) {
+        await finishFree({
+          today,
+          minutes,
+          exercises: items
+            .filter(
+              (item) =>
+                item.kind === 'sets' &&
+                anyDone([item]) &&
+                draft.ticked?.includes(itemKey(item.name)) === true,
+            )
+            .map((item) => item.name),
+        })
+      } else {
+        await finishPlanned({ today, planId, minutes })
+      }
+      finished()
+    } catch (caught) {
       setSaving(false)
-      Alert.alert(
-        'Not saved',
-        error instanceof Error ? error.message : 'Try again in a moment.',
-      )
+      Alert.alert('Not finished', problemText(caught, 'Try again in a moment.'))
     }
   }
 
   const confirmFinish = () => {
-    if (done.length === 0) {
-      Alert.alert('Nothing ticked off yet', 'Tick each set as you finish it.')
+    Keyboard.dismiss()
+    // A session with no plan only counts once something was ticked in it,
+    // so sets already in today's log do not become a second workout.
+    if (counts.done === 0 || (planId === null && startedAt === null)) {
+      Alert.alert(
+        'Nothing ticked off yet',
+        'Tick each set as you finish it. It is saved straight away.',
+      )
       return
     }
-    const sets = done.reduce((sum, lift) => sum + lift.reps.length, 0)
+    const sets = items.reduce(
+      (sum, item) =>
+        sum +
+        (item.kind === 'sets' ? item.sets.filter((set) => set.done).length : 0),
+      0,
+    )
+    const spent = Math.max(1, Math.round(minutes))
+    const spentText = `${spent} ${spent === 1 ? 'minute' : 'minutes'}`
     Alert.alert(
       'Finish the session?',
-      `${sets} ${sets === 1 ? 'set' : 'sets'} across ${done.length} ${done.length === 1 ? 'exercise' : 'exercises'} go into your log, and ${plan.title} is ticked off.`,
+      planId === null
+        ? `It goes into your log as ${spentText} of training.`
+        : `${title} is ticked off as ${spentText} of training, with the ${sets} ${sets === 1 ? 'set' : 'sets'} you ticked.`,
       [
-        { text: 'Finish', onPress: () => void save() },
+        { text: 'Finish', onPress: () => void finish() },
         { text: 'Keep going', style: 'cancel' },
       ],
     )
-  }
-
-  const confirmLeave = () => {
-    if (
-      exercises.every((exercise) => exercise.sets.every((set) => !set.done))
-    ) {
-      router.back()
-      return
-    }
-    Alert.alert('Leave without saving?', 'The sets you ticked are lost.', [
-      { text: 'Leave', style: 'destructive', onPress: () => router.back() },
-      { text: 'Stay', style: 'cancel' },
-    ])
   }
 
   return (
@@ -232,19 +433,37 @@ export default function GymScreen() {
       <View style={[styles.bar, { paddingTop: insets.top + Spacing.two }]}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Leave gym mode"
+          accessibilityLabel="Close"
+          accessibilityHint="Your sets are saved. Come back from Today or the chat."
           hitSlop={12}
-          onPress={confirmLeave}
+          onPress={() => {
+            Keyboard.dismiss()
+            router.back()
+          }}
           style={[styles.round, { backgroundColor: theme.raised }]}
         >
           <Icon name="close" color={theme.text} size={18} />
         </Pressable>
-        <ThemedText
-          type="figure"
-          accessibilityLabel={`${Math.floor(minutes)} minutes in`}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Ask the coach"
+          accessibilityHint="Opens the chat. Your sets are saved."
+          hitSlop={12}
+          onPress={toCoach}
+          style={[styles.round, { backgroundColor: theme.raised }]}
         >
-          {clock((now - startedAt) / 1000)}
-        </ThemedText>
+          <Icon name="chat" color={theme.text} size={18} />
+        </Pressable>
+        <View style={styles.clock}>
+          {startedAt !== null && (
+            <ThemedText
+              type="figure"
+              accessibilityLabel={`${Math.floor(minutes)} ${Math.floor(minutes) === 1 ? 'minute' : 'minutes'} in`}
+            >
+              {clock((now - startedAt) / 1000)}
+            </ThemedText>
+          )}
+        </View>
         <Pressable
           accessibilityRole="button"
           disabled={saving}
@@ -258,6 +477,10 @@ export default function GymScreen() {
       </View>
 
       <ScrollView
+        ref={scroller}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={[
           styles.page,
           {
@@ -267,126 +490,81 @@ export default function GymScreen() {
       >
         <View style={styles.words}>
           <ThemedText type="label" themeColor="training">
-            Gym mode
+            {counts.total === 0
+              ? 'Log as you go'
+              : `${counts.done} of ${counts.total} done`}
           </ThemedText>
           <ThemedText type="title" accessibilityRole="header">
-            {plan.title}
+            {title}
           </ThemedText>
+          {items.length === 0 && (
+            <ThemedText themeColor="textSecondary">
+              Add each exercise as you get to it. Every set you tick is saved
+              straight away.
+            </ThemedText>
+          )}
         </View>
 
-        {exercises.map((exercise, index) => (
-          <View
-            key={`${exercise.name}${String(index)}`}
-            style={[styles.card, { backgroundColor: theme.backgroundElement }]}
-          >
-            <Pressable
-              accessibilityRole="link"
-              accessibilityHint="Shows how to do it and your past sets"
-              onPress={() =>
-                router.push({
-                  pathname: '/exercise',
-                  params: { name: exercise.name },
-                })
-              }
-              style={styles.cardHead}
-            >
-              <View style={styles.cardTitle}>
-                <ThemedText type="heading">{exercise.name}</ThemedText>
-                {exercise.plan !== '' && (
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {exercise.plan}
-                  </ThemedText>
-                )}
-              </View>
-              <Icon name="forward" color={theme.textSecondary} size={16} />
-            </Pressable>
+        {problem !== null && (
+          <ThemedText themeColor="accent" accessibilityRole="alert">
+            {problem}
+          </ThemedText>
+        )}
 
-            <View style={styles.weight}>
-              <ThemedText themeColor="textSecondary" style={styles.setName}>
-                Weight
-              </ThemedText>
-              <Stepper
-                label="Weight"
-                value={liftWeight(exercise.weightKg, unit)}
-                text={
-                  exercise.weightKg > 0
-                    ? `${liftWeight(exercise.weightKg, unit)} ${unit}`
-                    : 'Bodyweight'
+        {items.map((item, index) =>
+          item.kind === 'cardio' ? (
+            <CardioCard
+              key={`${itemKey(item.name)}${String(index)}`}
+              item={item}
+              onMinutes={(value) => {
+                update(index, (one) =>
+                  one.kind === 'cardio' ? { ...one, minutes: value } : one,
+                )
+                // A done part of a plan keeps the plan's record right.
+                if (item.done && planId !== null) {
+                  tickCardio({
+                    today,
+                    planId,
+                    name: item.name,
+                    minutes: value,
+                    done: true,
+                  }).catch(failed)
                 }
-                onChange={(value) =>
-                  change(index, (one) => ({
-                    ...one,
-                    weightKg: Math.max(0, toKg(value, unit)),
-                  }))
-                }
-                step={WEIGHT_STEP[unit]}
-              />
-              <View style={styles.tickSpace} />
-            </View>
-
-            {exercise.sets.map((set, setIndex) => (
-              <View
-                key={set.id}
-                style={[styles.set, { borderTopColor: theme.separator }]}
-              >
-                <ThemedText themeColor="textSecondary" style={styles.setName}>
-                  Set {setIndex + 1}
-                </ThemedText>
-                <Stepper
-                  label={`Set ${String(setIndex + 1)} reps`}
-                  value={set.reps}
-                  text={`${String(set.reps)} reps`}
-                  onChange={(value) =>
-                    change(index, (one) => ({
-                      ...one,
-                      sets: one.sets.map((item, at) =>
-                        at === setIndex
-                          ? { ...item, reps: Math.max(1, value) }
-                          : item,
-                      ),
-                    }))
-                  }
-                  step={1}
-                />
-                <Pressable
-                  accessibilityRole="checkbox"
-                  accessibilityLabel={`Set ${String(setIndex + 1)} done`}
-                  accessibilityState={{ checked: set.done }}
-                  hitSlop={8}
-                  onPress={() => tick(index, setIndex)}
-                  style={[
-                    styles.tick,
-                    set.done
-                      ? { backgroundColor: theme.training }
-                      : { borderColor: theme.separator, borderWidth: 2 },
-                  ]}
-                >
-                  {set.done && (
-                    <Icon name="check" color={theme.background} size={18} />
-                  )}
-                </Pressable>
-              </View>
-            ))}
-
-            <Button
-              kind="quiet"
-              label="Add a set"
-              onPress={() =>
-                change(index, (one) => ({
-                  ...one,
-                  sets: [
-                    ...one.sets,
-                    {
-                      id: one.sets.length,
-                      reps: one.sets.at(-1)?.reps ?? 10,
-                      done: false,
-                    },
-                  ],
-                }))
-              }
+              }}
+              onTick={() => void tickPart(index)}
             />
-          </View>
-        ))}
+          ) : (
+            <SetsCard
+              key={`${itemKey(item.name)}${String(index)}`}
+              item={item}
+              unit={unit}
+              last={lastText(item.name, history ?? [], today, unit)}
+              onWeight={(setId, kg) =>
+                edit(index, setId, (one) => withWeight(one, setId, kg))
+              }
+              onReps={(setId, reps) =>
+                edit(index, setId, (one) => withReps(one, setId, reps))
+              }
+              onTick={(setId) => tick(index, setId)}
+              onMore={() => updateSets(index, withSet)}
+              onFewer={() => updateSets(index, withoutLastSet)}
+            />
+          ),
+        )}
+
+        <AddExercise
+          known={knownNames(history ?? [])}
+          taken={items.map((item) => itemKey(item.name))}
+          onAdd={add}
+          first={items.length === 0}
+          onGrow={() =>
+            // Once the list or new card has laid out, above the keyboard.
+            setTimeout(
+              () => scroller.current?.scrollToEnd({ animated: true }),
+              80,
+            )
+          }
+        />
       </ScrollView>
 
       {rest !== null && (
@@ -406,17 +584,23 @@ export default function GymScreen() {
               Rest, then {rest.next}
             </ThemedText>
             <ThemedText type="figure" themeColor="training">
-              {clock(left)}
+              {clock((rest.endsAt - now) / 1000)}
             </ThemedText>
           </View>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Rest 15 seconds longer"
             onPress={() =>
-              setRest((current) =>
-                current === null
+              setDraft((current) =>
+                current.rest === null
                   ? current
-                  : { ...current, endsAt: current.endsAt + REST_STEP * 1000 },
+                  : {
+                      ...current,
+                      rest: {
+                        ...current.rest,
+                        endsAt: current.rest.endsAt + REST_STEP * 1000,
+                      },
+                    },
               )
             }
             style={[styles.pill, { backgroundColor: theme.raised }]}
@@ -425,61 +609,493 @@ export default function GymScreen() {
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            onPress={() => setRest(null)}
+            onPress={() => setDraft((current) => ({ ...current, rest: null }))}
             style={[styles.pill, { backgroundColor: theme.raised }]}
           >
             <ThemedText type="label">Skip</ThemedText>
           </Pressable>
         </View>
       )}
+
+      {Platform.OS === 'ios' && (
+        <InputAccessoryView nativeID={KEYBOARD_BAR}>
+          <View
+            style={[
+              styles.keyboardBar,
+              {
+                backgroundColor: theme.backgroundElement,
+                borderTopColor: theme.separator,
+              },
+            ]}
+          >
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => Keyboard.dismiss()}
+            >
+              <ThemedText type="label" themeColor="accent">
+                Done
+              </ThemedText>
+            </Pressable>
+          </View>
+        </InputAccessoryView>
+      )}
     </View>
   )
 }
 
-type StepperProps = {
-  label: string
-  value: number
-  text: string
-  step: number
-  onChange: (value: number) => void
+/** Leaves for the chat. Everything done so far is already saved. */
+function toCoach() {
+  Keyboard.dismiss()
+  router.back()
+  router.navigate('/coach')
 }
 
-/** A number with minus and plus either side. VoiceOver swipes it up and down. */
-function Stepper({ label, value, text, step, onChange }: StepperProps) {
+/** "Last time 12 kg, 12/12/10", from before today. Null when never done. */
+function lastText(
+  name: string,
+  lifts: readonly {
+    day: string
+    exercise: string
+    weightKg: number
+    reps: number[]
+    setWeightsKg?: number[]
+    timed?: boolean
+  }[],
+  today: string,
+  unit: WeightUnit,
+): string | null {
+  const found = lifts.find(
+    (lift) => lift.day < today && itemKey(lift.exercise) === itemKey(name),
+  )
+  return found === undefined ? null : setsText(found, unit)
+}
+
+/** Exercise names to offer when adding: the person's own, then the library. */
+function knownNames(lifts: readonly { exercise: string }[]): string[] {
+  const seen = new Set<string>()
+  const names: string[] = []
+  for (const name of [
+    ...lifts.map((lift) => lift.exercise),
+    ...EXERCISES.map((exercise) => exercise.name),
+  ]) {
+    if (!seen.has(itemKey(name))) {
+      seen.add(itemKey(name))
+      names.push(name.trim())
+    }
+  }
+  return names
+}
+
+type SetsCardProps = {
+  item: SetsItem
+  unit: WeightUnit
+  last: string | null
+  onWeight: (setId: number, kg: number) => void
+  onReps: (setId: number, reps: number) => void
+  onTick: (setId: number) => void
+  onMore: () => void
+  onFewer: () => void
+}
+
+/** One exercise: its sets as rows of weight, reps and a tick. */
+function SetsCard({
+  item,
+  unit,
+  last,
+  onWeight,
+  onReps,
+  onTick,
+  onMore,
+  onFewer,
+}: SetsCardProps) {
   const theme = useTheme()
-  const button = (icon: 'minus' | 'plus', by: number) => (
+  const what = item.timed ? 'Seconds' : 'Reps'
+  // A plank has no weight to write down, unless one was given.
+  const weighted = !item.timed || item.sets.some((set) => set.weightKg > 0)
+  const canDrop = item.sets.length > 1 && item.sets.at(-1)?.done === false
+  return (
+    <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+      <CardHead name={item.name} plan={item.plan} last={last} />
+
+      <View
+        style={styles.setRow}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <ThemedText
+          type="small"
+          themeColor="textSecondary"
+          style={styles.setNumber}
+        >
+          Set
+        </ThemedText>
+        {weighted && (
+          <ThemedText
+            type="small"
+            themeColor="textSecondary"
+            style={styles.cellHead}
+          >
+            {unit}
+          </ThemedText>
+        )}
+        <ThemedText
+          type="small"
+          themeColor="textSecondary"
+          style={styles.cellHead}
+        >
+          {what}
+        </ThemedText>
+        <View style={styles.tickSpace} />
+      </View>
+
+      {item.sets.map((set, index) => {
+        const name = `Set ${String(index + 1)}`
+        return (
+          <View
+            key={set.id}
+            style={[
+              styles.setRow,
+              set.done && { backgroundColor: `${theme.training}1F` },
+              styles.setRowBox,
+            ]}
+          >
+            <ThemedText type="label" style={styles.setNumber}>
+              {index + 1}
+            </ThemedText>
+            {weighted && (
+              <NumberCell
+                label={`${name} weight in ${unit === 'kg' ? 'kilograms' : 'pounds'}`}
+                value={set.weightKg > 0 ? liftWeight(set.weightKg, unit) : null}
+                empty="–"
+                decimals
+                onCommit={(value) => onWeight(set.id, toKg(value, unit))}
+              />
+            )}
+            <NumberCell
+              label={`${name} ${item.timed ? 'seconds' : 'reps'}`}
+              value={set.reps}
+              empty="0"
+              decimals={false}
+              onCommit={(value) =>
+                onReps(set.id, Math.max(1, Math.round(value)))
+              }
+            />
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityLabel={`${name} done`}
+              accessibilityState={{ checked: set.done }}
+              hitSlop={8}
+              onPress={() => onTick(set.id)}
+              style={[
+                styles.tick,
+                set.done
+                  ? { backgroundColor: theme.training }
+                  : { borderColor: theme.separator, borderWidth: 2 },
+              ]}
+            >
+              {set.done && (
+                <Icon name="check" color={theme.background} size={18} />
+              )}
+            </Pressable>
+          </View>
+        )
+      })}
+
+      <View style={styles.cardFoot}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onMore}
+          hitSlop={6}
+          style={[styles.pill, { backgroundColor: theme.raised }]}
+        >
+          <ThemedText type="label">Add a set</ThemedText>
+        </Pressable>
+        {canDrop && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onFewer}
+            hitSlop={6}
+            style={styles.pill}
+          >
+            <ThemedText type="label" themeColor="textSecondary">
+              One fewer
+            </ThemedText>
+          </Pressable>
+        )}
+      </View>
+    </View>
+  )
+}
+
+/** Cardio done in one go: the minutes, and a tick for when it is done. */
+function CardioCard({
+  item,
+  onMinutes,
+  onTick,
+}: {
+  item: CardioItem
+  onMinutes: (minutes: number) => void
+  onTick: () => void
+}) {
+  const theme = useTheme()
+  return (
+    <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+      <CardHead name={item.name} plan={item.plan} last={null} />
+      <View
+        style={[
+          styles.setRow,
+          styles.setRowBox,
+          item.done && { backgroundColor: `${theme.training}1F` },
+        ]}
+      >
+        <NumberCell
+          label={`${item.name} minutes`}
+          value={item.minutes}
+          empty="0"
+          decimals={false}
+          onCommit={(value) => onMinutes(Math.max(1, Math.round(value)))}
+        />
+        <ThemedText themeColor="textSecondary" style={styles.cellHead}>
+          minutes
+        </ThemedText>
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityLabel={`${item.name} done`}
+          accessibilityState={{ checked: item.done }}
+          hitSlop={8}
+          onPress={onTick}
+          style={[
+            styles.tick,
+            item.done
+              ? { backgroundColor: theme.training }
+              : { borderColor: theme.separator, borderWidth: 2 },
+          ]}
+        >
+          {item.done && (
+            <Icon name="check" color={theme.background} size={18} />
+          )}
+        </Pressable>
+      </View>
+    </View>
+  )
+}
+
+/** The exercise's name, which opens how to do it, and what was planned. */
+function CardHead({
+  name,
+  plan,
+  last,
+}: {
+  name: string
+  plan: string
+  last: string | null
+}) {
+  const theme = useTheme()
+  return (
     <Pressable
-      accessibilityElementsHidden
-      importantForAccessibility="no"
-      hitSlop={6}
+      accessibilityRole="link"
+      accessibilityHint="Shows how to do it and your past sets"
       onPress={() => {
-        void Haptics.selectionAsync()
-        onChange(Math.round((value + by) * 10) / 10)
+        Keyboard.dismiss()
+        router.push({ pathname: '/exercise', params: { name } })
       }}
-      style={[styles.round, { backgroundColor: theme.raised }]}
+      style={styles.cardHead}
     >
-      <Icon name={icon} color={theme.text} size={16} />
+      <View style={styles.cardTitle}>
+        <ThemedText type="heading">{name}</ThemedText>
+        {plan !== '' && (
+          <ThemedText type="small" themeColor="training">
+            {plan}
+          </ThemedText>
+        )}
+        {last !== null && (
+          <ThemedText type="small" themeColor="textSecondary">
+            Last time {last}
+          </ThemedText>
+        )}
+      </View>
+      <View style={[styles.how, { backgroundColor: theme.raised }]}>
+        <ThemedText type="small">How to</ThemedText>
+        <Icon name="forward" color={theme.textSecondary} size={12} />
+      </View>
     </Pressable>
   )
+}
+
+type NumberCellProps = {
+  label: string
+  value: number | null
+  // Shown when there is no value, such as for bodyweight.
+  empty: string
+  decimals: boolean
+  onCommit: (value: number) => void
+}
+
+/**
+ * A number typed straight in, such as 12 kg on a rack that goes up in
+ * twos. What is typed only counts once the field is left, and anything
+ * that is not a number puts the old value back.
+ */
+function NumberCell({
+  label,
+  value,
+  empty,
+  decimals,
+  onCommit,
+}: NumberCellProps) {
+  const theme = useTheme()
+  const shown = value === null ? '' : String(value)
+  const [text, setText] = useState(shown)
+  const [focused, setFocused] = useState(false)
+  // Follows the value while not being typed in, such as when an earlier
+  // set's new weight carries down to this one.
+  if (!focused && text !== shown) {
+    setText(shown)
+  }
   return (
-    <View
-      accessible
-      accessibilityRole="adjustable"
+    <TextInput
       accessibilityLabel={label}
-      accessibilityValue={{ text }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={(event) =>
-        onChange(
-          value + (event.nativeEvent.actionName === 'increment' ? step : -step),
-        )
-      }
-      style={styles.stepper}
-    >
-      {button('minus', -step)}
-      <ThemedText type="label" style={styles.stepperText}>
-        {text}
-      </ThemedText>
-      {button('plus', step)}
+      value={text}
+      placeholder={empty}
+      placeholderTextColor={theme.textSecondary}
+      onChangeText={setText}
+      onFocus={() => setFocused(true)}
+      onEndEditing={() => {
+        setFocused(false)
+        const typed = typedNumber(text)
+        if (typed === null) {
+          // A cleared weight means bodyweight.
+          if (decimals && text.trim() === '') {
+            onCommit(0)
+          } else {
+            setText(shown)
+          }
+          return
+        }
+        if (typed !== value) {
+          onCommit(typed)
+        }
+      }}
+      keyboardType={decimals ? 'decimal-pad' : 'number-pad'}
+      inputAccessoryViewID={KEYBOARD_BAR}
+      selectTextOnFocus
+      maxLength={6}
+      style={[
+        styles.cell,
+        {
+          color: theme.text,
+          backgroundColor: theme.raised,
+          borderColor: focused ? theme.training : 'transparent',
+        },
+      ]}
+    />
+  )
+}
+
+const SUGGESTIONS = 6
+
+/** Finds an exercise by name, or takes one typed in, and adds it. */
+function AddExercise({
+  known,
+  taken,
+  onAdd,
+  first,
+  onGrow,
+}: {
+  known: string[]
+  taken: string[]
+  onAdd: (name: string) => void
+  first: boolean
+  // Brings the search, or the exercise just added, into view.
+  onGrow: () => void
+}) {
+  const theme = useTheme()
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const typed = query.trim()
+  const words = typed.toLowerCase()
+  const matches =
+    words === ''
+      ? []
+      : known
+          .filter(
+            (name) =>
+              name.toLowerCase().includes(words) &&
+              !taken.includes(itemKey(name)),
+          )
+          .slice(0, SUGGESTIONS)
+  const exact = matches.some((name) => itemKey(name) === itemKey(typed))
+
+  const pick = (name: string) => {
+    onAdd(name)
+    setQuery('')
+    setOpen(false)
+    Keyboard.dismiss()
+    onGrow()
+  }
+
+  if (!open) {
+    return (
+      <Button
+        kind={first ? 'primary' : 'quiet'}
+        label="Add an exercise"
+        onPress={() => setOpen(true)}
+      />
+    )
+  }
+  return (
+    <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+      <TextInput
+        accessibilityLabel="Exercise name"
+        autoFocus
+        value={query}
+        onChangeText={(text) => {
+          setQuery(text)
+          onGrow()
+        }}
+        onFocus={onGrow}
+        placeholder="Search, or type its name"
+        placeholderTextColor={theme.textSecondary}
+        returnKeyType="done"
+        onSubmitEditing={() => {
+          if (typed !== '') {
+            pick(matches[0] ?? typed)
+          }
+        }}
+        autoCapitalize="sentences"
+        style={[
+          styles.search,
+          { color: theme.text, backgroundColor: theme.raised },
+        ]}
+      />
+      {matches.map((name) => (
+        <Pressable
+          key={name}
+          accessibilityRole="button"
+          onPress={() => pick(name)}
+          style={[styles.match, { borderTopColor: theme.separator }]}
+        >
+          <ThemedText>{name}</ThemedText>
+        </Pressable>
+      ))}
+      {typed !== '' && !exact && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => pick(typed)}
+          style={[styles.match, { borderTopColor: theme.separator }]}
+        >
+          <ThemedText themeColor="accent">{`Add “${typed}”`}</ThemedText>
+        </Pressable>
+      )}
+      <Button
+        kind="quiet"
+        label="Cancel"
+        onPress={() => {
+          setOpen(false)
+          setQuery('')
+          Keyboard.dismiss()
+        }}
+      />
     </View>
   )
 }
@@ -490,10 +1106,11 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: Spacing.two,
     paddingHorizontal: Spacing.three,
     paddingBottom: Spacing.two,
   },
+  clock: { flex: 1, alignItems: 'center' },
   finish: {
     minHeight: 40,
     paddingHorizontal: Spacing.three,
@@ -508,37 +1125,54 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: Spacing.two,
   },
-  cardHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  cardHead: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.two,
+  },
   cardTitle: { flex: 1, gap: 2 },
-  set: {
+  how: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.one,
+    borderRadius: 12,
+  },
+  setRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    paddingTop: Spacing.two,
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  setName: { width: 56 },
-  weight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  tickSpace: { width: 40 },
-  tick: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
+  setRowBox: {
+    paddingVertical: Spacing.one,
+    paddingHorizontal: Spacing.one,
+    borderRadius: 14,
+    borderCurve: 'continuous',
   },
-  stepper: {
+  setNumber: { width: 32, textAlign: 'center' },
+  cellHead: { flex: 1, textAlign: 'center' },
+  cell: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.two,
-  },
-  stepperText: {
-    minWidth: 92,
+    height: 44,
+    borderRadius: 12,
+    borderCurve: 'continuous',
+    borderWidth: 2,
     textAlign: 'center',
+    fontSize: 18,
+    fontFamily: Platform.select({ ios: 'ui-rounded', default: undefined }),
+    fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
+  tickSpace: { width: 44 },
+  tick: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardFoot: { flexDirection: 'row', gap: Spacing.two, paddingTop: Spacing.one },
   round: {
     width: 36,
     height: 36,
@@ -560,9 +1194,26 @@ const styles = StyleSheet.create({
   },
   restWords: { flex: 1 },
   pill: {
-    minHeight: 40,
+    minHeight: 36,
     paddingHorizontal: Spacing.three,
-    borderRadius: 20,
+    borderRadius: 18,
     justifyContent: 'center',
+  },
+  keyboardBar: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.two + 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  search: {
+    height: 44,
+    borderRadius: 12,
+    paddingHorizontal: Spacing.three,
+    fontSize: 17,
+  },
+  match: {
+    paddingVertical: Spacing.two + 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
 })

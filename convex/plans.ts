@@ -72,7 +72,51 @@ export const get = query({
       done: plan.doneAt !== undefined,
       repeats: plan.routineId !== undefined,
       onGarmin: plan.garminWorkoutId !== undefined,
+      ...(plan.startedAt === undefined ? {} : { startedAt: plan.startedAt }),
+      cardioDone: plan.cardioDone ?? [],
     }
+  },
+})
+
+/**
+ * A workout started in the gym screen and not finished yet, for the way
+ * back to it from Today and the chat. Null when there is none. The phone
+ * decides when one left open is too old to offer, so this stays free of
+ * the clock and cached.
+ */
+export const active = query({
+  args: { today: v.string() },
+  handler: async (ctx, args) => {
+    if (!isDay(args.today)) {
+      throw new ConvexError('Day must be YYYY-MM-DD')
+    }
+    const profile = await findProfile(ctx)
+    if (profile === null) {
+      return null
+    }
+    const plans = await ctx.db
+      .query('plans')
+      .withIndex('by_profile_and_day', (q) =>
+        q
+          .eq('profileId', profile._id)
+          .gte('day', shiftDay(args.today, -1))
+          .lte('day', args.today),
+      )
+      .take(100)
+    // The most recently started, when more than one was left open.
+    const open = plans
+      .filter((plan) => plan.kind === 'workout' && plan.doneAt === undefined)
+      .reduce<(typeof plans)[number] | undefined>(
+        (newest, plan) =>
+          plan.startedAt !== undefined &&
+          (newest?.startedAt === undefined || plan.startedAt > newest.startedAt)
+            ? plan
+            : newest,
+        undefined,
+      )
+    return open === undefined || open.startedAt === undefined
+      ? null
+      : { _id: open._id, title: open.title, startedAt: open.startedAt }
   },
 })
 

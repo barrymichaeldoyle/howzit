@@ -1,7 +1,9 @@
 import { ConvexError, v } from 'convex/values'
-import { mutation, query } from './_generated/server'
+import type { Doc, Id } from './_generated/dataModel'
+import { mutation, query, type MutationCtx } from './_generated/server'
 import { findProfile, requireProfile } from './lib/auth'
 import { isCurrentDay, isDay } from './lib/day'
+import { cardioMet, sessionEnergyKj, strengthEnergyKj } from './lib/gymEnergy'
 import { MAX_LIFTS_PER_DAY, saveLift } from './lib/lift'
 import { completePlan } from './lib/plan'
 import { refreshDay } from './lib/stats'
@@ -27,62 +29,261 @@ export const history = query({
       .order('desc')
       .take(HISTORY)
     return lifts.map(
-      ({ _id, day, exercise, weightKg, reps, setWeightsKg }) => ({
+      ({ _id, day, exercise, weightKg, reps, setWeightsKg, timed }) => ({
         _id,
         day,
         exercise,
         weightKg,
         reps,
         ...(setWeightsKg === undefined ? {} : { setWeightsKg }),
+        ...(timed === true ? { timed } : {}),
       }),
     )
   },
 })
 
 const MAX_SESSION_MINUTES = 300
+const MAX_SETS = 20
+const MAX_REPS = 1000
+const MAX_KG = 1000
+const MAX_NAME = 80
+
+/** Throws unless `today` is the device's real day. */
+function checkToday(today: string) {
+  if (!isDay(today) || !isCurrentDay(today, Date.now())) {
+    throw new ConvexError('Check the date and time on your phone')
+  }
+}
+
+/** A plan of the person's own that can be worked on today. */
+async function workablePlan(
+  ctx: MutationCtx,
+  profileId: Id<'profiles'>,
+  planId: Id<'plans'>,
+  today: string,
+): Promise<Doc<'plans'>> {
+  const plan = await ctx.db.get(planId)
+  if (plan === null || plan.profileId !== profileId) {
+    throw new ConvexError('That is not in your plan')
+  }
+  if (plan.day > today) {
+    throw new ConvexError('That is planned for a later day')
+  }
+  return plan
+}
+
+/** Marks a plan as started, the first time something in it is done. */
+async function start(ctx: MutationCtx, plan: Doc<'plans'>) {
+  if (plan.startedAt === undefined && plan.doneAt === undefined) {
+    await ctx.db.patch(plan._id, { startedAt: Date.now() })
+  }
+}
+
+function cleanName(name: string): string {
+  const clean = name.trim().slice(0, MAX_NAME)
+  if (clean === '') {
+    throw new ConvexError('Name the exercise')
+  }
+  return clean
+}
 
 /**
- * Saves a session done in gym mode: each exercise with the sets ticked
- * off, then the plan it came from as done, with the minutes it really
- * took. `today` is the device's day.
+ * Saves an exercise's done sets as they are ticked off in the gym screen,
+ * so leaving the screen loses nothing. Each call carries every done set
+ * and replaces what was saved for that exercise today. No sets removes it.
+ * With a plan, the plan counts as started.
+ */
+export const logSets = mutation({
+  args: {
+    today: v.string(),
+    exercise: v.string(),
+    sets: v.array(v.object({ weightKg: v.number(), reps: v.number() })),
+    timed: v.optional(v.boolean()),
+    planId: v.optional(v.id('plans')),
+  },
+  handler: async (ctx, args) => {
+    checkToday(args.today)
+    const profile = await requireProfile(ctx)
+    const exercise = cleanName(args.exercise)
+    if (args.sets.length > MAX_SETS) {
+      throw new ConvexError(`At most ${MAX_SETS} sets`)
+    }
+    for (const set of args.sets) {
+      const fine =
+        Number.isFinite(set.weightKg) &&
+        set.weightKg >= 0 &&
+        set.weightKg <= MAX_KG &&
+        Number.isInteger(set.reps) &&
+        set.reps > 0 &&
+        set.reps <= MAX_REPS
+      if (!fine) {
+        throw new ConvexError(`Check the sets for ${exercise}`)
+      }
+    }
+    if (args.planId !== undefined) {
+      const plan = await workablePlan(ctx, profile._id, args.planId, args.today)
+      await start(ctx, plan)
+    }
+    if (args.sets.length === 0) {
+      const saved = await ctx.db
+        .query('lifts')
+        .withIndex('by_profile_and_day', (q) =>
+          q.eq('profileId', profile._id).eq('day', args.today),
+        )
+        .take(MAX_LIFTS_PER_DAY)
+      const same = saved.find(
+        (lift) => lift.exercise.toLowerCase() === exercise.toLowerCase(),
+      )
+      if (same !== undefined) {
+        await ctx.db.delete(same._id)
+      }
+      return null
+    }
+    const weights = args.sets.map((set) => set.weightKg)
+    const weightKg = Math.max(...weights)
+    await saveLift(ctx, profile._id, args.today, {
+      exercise,
+      weightKg,
+      reps: args.sets.map((set) => set.reps),
+      ...(weights.every((kg) => kg === weightKg)
+        ? {}
+        : { setWeightsKg: weights }),
+      ...(args.timed === true ? { timed: true } : {}),
+    })
+    return null
+  },
+})
+
+/**
+ * Ticks a part of a planned workout done in minutes, such as a warm-up
+ * on the rower, on or off. It counts in the time the plan is logged with,
+ * so it is kept on the plan rather than logged on its own.
+ */
+export const tickCardio = mutation({
+  args: {
+    today: v.string(),
+    planId: v.id('plans'),
+    name: v.string(),
+    minutes: v.number(),
+    done: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    checkToday(args.today)
+    const profile = await requireProfile(ctx)
+    const plan = await workablePlan(ctx, profile._id, args.planId, args.today)
+    const name = cleanName(args.name)
+    const minutes = Math.min(Math.max(Math.round(args.minutes), 1), 600)
+    const others = (plan.cardioDone ?? []).filter(
+      (part) => part.name.toLowerCase() !== name.toLowerCase(),
+    )
+    await ctx.db.patch(plan._id, {
+      cardioDone: args.done ? [...others, { name, minutes }] : others,
+    })
+    await start(ctx, plan)
+    return null
+  },
+})
+
+/**
+ * Logs cardio done outside a plan, such as ten minutes on the bike, as a
+ * workout of its own with a rough energy figure. Returns its id so it can
+ * be taken back off.
+ */
+export const logCardio = mutation({
+  args: { today: v.string(), name: v.string(), minutes: v.number() },
+  handler: async (ctx, args) => {
+    checkToday(args.today)
+    const profile = await requireProfile(ctx)
+    const name = cleanName(args.name)
+    const minutes = Math.min(Math.max(Math.round(args.minutes), 1), 600)
+    const id = await ctx.db.insert('workouts', {
+      profileId: profile._id,
+      day: args.today,
+      description: name,
+      minutes,
+      energyKj: sessionEnergyKj(minutes, cardioMet(name), profile.weightKg),
+    })
+    await refreshDay(ctx, profile._id, args.today)
+    return id
+  },
+})
+
+/**
+ * Finishes a gym session with no plan behind it. The sets are already
+ * saved, so this logs the session itself, for its time and the energy it
+ * adds to the day.
+ */
+export const finishFree = mutation({
+  args: {
+    today: v.string(),
+    minutes: v.number(),
+    exercises: v.array(v.string()),
+  },
+  handler: async (ctx, args) => {
+    checkToday(args.today)
+    const profile = await requireProfile(ctx)
+    const minutes = Math.min(
+      Math.max(Math.round(args.minutes), 1),
+      MAX_SESSION_MINUTES,
+    )
+    const names = args.exercises
+      .map((name) => name.trim())
+      .filter((name) => name !== '')
+      .slice(0, MAX_LIFTS_PER_DAY)
+    const description =
+      names.length === 0
+        ? 'Gym session'
+        : `Gym: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`
+    await ctx.db.insert('workouts', {
+      profileId: profile._id,
+      day: args.today,
+      description: description.slice(0, 200),
+      minutes,
+      energyKj: strengthEnergyKj(minutes, profile.weightKg),
+    })
+    await refreshDay(ctx, profile._id, args.today)
+    return null
+  },
+})
+
+/**
+ * Finishes a planned session from the gym screen: the plan is ticked off
+ * and logged with the minutes it really took. Sets are saved as they are
+ * ticked, with `logSets`. Older versions of the app send them here
+ * instead, so they are still taken.
  */
 export const finishSession = mutation({
   args: {
     today: v.string(),
     planId: v.id('plans'),
     minutes: v.number(),
-    lifts: v.array(
-      v.object({
-        exercise: v.string(),
-        weightKg: v.number(),
-        reps: v.array(v.number()),
-      }),
+    lifts: v.optional(
+      v.array(
+        v.object({
+          exercise: v.string(),
+          weightKg: v.number(),
+          reps: v.array(v.number()),
+        }),
+      ),
     ),
   },
   handler: async (ctx, args) => {
-    if (!isDay(args.today) || !isCurrentDay(args.today, Date.now())) {
-      throw new ConvexError('Check the date and time on your phone')
-    }
+    checkToday(args.today)
     const profile = await requireProfile(ctx)
-    const plan = await ctx.db.get(args.planId)
-    if (plan === null || plan.profileId !== profile._id) {
-      throw new ConvexError('That is not in your plan')
-    }
-    if (plan.day > args.today) {
-      throw new ConvexError('That is planned for a later day')
-    }
-    if (args.lifts.length > MAX_LIFTS_PER_DAY) {
+    const plan = await workablePlan(ctx, profile._id, args.planId, args.today)
+    const lifts = args.lifts ?? []
+    if (lifts.length > MAX_LIFTS_PER_DAY) {
       throw new ConvexError(`At most ${MAX_LIFTS_PER_DAY} exercises`)
     }
-    for (const lift of args.lifts) {
-      const exercise = lift.exercise.trim().slice(0, 80)
+    for (const lift of lifts) {
+      const exercise = lift.exercise.trim().slice(0, MAX_NAME)
       const fine =
         exercise !== '' &&
         Number.isFinite(lift.weightKg) &&
         lift.weightKg >= 0 &&
-        lift.weightKg <= 1000 &&
+        lift.weightKg <= MAX_KG &&
         lift.reps.length > 0 &&
-        lift.reps.length <= 20 &&
+        lift.reps.length <= MAX_SETS &&
         lift.reps.every(
           (reps) => Number.isInteger(reps) && reps > 0 && reps <= 200,
         )

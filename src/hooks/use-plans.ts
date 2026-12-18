@@ -7,9 +7,9 @@ export function usePlans(from: string, count: number) {
   return useQuery(api.plans.range, { from, count })
 }
 
-/** One planned item, or null once it is gone. */
-export function usePlan(planId: Id<'plans'>) {
-  return useQuery(api.plans.get, { planId })
+/** One planned item, or null once it is gone. Undefined with no id. */
+export function usePlan(planId: Id<'plans'> | null) {
+  return useQuery(api.plans.get, planId === null ? 'skip' : { planId })
 }
 
 export function useCompletePlan() {

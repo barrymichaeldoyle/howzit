@@ -36,6 +36,7 @@ export type IconName =
   | 'envelope'
   | 'drop'
   | 'leaf'
+  | 'chat'
 
 type IconProps = { name: IconName; color: string; size?: number }
 
@@ -75,6 +76,7 @@ const SF_SYMBOLS: Record<IconName, SFSymbol> = {
   envelope: 'envelope.fill',
   drop: 'drop.fill',
   leaf: 'leaf.fill',
+  chat: 'bubble.left.fill',
 }
 
 /** SF Symbols on iOS. Elsewhere, line icons drawn on a 24 unit grid. */
@@ -293,6 +295,9 @@ function DrawnIcon({ name, color, size = 24 }: IconProps) {
           <Rect x={3} y={5} width={18} height={14} rx={2} {...line} />
           <Polyline points="3,7 12,13 21,7" {...line} />
         </>
+      )}
+      {name === 'chat' && (
+        <Path d="M4 5h16v11H9l-5 4z" {...line} strokeLinejoin="round" />
       )}
       {name === 'close' && (
         <>

@@ -610,7 +610,13 @@ export const TOOLS: Tool[] = [
       reps: {
         type: 'array',
         items: { type: 'integer' },
-        description: 'Reps in each set, in order, e.g. [10, 10, 8].',
+        description:
+          'Reps in each set, in order, e.g. [10, 10, 8]. For a hold, seconds held in each set.',
+      },
+      held: {
+        type: 'boolean',
+        description:
+          'True when each set was held for a time, such as a plank or wall sit, so reps are seconds.',
       },
       day: dayField,
     },
@@ -862,6 +868,7 @@ export type LiftInput = {
   exercise: string
   weightKg: number
   reps: number[]
+  timed?: boolean
 }
 
 export type WorkoutInput = {
@@ -1015,6 +1022,7 @@ export function parseLiftInput(raw: unknown, today: string): LiftInput {
     ...(weights.every((kg) => kg === weightKg)
       ? {}
       : { setWeightsKg: weights }),
+    ...(input['held'] === true ? { timed: true } : {}),
   }
 }
 
@@ -1279,16 +1287,20 @@ export type LiftLine = {
   weightKg: number
   reps: number[]
   setWeightsKg?: number[]
+  // The reps are seconds held, such as a plank.
+  timed?: boolean
 }
 
 /**
  * "14 kg, 10/10/8", or "bodyweight, 12/10" when no weight was used. A
  * weight that changed between sets reads "60 kg, 10 then 50 kg, 8/6".
+ * Held sets read "held 45/45/40 s".
  */
 export function liftText(
-  lift: Pick<LiftLine, 'weightKg' | 'reps' | 'setWeightsKg'>,
+  lift: Pick<LiftLine, 'weightKg' | 'reps' | 'setWeightsKg' | 'timed'>,
   unit: WeightUnit = 'kg',
 ): string {
+  const seconds = lift.timed === true ? ' s' : ''
   const runs: { kg: number; reps: number[] }[] = []
   lift.reps.forEach((reps, index) => {
     const kg = lift.setWeightsKg?.[index] ?? lift.weightKg
@@ -1302,7 +1314,7 @@ export function liftText(
   return runs
     .map(
       ({ kg, reps }) =>
-        `${kg > 0 ? `${liftWeight(kg, unit)} ${unit}` : 'bodyweight'}, ${reps.join('/')}`,
+        `${kg > 0 ? `${liftWeight(kg, unit)} ${unit},` : seconds === '' ? 'bodyweight,' : 'held'} ${reps.join('/')}${seconds}`,
     )
     .join(' then ')
 }

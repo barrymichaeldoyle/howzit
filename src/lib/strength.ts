@@ -17,6 +17,8 @@ export type LiftRow = {
   reps: number[]
   // Set only when the weight changed between sets.
   setWeightsKg?: number[]
+  // The reps are seconds held.
+  timed?: boolean
 }
 
 export type ExerciseHistory = {
@@ -75,11 +77,11 @@ export function exerciseHistories(lifts: LiftRow[]): ExerciseHistory[] {
  * between sets reads "60 kg, 8 then 50 kg, 8/6".
  */
 export function setsText(
-  lift: Pick<LiftRow, 'weightKg' | 'reps' | 'setWeightsKg'>,
+  lift: Pick<LiftRow, 'weightKg' | 'reps' | 'setWeightsKg' | 'timed'>,
   unit: WeightUnit,
 ): string {
   if (lift.setWeightsKg === undefined) {
-    const reps = lift.reps.join('/')
+    const reps = `${lift.reps.join('/')}${lift.timed === true ? ' s' : ''}`
     return lift.weightKg > 0
       ? `${liftWeight(lift.weightKg, unit)} ${unit}, ${reps}`
       : reps

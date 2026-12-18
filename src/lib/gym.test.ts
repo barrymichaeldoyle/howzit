@@ -1,19 +1,49 @@
 import { describe, expect, it } from 'vitest'
+import { exerciseFor } from '@/convex/lib/exercises'
 import {
+  addedItem,
   clock,
-  liftsDone,
   prescription,
+  progress,
   restFor,
-  startingExercise,
+  savedLift,
+  startingItem,
+  typedNumber,
+  withoutLastSet,
+  withReps,
+  withSet,
+  withWeight,
+  workoutItems,
+  type SetsItem,
 } from './gym'
+
+const line = (name: string, rest: string) => ({
+  name,
+  rest,
+  exercise: exerciseFor(name),
+})
+
+const sets = (
+  name: string,
+  rest: string,
+  ...more: Parameters<typeof startingItem>[1][]
+) => {
+  const item = startingItem(line(name, rest), more[0])
+  if (item.kind !== 'sets') {
+    throw new Error('Expected sets')
+  }
+  return item
+}
 
 describe('prescription', () => {
   it('reads sets, reps, weight and rest', () => {
     expect(prescription('4 x 8 at 60 kg, rest 90 s')).toEqual({
       sets: 4,
       reps: 8,
+      timed: false,
       weightKg: 60,
       restSeconds: 90,
+      minutes: null,
     })
   })
 
@@ -22,6 +52,7 @@ describe('prescription', () => {
       sets: 3,
       reps: 8,
       restSeconds: 120,
+      minutes: null,
     })
   })
 
@@ -29,80 +60,210 @@ describe('prescription', () => {
     expect(prescription('3 × 10 at 45 lb').weightKg).toBe(20.4)
   })
 
+  it('reads held sets in seconds', () => {
+    expect(prescription('3 x 45 seconds')).toMatchObject({
+      sets: 3,
+      reps: 45,
+      timed: true,
+    })
+    expect(prescription('hold 60 s')).toMatchObject({
+      sets: 1,
+      reps: 60,
+      timed: true,
+    })
+  })
+
+  it('reads minutes for something done in one go', () => {
+    expect(prescription('5 min easy warm-up')).toMatchObject({
+      sets: null,
+      minutes: 5,
+    })
+  })
+
   it('leaves out what the line does not say', () => {
     expect(prescription('easy pace')).toEqual({
       sets: null,
       reps: null,
+      timed: false,
       weightKg: null,
       restSeconds: null,
+      minutes: null,
     })
   })
 })
 
-describe('startingExercise', () => {
+describe('startingItem', () => {
   it('starts from the plan', () => {
-    const exercise = startingExercise(
-      { name: 'Leg press', rest: '4 x 8 at 60 kg' },
-      { weightKg: 50, reps: [10, 10, 9] },
-    )
-    expect(exercise.weightKg).toBe(60)
-    expect(exercise.sets).toEqual(
-      Array.from({ length: 4 }, (_, id) => ({ id, reps: 8, done: false })),
+    const item = sets('Leg press', '4 x 8 at 60 kg', {
+      exercise: 'Leg press',
+      weightKg: 50,
+      reps: [10, 10, 9],
+    })
+    expect(item.sets).toEqual(
+      Array.from({ length: 4 }, (_, id) => ({
+        id,
+        weightKg: 60,
+        reps: 8,
+        done: false,
+      })),
     )
   })
 
-  it('falls back to the last session, then three sets of ten', () => {
+  it('falls back to the last session, set by set', () => {
     expect(
-      startingExercise(
-        { name: 'Bench press', rest: '' },
-        { weightKg: 14, reps: [10, 10, 8] },
-      ),
-    ).toMatchObject({
-      weightKg: 14,
-      sets: [{ reps: 10 }, { reps: 10 }, { reps: 8 }],
+      sets('Bench press', '', {
+        exercise: 'Bench press',
+        weightKg: 14,
+        reps: [10, 10, 8],
+        setWeightsKg: [14, 14, 12],
+      }).sets.map((set) => [set.weightKg, set.reps]),
+    ).toEqual([
+      [14, 10],
+      [14, 10],
+      [12, 8],
+    ])
+  })
+
+  it('makes the rower minutes, not sets', () => {
+    expect(
+      startingItem(line('Rowing machine', '5 min easy warm-up'), undefined),
+    ).toEqual({
+      kind: 'cardio',
+      name: 'Rowing machine',
+      plan: '5 min easy warm-up',
+      minutes: 5,
+      done: false,
     })
-    expect(startingExercise({ name: 'Plank', rest: '' }, undefined)).toEqual({
-      name: 'Plank',
-      plan: '',
-      weightKg: 0,
-      sets: Array.from({ length: 3 }, (_, id) => ({
-        id,
-        reps: 10,
-        done: false,
+  })
+
+  it('makes a plank held sets', () => {
+    expect(sets('Plank', '3 x 45 seconds')).toMatchObject({
+      timed: true,
+      sets: [{ reps: 45 }, { reps: 45 }, { reps: 45 }],
+    })
+    expect(sets('Plank', '').sets[0]?.reps).toBe(30)
+  })
+
+  it('brings back the sets already saved today, ticked', () => {
+    const item = startingItem(
+      line('Lat pulldown', '3 x 10 at 45 kg'),
+      undefined,
+      {
+        exercise: 'Lat pulldown',
+        weightKg: 45,
+        reps: [10, 8],
+        setWeightsKg: [45, 40],
+      },
+    )
+    expect(item).toMatchObject({
+      kind: 'sets',
+      sets: [
+        { id: 0, weightKg: 45, reps: 10, done: true },
+        { id: 1, weightKg: 40, reps: 8, done: true },
+        { id: 2, weightKg: 40, reps: 10, done: false },
+      ],
+    })
+  })
+})
+
+describe('changing sets', () => {
+  const curl: SetsItem = {
+    kind: 'sets',
+    name: 'Concentration curl',
+    plan: '',
+    timed: false,
+    sets: [
+      { id: 0, weightKg: 12, reps: 12, done: true },
+      { id: 1, weightKg: 12, reps: 12, done: false },
+      { id: 2, weightKg: 12, reps: 12, done: false },
+    ],
+  }
+
+  it('carries a new weight to the later sets not done', () => {
+    expect(withWeight(curl, 1, 10).sets.map((set) => set.weightKg)).toEqual([
+      12, 10, 10,
+    ])
+  })
+
+  it('leaves a done set alone when a later one changes', () => {
+    const changed = withWeight(withWeight(curl, 2, 14), 1, 10)
+    expect(changed.sets.map((set) => set.weightKg)).toEqual([12, 10, 14])
+  })
+
+  it('changes reps for one set only', () => {
+    expect(withReps(curl, 1, 8).sets.map((set) => set.reps)).toEqual([
+      12, 8, 12,
+    ])
+  })
+
+  it('adds a set like the last, and takes off one not done', () => {
+    const more = withSet(withWeight(curl, 2, 10))
+    expect(more.sets.at(-1)).toEqual({
+      id: 3,
+      weightKg: 10,
+      reps: 12,
+      done: false,
+    })
+    expect(withoutLastSet(more).sets).toHaveLength(3)
+    const single: SetsItem = { ...curl, sets: curl.sets.slice(0, 1) }
+    expect(withoutLastSet(single)).toBe(single)
+  })
+
+  it('saves only the done sets, with weights when they differ', () => {
+    expect(savedLift(curl)).toEqual({
+      exercise: 'Concentration curl',
+      weightKg: 12,
+      reps: [12],
+    })
+    const dropped = {
+      ...curl,
+      sets: curl.sets.map((set, index) => ({
+        ...set,
+        done: true,
+        weightKg: index === 2 ? 10 : 12,
       })),
+    }
+    expect(savedLift(dropped)).toEqual({
+      exercise: 'Concentration curl',
+      weightKg: 12,
+      reps: [12, 12, 12],
+      setWeightsKg: [12, 12, 10],
     })
+    expect(
+      savedLift({
+        ...curl,
+        sets: curl.sets.map((set) => ({ ...set, done: false })),
+      }),
+    ).toBeNull()
   })
 })
 
 describe('restFor', () => {
-  it('uses the planned rest, or 90 seconds', () => {
-    expect(restFor({ plan: '3 x 10, rest 60 s' })).toBe(60)
-    expect(restFor({ plan: '3 x 10' })).toBe(90)
+  it('uses the planned rest, or a default for the kind', () => {
+    expect(restFor({ plan: '3 x 10, rest 60 s', timed: false })).toBe(60)
+    expect(restFor({ plan: '3 x 10', timed: false })).toBe(90)
+    expect(restFor({ plan: '', timed: true })).toBe(45)
   })
 })
 
-describe('liftsDone', () => {
-  it('keeps only ticked sets and exercises with one', () => {
+describe('progress', () => {
+  it('counts sets and cardio', () => {
     expect(
-      liftsDone([
-        {
-          name: 'Squat',
-          plan: '',
-          weightKg: 40,
-          sets: [
-            { id: 0, reps: 8, done: true },
-            { id: 1, reps: 8, done: true },
-            { id: 2, reps: 8, done: false },
-          ],
-        },
-        {
-          name: 'Lunge',
-          plan: '',
-          weightKg: 0,
-          sets: [{ id: 0, reps: 10, done: false }],
-        },
+      progress([
+        { kind: 'cardio', name: 'Rower', plan: '', minutes: 5, done: true },
+        sets('Squat', '3 x 5'),
       ]),
-    ).toEqual([{ exercise: 'Squat', weightKg: 40, reps: [8, 8] }])
+    ).toEqual({ done: 1, total: 4 })
+  })
+})
+
+describe('typedNumber', () => {
+  it('reads a comma as a decimal point and turns down the rest', () => {
+    expect(typedNumber('12,5')).toBe(12.5)
+    expect(typedNumber(' 12 ')).toBe(12)
+    expect(typedNumber('')).toBeNull()
+    expect(typedNumber('abc')).toBeNull()
+    expect(typedNumber('-2')).toBeNull()
   })
 })
 
@@ -111,5 +272,99 @@ describe('clock', () => {
     expect(clock(65)).toBe('1:05')
     expect(clock(0.2)).toBe('0:01')
     expect(clock(-3)).toBe('0:00')
+  })
+})
+
+describe('workoutItems', () => {
+  const details = [
+    '0. Rowing machine: 5 min easy warm-up',
+    '1. Leg press: 3 x 12 at 100 kg',
+    '3. Vertical traction: 3 x 10 at 45 kg',
+    '6. Concentration curl: 3 x 12 at 6 kg',
+    '7. Plank: 3 x 45 seconds',
+    'Start lighter on the leg press if the first set is hard.',
+  ].join('\n')
+
+  it('turns a plan into cardio, sets and holds', () => {
+    const items = workoutItems({
+      details,
+      cardioDone: [],
+      lifts: [],
+      today: '2026-12-18',
+    })
+    expect(items.map((item) => [item.name, item.kind])).toEqual([
+      ['Rowing machine', 'cardio'],
+      ['Leg press', 'sets'],
+      ['Vertical traction', 'sets'],
+      ['Concentration curl', 'sets'],
+      ['Plank', 'sets'],
+    ])
+    expect(items[4]).toMatchObject({ timed: true })
+  })
+
+  it('picks up what was done today, here or with the coach', () => {
+    const items = workoutItems({
+      details,
+      cardioDone: [{ name: 'Rowing machine', minutes: 7 }],
+      lifts: [
+        {
+          day: '2026-12-18',
+          exercise: 'Lat pulldown',
+          weightKg: 45,
+          reps: [6, 6, 8],
+          setWeightsKg: [45, 45, 40],
+        },
+        { day: '2026-12-18', exercise: 'Face pulls', weightKg: 20, reps: [15] },
+        {
+          day: '2026-12-11',
+          exercise: 'Concentration curl',
+          weightKg: 12,
+          reps: [12, 10],
+        },
+      ],
+      today: '2026-12-18',
+    })
+    expect(items[0]).toMatchObject({ done: true, minutes: 7 })
+    // Saved under the coach's name, so ticking more replaces it.
+    expect(items[2]).toMatchObject({
+      name: 'Lat pulldown',
+      sets: [
+        { weightKg: 45, done: true },
+        { weightKg: 45, done: true },
+        { weightKg: 40, reps: 8, done: true },
+      ],
+    })
+    // The plan's weight wins over last time.
+    expect(items[3]?.kind === 'sets' && items[3].sets[0]).toMatchObject({
+      weightKg: 6,
+      reps: 12,
+    })
+    expect(items.at(-1)).toMatchObject({
+      name: 'Face pulls',
+      sets: [{ weightKg: 20, reps: 15, done: true }],
+    })
+  })
+
+  it('starts an added exercise from last time', () => {
+    expect(
+      addedItem(
+        'Concentration curl',
+        [
+          {
+            day: '2026-12-11',
+            exercise: 'Concentration curl',
+            weightKg: 12,
+            reps: [12, 10],
+          },
+        ],
+        '2026-12-18',
+      ),
+    ).toMatchObject({
+      kind: 'sets',
+      sets: [
+        { weightKg: 12, reps: 12 },
+        { weightKg: 12, reps: 10 },
+      ],
+    })
   })
 })

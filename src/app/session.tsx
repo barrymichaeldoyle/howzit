@@ -68,7 +68,12 @@ export default function SessionScreen() {
     .filter((part) => part !== null)
     .join(' · ')
 
-  const canStart = !plan.done && known.length > 0 && plan.day <= today
+  // Any workout written as lines can be logged set by set, known
+  // exercises or not, and so can one already under way.
+  const canStart =
+    !plan.done &&
+    plan.day <= today &&
+    (lines.length > 0 || plan.startedAt !== undefined)
 
   const canSend =
     garmin?.connected === true &&
@@ -153,8 +158,12 @@ export default function SessionScreen() {
 
       {canStart && (
         <Button
-          label="Start session"
-          accessibilityHint="Tick off each set as you go, with a rest timer"
+          label={
+            plan.startedAt === undefined
+              ? 'Log sets as you go'
+              : 'Back to your sets'
+          }
+          accessibilityHint="Each set you tick is saved straight away, so you can leave and come back"
           onPress={() =>
             router.push({ pathname: '/gym', params: { planId: plan._id } })
           }

@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics'
+import { router } from 'expo-router'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Svg, { Circle, Polyline } from 'react-native-svg'
@@ -192,6 +193,18 @@ export function PlanCard({ plans }: { plans: Plan[] }) {
                 )
               }
             >
+              {plan.kind === 'workout' && (
+                <CardAction
+                  label="Open"
+                  hint={`Shows ${plan.title}, where you can log its sets`}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/session',
+                      params: { planId: plan._id },
+                    })
+                  }
+                />
+              )}
               {acts && !plan.done && plan.day <= today && (
                 <CardAction
                   label="Done"

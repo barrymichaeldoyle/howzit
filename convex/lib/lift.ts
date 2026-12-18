@@ -9,6 +9,7 @@ export type LiftInput = {
   weightKg: number
   reps: number[]
   setWeightsKg?: number[]
+  timed?: boolean
 }
 
 /**

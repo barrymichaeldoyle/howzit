@@ -376,6 +376,7 @@ export const context = internalQuery({
         ...(lift.setWeightsKg === undefined
           ? {}
           : { setWeightsKg: lift.setWeightsKg }),
+        ...(lift.timed === true ? { timed: true } : {}),
       })),
       // Oldest first. Replies that never arrived are left out.
       history: recent
@@ -614,6 +615,7 @@ export const logLift = internalMutation({
     weightKg: v.number(),
     reps: v.array(v.number()),
     setWeightsKg: v.optional(v.array(v.number())),
+    timed: v.optional(v.boolean()),
   },
   handler: async (ctx, { profileId, day, ...lift }) => {
     if (await gone(ctx, profileId)) {
