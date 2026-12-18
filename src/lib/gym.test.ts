@@ -255,6 +255,19 @@ describe('restFor', () => {
     expect(restFor({ plan: '3 x 10', timed: false })).toBe(90)
     expect(restFor({ plan: '', timed: true })).toBe(45)
   })
+
+  it('rests longer after a big lift and shorter after a small one', () => {
+    expect(restFor({ name: 'Leg press', plan: '3 x 10', timed: false })).toBe(
+      150,
+    )
+    expect(
+      restFor({ name: 'Concentration curl', plan: '3 x 12', timed: false }),
+    ).toBe(60)
+    expect(restFor({ name: 'Lunges', plan: '', timed: false })).toBe(90)
+    expect(
+      restFor({ name: 'Leg press', plan: '3 x 10, rest 2 min', timed: false }),
+    ).toBe(120)
+  })
 })
 
 describe('progress', () => {

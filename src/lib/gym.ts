@@ -296,12 +296,72 @@ export function savedLift(item: SetsItem): SavedLift | null {
 const DEFAULT_REST_SECONDS = 90
 const DEFAULT_HOLD_REST_SECONDS = 45
 
-/** How long to rest after a set of this exercise. */
-export function restFor(item: Pick<SetsItem, 'plan' | 'timed'>): number {
-  return (
-    prescription(item.plan).restSeconds ??
-    (item.timed ? DEFAULT_HOLD_REST_SECONDS : DEFAULT_REST_SECONDS)
-  )
+// Big lifts that load the whole body need longer to recover between sets
+// than a curl does. Anything not named here rests the default.
+const HEAVY = new Set([
+  'bench-press',
+  'deadlift',
+  'romanian-deadlift',
+  'squat',
+  'front-squat',
+  'hack-squat',
+  'leg-press',
+  'overhead-press',
+  'barbell-row',
+  'pull-up',
+  'clean',
+  'hip-thrust',
+])
+const SMALL = new Set([
+  'bicep-curl',
+  'concentration-curl',
+  'preacher-curl',
+  'incline-curl',
+  'hammer-curl',
+  'wrist-curl',
+  'triceps-pushdown',
+  'triceps-extension',
+  'lateral-raise',
+  'front-raise',
+  'rear-delt-fly',
+  'chest-fly',
+  'face-pull',
+  'shrug',
+  'leg-extension',
+  'leg-curl',
+  'calf-raise',
+  'hip-adduction',
+  'hip-abduction',
+  'crunch',
+  'leg-raise',
+  'russian-twist',
+  'dead-bug',
+])
+const HEAVY_REST_SECONDS = 150
+const SMALL_REST_SECONDS = 60
+
+/**
+ * How long to rest after a set of this exercise: the plan's rest when it
+ * gives one, then longer for big lifts and shorter for small ones.
+ */
+export function restFor(
+  item: Pick<SetsItem, 'plan' | 'timed'> & { name?: string },
+): number {
+  const planned = prescription(item.plan).restSeconds
+  if (planned !== null) {
+    return planned
+  }
+  if (item.timed) {
+    return DEFAULT_HOLD_REST_SECONDS
+  }
+  const id = item.name === undefined ? undefined : exerciseFor(item.name)?.id
+  if (id !== undefined && HEAVY.has(id)) {
+    return HEAVY_REST_SECONDS
+  }
+  if (id !== undefined && SMALL.has(id)) {
+    return SMALL_REST_SECONDS
+  }
+  return DEFAULT_REST_SECONDS
 }
 
 /** How much of a workout is done: sets ticked, and cardio as one each. */
