@@ -18,6 +18,7 @@ import type * as crons from "../crons.js";
 import type * as days from "../days.js";
 import type * as evals from "../evals.js";
 import type * as events from "../events.js";
+import type * as exerciseNotes from "../exerciseNotes.js";
 import type * as feedback from "../feedback.js";
 import type * as foods from "../foods.js";
 import type * as game from "../game.js";
@@ -113,6 +114,7 @@ declare const fullApi: ApiFromModules<{
   days: typeof days;
   evals: typeof evals;
   events: typeof events;
+  exerciseNotes: typeof exerciseNotes;
   feedback: typeof feedback;
   foods: typeof foods;
   game: typeof game;

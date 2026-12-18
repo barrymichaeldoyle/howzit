@@ -126,6 +126,17 @@ async function purgeBatch(
     return true
   }
 
+  const notes = await ctx.db
+    .query('exerciseNotes')
+    .withIndex('by_profile_and_key', (q) => q.eq('profileId', profileId))
+    .take(BATCH)
+  for (const note of notes) {
+    await ctx.db.delete(note._id)
+  }
+  if (notes.length > 0) {
+    return true
+  }
+
   for (const table of [
     'entries',
     'workouts',

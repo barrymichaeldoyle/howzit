@@ -10,6 +10,17 @@ export function useLiftHistory() {
   return useQuery(api.lifts.history, {})
 }
 
+/** The person's notes on exercises, by exercise key. */
+export function useExerciseNotes(): ReadonlyMap<string, string> {
+  const notes = useQuery(api.exerciseNotes.list, {})
+  return new Map((notes ?? []).map(({ key, note }) => [key, note]))
+}
+
+/** Writes an exercise's note. An empty one removes it. */
+export function useSetExerciseNote() {
+  return useMutation(api.exerciseNotes.set)
+}
+
 /** Saves an exercise's done sets as they are ticked. */
 export function useLogSets() {
   return useMutation(api.lifts.logSets)

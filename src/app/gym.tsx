@@ -32,6 +32,8 @@ import { useRemoveWorkout } from '@/hooks/use-log'
 import {
   useFinishFree,
   useFinishSession,
+  useExerciseNotes,
+  useSetExerciseNote,
   useLiftHistory,
   useLogCardio,
   useLogSets,
@@ -67,7 +69,7 @@ import {
   type SetsItem,
 } from '@/lib/gym'
 import { problemText } from '@/lib/problem'
-import { setsText } from '@/lib/strength'
+import { exerciseKey, setsText } from '@/lib/strength'
 import {
   changeDraft,
   draftKey,
@@ -1157,9 +1159,35 @@ function CardHead({
   // Open in the card, so checking form mid-set never leaves the workout.
   const [open, setOpen] = useState(false)
   const cues = exerciseFor(name)?.cues ?? []
+  const note = useExerciseNotes().get(exerciseKey(name)) ?? null
+  const setNote = useSetExerciseNote()
   const more = () => {
     Keyboard.dismiss()
     router.push({ pathname: '/exercise', params: { name } })
+  }
+  const editNote = () => {
+    Keyboard.dismiss()
+    Alert.prompt(
+      `Note on ${name}`,
+      'A seat setting, a grip, anything to remember next time.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Save',
+          onPress: (text?: string) => {
+            setNote({ exercise: name, note: text ?? '' }).catch(
+              (caught: unknown) =>
+                Alert.alert(
+                  'Note not saved',
+                  problemText(caught, 'Try again in a moment.'),
+                ),
+            )
+          },
+        },
+      ],
+      'plain-text',
+      note ?? '',
+    )
   }
   return (
     <View style={styles.cardHeadWrap}>
@@ -1181,28 +1209,34 @@ function CardHead({
               New best: {best}
             </ThemedText>
           )}
+          {note !== null && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint="Changes your note"
+              onPress={editNote}
+              hitSlop={6}
+            >
+              <ThemedText type="small" themeColor="textSecondary">
+                Your note: {note}
+              </ThemedText>
+            </Pressable>
+          )}
         </View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`How to do ${name}`}
-          accessibilityState={{ expanded: cues.length > 0 && open }}
+          accessibilityState={{ expanded: open }}
           hitSlop={8}
-          onPress={() => (cues.length === 0 ? more() : setOpen(!open))}
+          onPress={() => setOpen(!open)}
           style={[styles.how, { backgroundColor: theme.raised }]}
         >
           <ThemedText type="small">How to</ThemedText>
-          <View
-            style={
-              cues.length > 0 && {
-                transform: [{ rotate: open ? '-90deg' : '90deg' }],
-              }
-            }
-          >
+          <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
             <Icon name="forward" color={theme.textSecondary} size={12} />
           </View>
         </Pressable>
       </View>
-      {open && cues.length > 0 && (
+      {open && (
         <View style={styles.cues}>
           {cues.map((cue) => (
             <View key={cue} style={styles.cue}>
@@ -1214,9 +1248,16 @@ function CardHead({
               </ThemedText>
             </View>
           ))}
+          <Pressable accessibilityRole="button" onPress={editNote} hitSlop={8}>
+            <ThemedText type="small" themeColor="training">
+              {note === null ? 'Add a note for next time' : 'Change your note'}
+            </ThemedText>
+          </Pressable>
           <Pressable accessibilityRole="link" onPress={more} hitSlop={8}>
             <ThemedText type="small" themeColor="training">
-              Muscles worked and your past sets
+              {cues.length > 0
+                ? 'Muscles worked and your past sets'
+                : 'Your past sets'}
             </ThemedText>
           </Pressable>
         </View>

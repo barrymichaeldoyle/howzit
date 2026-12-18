@@ -38,6 +38,10 @@ async function fill(t: ReturnType<typeof convexTest>, identity: typeof barry) {
     details: '',
   })
   await as.mutation(api.log.logWeight, { kg: 85, day })
+  await as.mutation(api.exerciseNotes.set, {
+    exercise: 'Leg press',
+    note: 'Seat on 4',
+  })
   await t.run(async (ctx) => {
     await ctx.db.insert('messages', {
       profileId,
@@ -102,6 +106,7 @@ describe('account.deleteEverything', () => {
       memories: (await ctx.db.query('memories').collect()).length,
       events: (await ctx.db.query('events').collect()).length,
       messages: (await ctx.db.query('messages').collect()).length,
+      exerciseNotes: (await ctx.db.query('exerciseNotes').collect()).length,
     }))
     expect(counts).toEqual({
       profiles: 1,
@@ -111,6 +116,7 @@ describe('account.deleteEverything', () => {
       memories: 1,
       events: 1,
       messages: 1,
+      exerciseNotes: 1,
     })
     expect(await asBarry.query(api.profiles.me)).toBeNull()
     expect((await asDad.query(api.days.get, { day }))?.entries).toHaveLength(1)

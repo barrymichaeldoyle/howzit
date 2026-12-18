@@ -140,6 +140,15 @@ export default defineSchema({
     timed: v.optional(v.boolean()),
   }).index('by_profile_and_day', ['profileId', 'day']),
 
+  // The person's own note on an exercise, such as a machine's seat
+  // setting, kept by exercise so another name for it finds the same note.
+  exerciseNotes: defineTable({
+    profileId: v.id('profiles'),
+    // The library id, or the name in lower case when it is not known.
+    key: v.string(),
+    note: v.string(),
+  }).index('by_profile_and_key', ['profileId', 'key']),
+
   workouts: defineTable({
     profileId: v.id('profiles'),
     day: v.string(),
