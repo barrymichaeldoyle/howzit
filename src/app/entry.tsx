@@ -24,6 +24,9 @@ const AMOUNTS = [
  * Corrects one food entry by hand: the words, the figures, the time, or
  * how much of it there was. No coach reply is spent on it.
  */
+// About how long the sheet takes to slide away.
+const SHEET_CLOSE_MS = 350
+
 export default function EntryScreen() {
   const router = useRouter()
   const theme = useTheme()
@@ -81,8 +84,19 @@ export default function EntryScreen() {
       {
         text: 'Remove',
         style: 'destructive',
-        onPress: () =>
-          void removeEntry({ entryId: entry._id }).then(() => router.back()),
+        // The sheet goes first, so the person watches the food fold out
+        // of the list instead of it vanishing behind the sheet.
+        onPress: () => {
+          router.back()
+          setTimeout(() => {
+            removeEntry({ entryId: entry._id }).catch((caught: unknown) => {
+              Alert.alert(
+                'That did not remove',
+                problemText(caught, 'Try it again.'),
+              )
+            })
+          }, SHEET_CLOSE_MS)
+        },
       },
       { text: 'Cancel', style: 'cancel' },
     ])
