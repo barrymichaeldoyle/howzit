@@ -1,11 +1,16 @@
 import * as Haptics from 'expo-haptics'
 import * as Notifications from 'expo-notifications'
 import { router, useLocalSearchParams } from 'expo-router'
-import { useEffect, useRef, useState, type ComponentRef } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ComponentRef,
+} from 'react'
 import {
   Alert,
   AppState,
-  InputAccessoryView,
   Keyboard,
   Platform,
   Pressable,
@@ -22,6 +27,7 @@ import { Spacing } from '@/constants/theme'
 import type { Id } from '@/convex/_generated/dataModel'
 import { EXERCISES } from '@/convex/lib/exercises'
 import { liftWeight, toKg, type WeightUnit } from '@/convex/lib/weight'
+import { useKeyboardVisible } from '@/hooks/use-keyboard-visible'
 import { useRemoveWorkout } from '@/hooks/use-log'
 import {
   useFinishFree,
@@ -65,8 +71,6 @@ import {
 } from '@/lib/workout-draft'
 
 const REST_STEP = 15
-// The keyboard's own bar, with a Done key, since the number pad has none.
-const KEYBOARD_BAR = 'gym-numbers'
 
 /**
  * Logging a workout as it happens: each exercise's sets to tick off, each
@@ -99,6 +103,7 @@ export default function GymScreen() {
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const reminder = useRef<string | null>(null)
+  const typing = useKeyboardVisible()
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null)
 
   useEffect(() => {
@@ -141,6 +146,81 @@ export default function GymScreen() {
     )
     return () => clearTimeout(timer)
   }, [rest, key])
+
+  const hold = draft?.hold ?? null
+  const heldItem = hold === null ? undefined : draft?.items[hold.index]
+  const heldSeconds =
+    heldItem?.kind === 'sets'
+      ? (heldItem.sets.find((set) => set.id === hold?.setId)?.reps ?? 0)
+      : 0
+  const holdEndsAt = hold === null ? 0 : hold.startedAt + heldSeconds * 1000
+  // Time's up on a hold: it is ticked off like any set, which starts the
+  // rest after it.
+  const failed = (caught: unknown) =>
+    setProblem(problemText(caught, 'That did not save. Check your connection.'))
+
+  const save = (item: SetsItem) => {
+    const lift = savedLift(item)
+    logSets({
+      today,
+      exercise: item.name,
+      sets:
+        lift === null
+          ? []
+          : lift.reps.map((reps, index) => ({
+              reps,
+              weightKg: lift.setWeightsKg?.[index] ?? lift.weightKg,
+            })),
+      ...(item.timed ? { timed: true } : {}),
+      ...(planId === null ? {} : { planId }),
+    }).catch(failed)
+  }
+  const holdOver = useEffectEvent((over: NonNullable<typeof hold>) => {
+    let held = null as SetsItem | null
+    patchDraft(key, (current) => {
+      const item = current.items[over.index]
+      if (item?.kind !== 'sets') {
+        return { ...current, hold: null }
+      }
+      const next: SetsItem = {
+        ...item,
+        sets: item.sets.map((one) =>
+          one.id === over.setId ? { ...one, done: true } : one,
+        ),
+      }
+      held = next
+      const after = next.sets.every((one) => one.done)
+        ? current.items[over.index + 1]?.name
+        : next.name
+      return {
+        ...current,
+        hold: null,
+        items: current.items.map((one, at) => (at === over.index ? next : one)),
+        startedAt: current.startedAt ?? Date.now(),
+        ticked: current.ticked?.includes(itemKey(next.name))
+          ? current.ticked
+          : [...(current.ticked ?? []), itemKey(next.name)],
+        rest:
+          after === undefined
+            ? null
+            : { endsAt: Date.now() + restFor(next) * 1000, next: after },
+      }
+    })
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+    if (held !== null) {
+      save(held)
+    }
+  })
+  useEffect(() => {
+    if (hold === null) {
+      return
+    }
+    const timer = setTimeout(
+      () => holdOver(hold),
+      Math.max(0, holdEndsAt - Date.now()),
+    )
+    return () => clearTimeout(timer)
+  }, [hold, holdEndsAt])
 
   // A rest that ends while the phone is in a pocket still says so.
   useEffect(() => {
@@ -200,9 +280,6 @@ export default function GymScreen() {
   const counts = progress([...items])
   const title = plan?.title ?? 'Gym session'
 
-  const failed = (caught: unknown) =>
-    setProblem(problemText(caught, 'That did not save. Check your connection.'))
-
   // Changes one item from the store's latest copy, never this render's,
   // so a tick and a weight typed just before it both land. Gives back
   // the item as it now is.
@@ -239,23 +316,6 @@ export default function GymScreen() {
       started,
     )
     return next?.kind === 'sets' ? next : null
-  }
-
-  const save = (item: SetsItem) => {
-    const lift = savedLift(item)
-    logSets({
-      today,
-      exercise: item.name,
-      sets:
-        lift === null
-          ? []
-          : lift.reps.map((reps, index) => ({
-              reps,
-              weightKg: lift.setWeightsKg?.[index] ?? lift.weightKg,
-            })),
-      ...(item.timed ? { timed: true } : {}),
-      ...(planId === null ? {} : { planId }),
-    }).catch(failed)
   }
 
   // Saves the exercise when the set changed was already done, so the log
@@ -356,6 +416,39 @@ export default function GymScreen() {
       update(index, (one) => ({ ...one, done: !done }))
       failed(caught)
     }
+  }
+
+  const startHold = (index: number, setId: number) => {
+    const item = items[index]
+    const set =
+      item?.kind === 'sets'
+        ? item.sets.find((one) => one.id === setId)
+        : undefined
+    if (item === undefined || set === undefined) {
+      return
+    }
+    Keyboard.dismiss()
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+    setDraft((current) => ({
+      ...current,
+      rest: null,
+      hold: {
+        index,
+        setId,
+        startedAt: Date.now(),
+        name: item.name,
+      },
+    }))
+  }
+
+  // Takes an exercise off the screen. Only offered while nothing in it is
+  // done, so nothing saved goes with it.
+  const remove = (index: number) => {
+    setDraft((current) => ({
+      ...current,
+      items: current.items.filter((_, at) => at !== index),
+      hold: null,
+    }))
   }
 
   const add = (name: string) => {
@@ -464,16 +557,28 @@ export default function GymScreen() {
             </ThemedText>
           )}
         </View>
-        <Pressable
-          accessibilityRole="button"
-          disabled={saving}
-          onPress={confirmFinish}
-          style={[styles.finish, { backgroundColor: theme.accent }]}
-        >
-          <ThemedText type="label" themeColor="onAccent">
-            Finish
-          </ThemedText>
-        </Pressable>
+        {typing ? (
+          // The number pad has no key to put it away, so the header has.
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Hide keyboard"
+            onPress={() => Keyboard.dismiss()}
+            style={[styles.finish, { backgroundColor: theme.raised }]}
+          >
+            <ThemedText type="label">Done</ThemedText>
+          </Pressable>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            disabled={saving}
+            onPress={confirmFinish}
+            style={[styles.finish, { backgroundColor: theme.accent }]}
+          >
+            <ThemedText type="label" themeColor="onAccent">
+              Finish
+            </ThemedText>
+          </Pressable>
+        )}
       </View>
 
       <ScrollView
@@ -484,7 +589,9 @@ export default function GymScreen() {
         contentContainerStyle={[
           styles.page,
           {
-            paddingBottom: insets.bottom + (rest === null ? Spacing.five : 140),
+            paddingBottom:
+              insets.bottom +
+              (rest === null && hold === null ? Spacing.five : 140),
           },
         ]}
       >
@@ -532,6 +639,7 @@ export default function GymScreen() {
                 }
               }}
               onTick={() => void tickPart(index)}
+              onRemove={() => remove(index)}
             />
           ) : (
             <SetsCard
@@ -548,6 +656,11 @@ export default function GymScreen() {
               onTick={(setId) => tick(index, setId)}
               onMore={() => updateSets(index, withSet)}
               onFewer={() => updateSets(index, withoutLastSet)}
+              onHold={(setId) => startHold(index, setId)}
+              holding={
+                hold !== null && hold.index === index ? hold.setId : null
+              }
+              onRemove={() => remove(index)}
             />
           ),
         )}
@@ -567,7 +680,51 @@ export default function GymScreen() {
         />
       </ScrollView>
 
-      {rest !== null && (
+      {hold !== null && (
+        <View
+          accessibilityLiveRegion="polite"
+          style={[
+            styles.rest,
+            {
+              backgroundColor: theme.backgroundElement,
+              borderColor: theme.training,
+              bottom: insets.bottom + Spacing.three,
+            },
+          ]}
+        >
+          <View style={styles.restWords}>
+            <ThemedText type="small" themeColor="textSecondary">
+              Hold, {hold.name}
+            </ThemedText>
+            <ThemedText type="figure" themeColor="training">
+              {clock((holdEndsAt - now) / 1000)}
+            </ThemedText>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Stop the timer without ticking the set"
+            onPress={() => setDraft((current) => ({ ...current, hold: null }))}
+            style={[styles.pill, { backgroundColor: theme.raised }]}
+          >
+            <ThemedText type="label">Stop</ThemedText>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Done, tick the set now"
+            onPress={() => {
+              setDraft((current) => ({ ...current, hold: null }))
+              tick(hold.index, hold.setId)
+            }}
+            style={[styles.pill, { backgroundColor: theme.training }]}
+          >
+            <ThemedText type="label" style={{ color: theme.background }}>
+              Done
+            </ThemedText>
+          </Pressable>
+        </View>
+      )}
+
+      {rest !== null && hold === null && (
         <View
           accessibilityLiveRegion="polite"
           style={[
@@ -615,30 +772,6 @@ export default function GymScreen() {
             <ThemedText type="label">Skip</ThemedText>
           </Pressable>
         </View>
-      )}
-
-      {Platform.OS === 'ios' && (
-        <InputAccessoryView nativeID={KEYBOARD_BAR}>
-          <View
-            style={[
-              styles.keyboardBar,
-              {
-                backgroundColor: theme.backgroundElement,
-                borderTopColor: theme.separator,
-              },
-            ]}
-          >
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={8}
-              onPress={() => Keyboard.dismiss()}
-            >
-              <ThemedText type="label" themeColor="accent">
-                Done
-              </ThemedText>
-            </Pressable>
-          </View>
-        </InputAccessoryView>
       )}
     </View>
   )
@@ -696,6 +829,10 @@ type SetsCardProps = {
   onTick: (setId: number) => void
   onMore: () => void
   onFewer: () => void
+  onHold: (setId: number) => void
+  // The set being timed, if one in this exercise is.
+  holding: number | null
+  onRemove: () => void
 }
 
 /** One exercise: its sets as rows of weight, reps and a tick. */
@@ -708,12 +845,17 @@ function SetsCard({
   onTick,
   onMore,
   onFewer,
+  onHold,
+  holding,
+  onRemove,
 }: SetsCardProps) {
   const theme = useTheme()
   const what = item.timed ? 'Seconds' : 'Reps'
   // A plank has no weight to write down, unless one was given.
   const weighted = !item.timed || item.sets.some((set) => set.weightKg > 0)
   const canDrop = item.sets.length > 1 && item.sets.at(-1)?.done === false
+  const next = item.sets.find((set) => !set.done)
+  const untouched = item.sets.every((set) => !set.done)
   return (
     <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
       <CardHead name={item.name} plan={item.plan} last={last} />
@@ -756,6 +898,10 @@ function SetsCard({
             style={[
               styles.setRow,
               set.done && { backgroundColor: `${theme.training}1F` },
+              holding === set.id && {
+                borderWidth: 2,
+                borderColor: theme.training,
+              },
               styles.setRowBox,
             ]}
           >
@@ -802,6 +948,19 @@ function SetsCard({
       })}
 
       <View style={styles.cardFoot}>
+        {item.timed && next !== undefined && holding === null && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Counts down the set, then ticks it off"
+            onPress={() => onHold(next.id)}
+            hitSlop={6}
+            style={[styles.pill, { backgroundColor: theme.training }]}
+          >
+            <ThemedText type="label" style={{ color: theme.background }}>
+              {`Time set ${String(item.sets.indexOf(next) + 1)}`}
+            </ThemedText>
+          </Pressable>
+        )}
         <Pressable
           accessibilityRole="button"
           onPress={onMore}
@@ -822,6 +981,19 @@ function SetsCard({
             </ThemedText>
           </Pressable>
         )}
+        {untouched && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${item.name}`}
+            onPress={onRemove}
+            hitSlop={6}
+            style={[styles.pill, styles.end]}
+          >
+            <ThemedText type="label" themeColor="textSecondary">
+              Remove
+            </ThemedText>
+          </Pressable>
+        )}
       </View>
     </View>
   )
@@ -832,10 +1004,12 @@ function CardioCard({
   item,
   onMinutes,
   onTick,
+  onRemove,
 }: {
   item: CardioItem
   onMinutes: (minutes: number) => void
   onTick: () => void
+  onRemove: () => void
 }) {
   const theme = useTheme()
   return (
@@ -876,6 +1050,21 @@ function CardioCard({
           )}
         </Pressable>
       </View>
+      {!item.done && (
+        <View style={styles.cardFoot}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${item.name}`}
+            onPress={onRemove}
+            hitSlop={6}
+            style={[styles.pill, styles.end]}
+          >
+            <ThemedText type="label" themeColor="textSecondary">
+              Remove
+            </ThemedText>
+          </Pressable>
+        </View>
+      )}
     </View>
   )
 }
@@ -977,7 +1166,6 @@ function NumberCell({
         }
       }}
       keyboardType={decimals ? 'decimal-pad' : 'number-pad'}
-      inputAccessoryViewID={KEYBOARD_BAR}
       selectTextOnFocus
       maxLength={6}
       style={[
@@ -1172,7 +1360,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardFoot: { flexDirection: 'row', gap: Spacing.two, paddingTop: Spacing.one },
+  cardFoot: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+    paddingTop: Spacing.one,
+  },
+  end: { marginLeft: 'auto' },
   round: {
     width: 36,
     height: 36,
@@ -1198,13 +1392,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     borderRadius: 18,
     justifyContent: 'center',
-  },
-  keyboardBar: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two + 2,
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
   search: {
     height: 44,

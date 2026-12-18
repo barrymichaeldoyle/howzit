@@ -9,12 +9,18 @@ import type { GymItem } from '@/lib/gym'
  */
 type Rest = { endsAt: number; next: string }
 
+// A held set being timed, such as a plank. Ticked off when time is up.
+// The end is worked out from the set's seconds, so a number typed just
+// before starting still counts.
+type Hold = { index: number; setId: number; startedAt: number; name: string }
+
 export type Draft = {
   // The plan it came from, or null for a session with no plan.
   planId: string | null
   day: string
   items: readonly GymItem[]
   rest: Rest | null
+  hold?: Hold | null
   // When the first thing was ticked off. Null until then.
   startedAt: number | null
   // Cardio logged on its own in a session with no plan, by name, so
