@@ -8,6 +8,7 @@ import { Spacing } from '@/constants/theme'
 import type { Id } from '@/convex/_generated/dataModel'
 import { sessionLines } from '@/convex/lib/exercises'
 import { formatEnergy, type EnergyUnit } from '@/convex/lib/energy'
+import { useActiveWorkout } from '@/hooks/use-lifts'
 import { useCompletePlan, useRemovePlan } from '@/hooks/use-plans'
 import { useTheme } from '@/hooks/use-theme'
 import { foodEmoji } from '@/lib/food-icon'
@@ -63,6 +64,8 @@ export function PlanList({ plans, unit, today, future }: PlanListProps) {
   const theme = useTheme()
   const complete = useCompletePlan()
   const remove = useRemovePlan()
+  // The workout bar already leads back to an open session.
+  const active = useActiveWorkout()
 
   const tick = async (plan: PlanItem) => {
     try {
@@ -159,7 +162,7 @@ export function PlanList({ plans, unit, today, future }: PlanListProps) {
                 {figures(plan, unit)}
               </ThemedText>
             </Pressable>
-            {loggable(plan, future) && (
+            {loggable(plan, future) && active?.planId !== plan._id && (
               <Pressable
                 accessibilityRole="button"
                 accessibilityHint="Tick off sets as you go. You can leave and come back."
