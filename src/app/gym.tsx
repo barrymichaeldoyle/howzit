@@ -21,6 +21,7 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button } from '@/components/button'
+import { editExerciseNote } from '@/components/exercise-note'
 import { Icon } from '@/components/icon'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
@@ -1165,30 +1166,7 @@ function CardHead({
     Keyboard.dismiss()
     router.push({ pathname: '/exercise', params: { name } })
   }
-  const editNote = () => {
-    Keyboard.dismiss()
-    Alert.prompt(
-      `Note on ${name}`,
-      'A seat setting, a grip, anything to remember next time.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Save',
-          onPress: (text?: string) => {
-            setNote({ exercise: name, note: text ?? '' }).catch(
-              (caught: unknown) =>
-                Alert.alert(
-                  'Note not saved',
-                  problemText(caught, 'Try again in a moment.'),
-                ),
-            )
-          },
-        },
-      ],
-      'plain-text',
-      note ?? '',
-    )
-  }
+  const editNote = () => editExerciseNote(name, note, setNote)
   return (
     <View style={styles.cardHeadWrap}>
       <View style={styles.cardHead}>

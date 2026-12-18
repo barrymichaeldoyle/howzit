@@ -3,13 +3,18 @@ import { Linking, ScrollView, StyleSheet, View } from 'react-native'
 import { BodyMap } from '@/components/body-map'
 import { ExerciseArt } from '@/components/exercise-art'
 import { Button } from '@/components/button'
+import { editExerciseNote } from '@/components/exercise-note'
 import { LineChart } from '@/components/line-chart'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
 import { exerciseFor, MUSCLE_NAMES } from '@/convex/lib/exercises'
 import { liftWeight } from '@/convex/lib/weight'
 import { useWeightUnit } from '@/hooks/use-profile'
-import { useLiftHistory } from '@/hooks/use-lifts'
+import {
+  useExerciseNotes,
+  useLiftHistory,
+  useSetExerciseNote,
+} from '@/hooks/use-lifts'
 import { useTheme } from '@/hooks/use-theme'
 import { itemKey } from '@/lib/gym'
 import { dayLabel } from '@/lib/format'
@@ -38,6 +43,8 @@ export default function ExerciseScreen() {
   const theme = useTheme()
   const { name = '' } = useLocalSearchParams<{ name: string }>()
   const lifts = useLiftHistory()
+  const note = useExerciseNotes().get(exerciseKey(name)) ?? null
+  const setNote = useSetExerciseNote()
   const unit = useWeightUnit()
   const exercise = exerciseFor(name)
   const history = exerciseHistories(lifts ?? []).find(
@@ -74,6 +81,17 @@ export default function ExerciseScreen() {
         <ThemedText type="title" accessibilityRole="header">
           {title}
         </ThemedText>
+        {note !== null && (
+          <ThemedText themeColor="textSecondary">Your note: {note}</ThemedText>
+        )}
+        <Button
+          kind="quiet"
+          label={
+            note === null ? 'Add a note for next time' : 'Change your note'
+          }
+          accessibilityHint="A seat setting, a grip, anything to remember"
+          onPress={() => editExerciseNote(title, note, setNote)}
+        />
       </View>
 
       {exercise !== null && (
