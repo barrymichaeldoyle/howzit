@@ -61,6 +61,7 @@ import { useHour, useToday } from '@/hooks/use-today'
 import { clockLabel, dayLabel, longDay } from '@/lib/format'
 import { foodEmoji } from '@/lib/food-icon'
 import { problemText } from '@/lib/problem'
+import { sessionLines } from '@/convex/lib/exercises'
 
 // How far ahead the screen goes, to show what is planned.
 const DAYS_AHEAD = 7
@@ -595,6 +596,11 @@ export default function TodayScreen() {
   const open = future ? [] : (planned ?? []).filter((plan) => !plan.done)
   const mealsAhead = open.filter((plan) => plan.kind === 'meal')
   const trainingAhead = open.filter((plan) => plan.kind === 'workout')
+  // A planned gym session has its own Log sets. A run or a class does
+  // not, so a gym visit on that day still needs a way in.
+  const gymPlanned = trainingAhead.some(
+    (plan) => sessionLines(plan.details).length > 0,
+  )
 
   const wins =
     day === undefined || day === null
@@ -895,7 +901,7 @@ export default function TodayScreen() {
                   today={today}
                 />
               )}
-              {back === 0 && trainingAhead.length === 0 && (
+              {back === 0 && !gymPlanned && (
                 <Button
                   kind="quiet"
                   label="Log a gym session"
