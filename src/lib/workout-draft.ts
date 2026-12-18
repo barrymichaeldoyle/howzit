@@ -73,11 +73,19 @@ export function changeDraft(
   putDraft(key, change(drafts.get(key) ?? start))
 }
 
-/** Changes a kept draft. Does nothing when there is none. */
+/**
+ * Changes a kept draft. Does nothing when there is none, or when the
+ * change gives the same draft back.
+ */
 export function patchDraft(key: string, change: (draft: Draft) => Draft) {
   const found = drafts.get(key)
-  if (found !== undefined) {
-    putDraft(key, change(found))
+  if (found === undefined) {
+    return
+  }
+  const next = change(found)
+  // A change that keeps the draft as it was tells no screen to redraw.
+  if (next !== found) {
+    putDraft(key, next)
   }
 }
 
