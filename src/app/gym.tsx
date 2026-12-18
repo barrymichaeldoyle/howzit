@@ -870,6 +870,12 @@ function toCoach() {
   router.navigate('/coach')
 }
 
+function askCoach(question: string) {
+  Keyboard.dismiss()
+  router.back()
+  router.navigate({ pathname: '/coach', params: { ask: question } })
+}
+
 /** "Last time 12 kg, 12/12/10", from before today. Null when never done. */
 function lastText(
   name: string,
@@ -1275,6 +1281,19 @@ function CardHead({
               </ThemedText>
             </View>
           ))}
+          {cues.length === 0 && (
+            // Not in the library, so the coach is the one who can explain it.
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint="Opens the chat and asks. Your sets are saved."
+              onPress={() => askCoach(`How do I do ${name}?`)}
+              hitSlop={8}
+            >
+              <ThemedText type="small" themeColor="training">
+                Ask the coach how to do it
+              </ThemedText>
+            </Pressable>
+          )}
           <Pressable accessibilityRole="button" onPress={editNote} hitSlop={8}>
             <ThemedText type="small" themeColor="training">
               {note === null ? 'Add a note for next time' : 'Change your note'}
