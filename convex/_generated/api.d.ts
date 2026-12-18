@@ -50,6 +50,7 @@ import type * as lib_garminWorkout from "../lib/garminWorkout.js";
 import type * as lib_glance from "../lib/glance.js";
 import type * as lib_glanceKey from "../lib/glanceKey.js";
 import type * as lib_greeting from "../lib/greeting.js";
+import type * as lib_gymEnergy from "../lib/gymEnergy.js";
 import type * as lib_health from "../lib/health.js";
 import type * as lib_healthDay from "../lib/healthDay.js";
 import type * as lib_healthImport from "../lib/healthImport.js";
@@ -144,6 +145,7 @@ declare const fullApi: ApiFromModules<{
   "lib/glance": typeof lib_glance;
   "lib/glanceKey": typeof lib_glanceKey;
   "lib/greeting": typeof lib_greeting;
+  "lib/gymEnergy": typeof lib_gymEnergy;
   "lib/health": typeof lib_health;
   "lib/healthDay": typeof lib_healthDay;
   "lib/healthImport": typeof lib_healthImport;
