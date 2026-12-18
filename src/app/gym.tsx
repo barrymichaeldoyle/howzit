@@ -748,6 +748,16 @@ export default function GymScreen() {
             )
           }
         />
+        {items.some((item) => item.kind === 'sets' && item.sets.length > 1) && (
+          // Said once for the screen rather than on every card.
+          <ThemedText
+            type="small"
+            themeColor="textSecondary"
+            style={styles.hint}
+          >
+            Hold a set's number to take that set off.
+          </ThemedText>
+        )}
       </ScrollView>
 
       {hold !== null && (
@@ -1510,6 +1520,7 @@ const styles = StyleSheet.create({
   },
   setNumber: { width: 32, textAlign: 'center' },
   setNumberBox: { alignItems: 'center', justifyContent: 'center' },
+  hint: { textAlign: 'center' },
   cellHead: { flex: 1, textAlign: 'center' },
   cell: {
     flex: 1,
