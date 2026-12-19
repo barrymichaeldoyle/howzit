@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  adminClientIds,
   adminIds,
   countBy,
   MAX_RANGE_DAYS,
@@ -24,6 +25,13 @@ describe('adminIds', () => {
 
   it('drops anything that is not a user id', () => {
     expect([...adminIds('*, everyone, org_1, user_a')]).toEqual(['user_a'])
+  })
+})
+
+describe('adminClientIds', () => {
+  it('is empty when unset, and takes ids split by commas or spaces', () => {
+    expect(adminClientIds(undefined).size).toBe(0)
+    expect([...adminClientIds(' abc, def ghi ')]).toEqual(['abc', 'def', 'ghi'])
   })
 })
 

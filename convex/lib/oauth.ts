@@ -15,6 +15,24 @@ export async function verifyClerkOAuthToken(
   secretKey: string,
   fetchFn: typeof fetch = fetch,
 ): Promise<string | null> {
+  return (
+    (await verifyClerkOAuthGrant(token, secretKey, fetchFn))?.userId ?? null
+  )
+}
+
+/** Who a token acts for, and the OAuth app it was issued to. */
+export type OAuthGrant = { userId: string; clientId: string | null }
+
+/**
+ * The same check, keeping the OAuth app the token was issued to. Every
+ * assistant that connects registers its own app with Clerk, so this tells
+ * one connector of a person's from another.
+ */
+export async function verifyClerkOAuthGrant(
+  token: string,
+  secretKey: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<OAuthGrant | null> {
   const response = await fetchFn(
     `${CLERK_API}/oauth_applications/access_tokens/verify`,
     {
@@ -34,7 +52,20 @@ export async function verifyClerkOAuthToken(
     }
     return null
   }
-  return subjectOf(await response.json())
+  return grantOf(await response.json())
+}
+
+/** The user and OAuth app of a verified token, or null as `subjectOf`. */
+export function grantOf(body: unknown): OAuthGrant | null {
+  const userId = subjectOf(body)
+  if (userId === null || !isRecord(body)) {
+    return null
+  }
+  const clientId = body['client_id']
+  return {
+    userId,
+    clientId: typeof clientId === 'string' && clientId !== '' ? clientId : null,
+  }
 }
 
 /** The subject of a verified token, unless it has expired or been revoked. */

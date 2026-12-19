@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { subjectOf, verifyClerkOAuthToken } from './oauth'
+import {
+  grantOf,
+  subjectOf,
+  verifyClerkOAuthGrant,
+  verifyClerkOAuthToken,
+} from './oauth'
 
 /** The shape Clerk's verify endpoint answers with, trimmed to what we read. */
 const VERIFIED = {
@@ -59,5 +64,33 @@ describe('verifyClerkOAuthToken', () => {
   test('a token Clerk does not know is nobody', async () => {
     const { fetchFn } = fakeClerk(404, { errors: [] })
     expect(await verifyClerkOAuthToken('oat_nope', 'sk', fetchFn)).toBeNull()
+  })
+})
+
+describe('grantOf', () => {
+  test('keeps the OAuth app the token was issued to', () => {
+    expect(grantOf(VERIFIED)).toEqual({
+      userId: 'user_barry',
+      clientId: 'client_abc',
+    })
+  })
+
+  test('has no app when Clerk names none', () => {
+    const { client_id: _clientId, ...rest } = VERIFIED
+    expect(grantOf(rest)).toEqual({ userId: 'user_barry', clientId: null })
+  })
+
+  test('has nobody behind a revoked token', () => {
+    expect(grantOf({ ...VERIFIED, revoked: true })).toBeNull()
+  })
+})
+
+describe('verifyClerkOAuthGrant', () => {
+  test('returns the user and the app', async () => {
+    const { fetchFn } = fakeClerk(200, VERIFIED)
+    expect(await verifyClerkOAuthGrant('oat_123', 'sk', fetchFn)).toEqual({
+      userId: 'user_barry',
+      clientId: 'client_abc',
+    })
   })
 })
