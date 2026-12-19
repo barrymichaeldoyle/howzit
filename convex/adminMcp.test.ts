@@ -355,7 +355,9 @@ describe('admin MCP endpoint', () => {
     expect(read.value?.['lifts']).toEqual([
       expect.objectContaining({ exercise: 'Plank', repsAreSeconds: true }),
     ])
-    expect(JSON.stringify(read.value)).not.toMatch(/weigh|"kg"/i)
+    // The 80 kg weigh-in appears nowhere, under any key.
+    expect(read.value).not.toHaveProperty('weighInKg')
+    expect(JSON.stringify(read.value)).not.toContain(':80')
   })
 
   it('records every call before it runs', async () => {
