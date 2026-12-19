@@ -408,6 +408,19 @@ export default function GymScreen() {
     }
     save(next)
     if (!ticked) {
+      // Taking a tick back is a correction, so the rest it started goes.
+      // A free session nothing is left ticked in has not started yet.
+      setDraft((current) => {
+        const list = current.items.map((one, at) => (at === index ? next : one))
+        const stillTicked = list.some(
+          (one) =>
+            current.ticked?.includes(itemKey(one.name)) === true &&
+            (one.kind === 'sets' ? one.sets.some((set) => set.done) : one.done),
+        )
+        return current.planId === null && !stillTicked
+          ? { ...current, rest: null, startedAt: null, ticked: [] }
+          : { ...current, rest: null }
+      })
       return
     }
     setDraft((current) =>
@@ -551,6 +564,8 @@ export default function GymScreen() {
   // A session with no plan only counts once something was ticked in it,
   // so sets already in today's log do not become a second workout.
   const underway = planId !== null || startedAt !== null
+  // Finish only stands out once there is something to finish.
+  const finishable = underway && counts.done > 0
 
   const confirmFinish = () => {
     Keyboard.dismiss()
@@ -639,9 +654,15 @@ export default function GymScreen() {
             accessibilityRole="button"
             disabled={saving}
             onPress={confirmFinish}
-            style={[styles.finish, { backgroundColor: theme.accent }]}
+            style={[
+              styles.finish,
+              { backgroundColor: finishable ? theme.accent : theme.raised },
+            ]}
           >
-            <ThemedText type="label" themeColor="onAccent">
+            <ThemedText
+              type="label"
+              themeColor={finishable ? 'onAccent' : 'textSecondary'}
+            >
               Finish
             </ThemedText>
           </Pressable>
