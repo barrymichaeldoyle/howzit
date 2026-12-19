@@ -287,47 +287,47 @@ export const feedback = internalQuery({
  */
 export const day = internalQuery({
   args: { person: v.string(), day: v.string() },
-  handler: async (ctx, { person, day }) => {
-    const profileId = await profileOf(ctx, person)
+  handler: async (ctx, args) => {
+    const profileId = await profileOf(ctx, args.person)
     const entries = await ctx.db
       .query('entries')
       .withIndex('by_profile_and_day', (q) =>
-        q.eq('profileId', profileId).eq('day', day),
+        q.eq('profileId', profileId).eq('day', args.day),
       )
       .take(200)
     const workouts = await ctx.db
       .query('workouts')
       .withIndex('by_profile_and_day', (q) =>
-        q.eq('profileId', profileId).eq('day', day),
+        q.eq('profileId', profileId).eq('day', args.day),
       )
       .take(200)
     const lifts = await ctx.db
       .query('lifts')
       .withIndex('by_profile_and_day', (q) =>
-        q.eq('profileId', profileId).eq('day', day),
+        q.eq('profileId', profileId).eq('day', args.day),
       )
       .take(200)
     const weighIn = await ctx.db
       .query('weights')
       .withIndex('by_profile_and_day', (q) =>
-        q.eq('profileId', profileId).eq('day', day),
+        q.eq('profileId', profileId).eq('day', args.day),
       )
       .first()
     const plans = await ctx.db
       .query('plans')
       .withIndex('by_profile_and_day', (q) =>
-        q.eq('profileId', profileId).eq('day', day),
+        q.eq('profileId', profileId).eq('day', args.day),
       )
       .take(200)
     const drinks = await ctx.db
       .query('drinks')
       .withIndex('by_profile_and_day', (q) =>
-        q.eq('profileId', profileId).eq('day', day),
+        q.eq('profileId', profileId).eq('day', args.day),
       )
       .take(200)
     return {
       person: profileId,
-      day,
+      day: args.day,
       food: entries.map((entry) => ({
         description: entry.description,
         energyKj: entry.energyKj,

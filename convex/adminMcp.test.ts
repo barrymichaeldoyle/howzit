@@ -95,17 +95,15 @@ async function call(
 async function profileOf(t: T, identity: typeof barry) {
   await t.withIdentity(identity).mutation(api.profiles.ensure, {})
   return await t.run(async (ctx) => {
-    const profile = await ctx.db
-      .query('profiles')
-      .withIndex('by_token', (q) =>
-        q.eq('tokenIdentifier', identity.tokenIdentifier),
-      )
-      .unique()
-    if (profile === null) {
+    const profiles = await ctx.db.query('profiles').collect()
+    const profile = profiles.find(
+      (row) => row['tokenIdentifier'] === identity.tokenIdentifier,
+    )
+    if (profile === undefined) {
       throw new Error('no profile')
     }
     await ctx.db.patch(profile._id, { name: `Name of ${identity.subject}` })
-    return profile._id
+    return profile._id as Id<'profiles'>
   })
 }
 
@@ -200,9 +198,13 @@ describe('admin MCP endpoint', () => {
       'list_feedback',
     ])
     expect(tools.every((tool) => tool.annotations.readOnlyHint)).toBe(true)
-    expect((await call(t, 'read_messages', { from: '2026-12-11' })).error).toBe(
-      'Unknown tool: read_messages',
-    )
+    const hidden = await rpc(t, '/admin/mcp', 'oat_barry', 'tools/call', {
+      name: 'read_messages',
+      arguments: { from: '2026-12-11' },
+    })
+    expect(await hidden.response.json()).toMatchObject({
+      error: { message: 'Unknown tool: read_messages' },
+    })
 
     vi.stubEnv('ADMIN_READS_CHATS', 'on')
     const withChats = await toolNames(t, '/admin/mcp', 'oat_barry')
