@@ -186,7 +186,7 @@ function serverFor(ctx: ActionCtx, profileId: Id<'profiles'>): McpServer {
   }
 }
 
-function errorMessage(error: unknown): string {
+export function errorMessage(error: unknown): string {
   if (error instanceof ConvexError) {
     return typeof error.data === 'string'
       ? error.data
@@ -229,7 +229,7 @@ async function authenticate(
  * travel in the Authorization header rather than in cookies, so allowing
  * any origin gives a page nothing it did not already hold.
  */
-const CORS = {
+export const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers':
@@ -237,7 +237,7 @@ const CORS = {
   'Access-Control-Expose-Headers': 'WWW-Authenticate',
 }
 
-function json(body: unknown, status = 200, headers = {}): Response {
+export function json(body: unknown, status = 200, headers = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json', ...CORS, ...headers },
@@ -305,10 +305,15 @@ export const handleOptions = httpAction(async () => {
  * is the authorisation server for `/mcp`.
  */
 export const protectedResource = httpAction(async (_ctx, request) => {
+  return resourceMetadata(resourceUrl(request), 'Howzit')
+})
+
+/** The RFC 9728 document for an MCP endpoint that signs in with Clerk. */
+export function resourceMetadata(resource: string, name: string): Response {
   const issuer = process.env.CLERK_JWT_ISSUER_DOMAIN
   return json({
-    resource: resourceUrl(request),
-    resource_name: 'Howzit',
+    resource,
+    resource_name: name,
     authorization_servers: issuer ? [issuer] : [],
     bearer_methods_supported: ['header'],
     // offline_access asks Clerk for a refresh token. Without it the
@@ -316,7 +321,7 @@ export const protectedResource = httpAction(async (_ctx, request) => {
     // the person has to connect again.
     scopes_supported: ['profile', 'email', 'offline_access'],
   })
-})
+}
 
 /**
  * Clients written against the March 2025 spec look for the authorisation

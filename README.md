@@ -99,6 +99,9 @@ native code.
 | `EXPO_PUBLIC_SENTRY_DSN`            | Sentry, project `howzit`, optional |
 | `ANTHROPIC_API_KEY`                 | set on Convex, not in `.env.local` |
 | `CLERK_SECRET_KEY`                  | set on Convex, for assistants      |
+| `ADMIN_USER_IDS`                    | set on Convex, for admin access    |
+| `ADMIN_READS_CHATS`                 | set on Convex, for admin access    |
+| `ADMIN_CLIENT_IDS`                  | set on Convex, for admin access    |
 
 `CLERK_JWT_ISSUER_DOMAIN` is the Clerk Frontend API URL. Set it with
 `npx convex env set CLERK_JWT_ISSUER_DOMAIN https://...`. Clerk also needs
@@ -653,6 +656,71 @@ Limits:
 The protocol is in `convex/lib/mcp.ts`, with no Convex imports, and the
 endpoint in `convex/mcp.ts`. `convex/mcp.test.ts` covers sign-in, the tool
 list, logging on the person's own day, plans, revoking and deletion.
+
+## Admin access (MCP)
+
+A second MCP server, at the same host with `/admin/mcp` on the end, lets the
+people running Howzit read across everyone's data with an assistant, to find
+where the coach and the app fall short. It is separate from `/mcp`: nothing
+here changes what a person's own connection can see or do.
+
+- It is off, and answers 404 to every method, unless `ADMIN_USER_IDS` is set on Convex. That
+  holds the Clerk user ids allowed in, split by commas or spaces.
+- It takes Clerk OAuth only. A personal access token gets a 403, even an
+  admin's, because it never expires and this endpoint reads everyone's data.
+  Anyone else signed in gets a 403 too.
+- It takes one connector. Each assistant that connects registers its own
+  OAuth app with Clerk, and only an app in `ADMIN_CLIENT_IDS` gets in. So an
+  admin's other connectors, their own `/mcp` one included, get a 403 that
+  names the app's id.
+- Every tool only reads. Each call is written to the `adminReads` table, with
+  the admin's user id, the tool and its arguments, before it runs.
+- People are named by profile id. No name, email, reply address, notes or
+  photo leaves the server. A photo shows as `photo: true`. Message and
+  feedback text is shown as written, so it can hold a name or anything else
+  someone chose to type.
+
+The tools:
+
+- `usage`: signups, people chatting, messages, photos, coach replies,
+  errors, held-back replies, API cost grouped by the model that answered,
+  tells, and gap and feedback reports by kind, over a range of UTC days. A
+  turn the quick model hands over counts under the full model, cost and
+  all.
+- `list_people`: who chatted in a range, busiest first, with their goal,
+  focus, activity, region, units and what they track.
+- `list_gaps` and `list_feedback`: the reports the team already gets by
+  email, over a range.
+- `read_messages`: chat messages for everyone or one person, a page at a
+  time. Coach replies carry their model, cost and what they saved.
+- `read_day`: one person's log for one day, to check what the coach saved
+  against what they said. Apple Health and Garmin data stays out: daily
+  figures, imported workouts, and weigh-ins, which carry no mark of where
+  they came from.
+
+`read_messages` and `read_day` are offered only while `ADMIN_READS_CHATS` is
+`on`. The privacy policy has to say that the team may read conversations
+before that is turned on in production.
+
+To connect Claude:
+
+1. Set `ADMIN_USER_IDS` to the admin's Clerk user id.
+2. Add a custom connector with the `/admin/mcp` address and sign in with
+   that Clerk account. The first call gets a 403 naming the connector's
+   OAuth app id, and the Convex logs show it too.
+3. Set `ADMIN_CLIENT_IDS` to that id. The connector works from its next
+   request.
+
+```sh
+npx convex env set ADMIN_USER_IDS user_...
+npx convex env set ADMIN_CLIENT_IDS <the connector's OAuth app id>
+npx convex env set ADMIN_READS_CHATS on   # only once the policy allows it
+```
+
+The rules are in `convex/lib/admin.ts`, the endpoint in `convex/adminMcp.ts`
+and the queries in `convex/admin.ts`. `convex/adminMcp.test.ts` covers who
+gets in, through which connector, which tools show, paging and the audit
+trail.
 
 ## Production
 

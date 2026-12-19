@@ -11,6 +11,8 @@
 import type * as access from "../access.js";
 import type * as accessTokens from "../accessTokens.js";
 import type * as account from "../account.js";
+import type * as admin from "../admin.js";
+import type * as adminMcp from "../adminMcp.js";
 import type * as assistant from "../assistant.js";
 import type * as coach from "../coach.js";
 import type * as coachData from "../coachData.js";
@@ -30,6 +32,7 @@ import type * as health from "../health.js";
 import type * as http from "../http.js";
 import type * as lib_access from "../lib/access.js";
 import type * as lib_activity from "../lib/activity.js";
+import type * as lib_admin from "../lib/admin.js";
 import type * as lib_appIcon from "../lib/appIcon.js";
 import type * as lib_assistant from "../lib/assistant.js";
 import type * as lib_auth from "../lib/auth.js";
@@ -107,6 +110,8 @@ declare const fullApi: ApiFromModules<{
   access: typeof access;
   accessTokens: typeof accessTokens;
   account: typeof account;
+  admin: typeof admin;
+  adminMcp: typeof adminMcp;
   assistant: typeof assistant;
   coach: typeof coach;
   coachData: typeof coachData;
@@ -126,6 +131,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   "lib/access": typeof lib_access;
   "lib/activity": typeof lib_activity;
+  "lib/admin": typeof lib_admin;
   "lib/appIcon": typeof lib_appIcon;
   "lib/assistant": typeof lib_assistant;
   "lib/auth": typeof lib_auth;
