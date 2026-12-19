@@ -26,6 +26,12 @@ const FOODS: [RegExp, string][] = [
     /\b(milk|maas|amasi|kefir|ster?ri ?stumpi(e|es|s)?|stumpi(e|es|s)?|nesquic?k)\b/,
     '🥛',
   ],
+  // A flavour after a milk drink's name is the drink, not a bar of
+  // chocolate. Matching the pair lets it outrank the flavour on its own.
+  [
+    /\b(ster?ri ?stumpi(e|es|s)?|stumpi(e|es|s)?|nesquic?k) (chocolate|strawberry|banana|vanilla|caramel|coffee|bubblegum|cream soda|coconut|bar-?one)\b/,
+    '🥛',
+  ],
   [/\b(protein powder|whey|scoops? of protein)\b/, '🥤'],
   // Fruit
   [/\bbananas?\b/, '🍌'],

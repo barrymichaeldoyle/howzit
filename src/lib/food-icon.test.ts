@@ -31,6 +31,8 @@ describe('foodEmoji', () => {
     ['Avo on toast', '🥑'],
     ['Steri Stumpi', '🥛'],
     ['Sterri stumpie, chocolate', '🥛'],
+    ['Steri Stumpie chocolate', '🥛'],
+    ['Nesquik strawberry, 250 ml', '🥛'],
     ['Nesquik chocolate milk, 1 glass', '🥛'],
     ['Wine gums, about 100 g', '🍬'],
     ['Marshmallow, 1', '🍬'],
