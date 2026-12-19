@@ -229,7 +229,7 @@ async function authenticate(
  * travel in the Authorization header rather than in cookies, so allowing
  * any origin gives a page nothing it did not already hold.
  */
-const CORS = {
+export const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers':

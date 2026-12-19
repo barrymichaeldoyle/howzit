@@ -31,6 +31,19 @@ function iso(at: number): string {
   return new Date(at).toISOString()
 }
 
+/**
+ * A note naming every list that hit MAX_SCAN, so a figure that stopped
+ * short is never read as the whole.
+ */
+function capped(counts: Record<string, number>): { note?: string } {
+  const full = Object.entries(counts)
+    .filter(([, count]) => count >= MAX_SCAN)
+    .map(([name]) => name)
+  return full.length === 0
+    ? {}
+    : { note: `Only the first ${MAX_SCAN} ${full.join(', ')} were counted.` }
+}
+
 async function profileOf(
   ctx: QueryCtx,
   person: string,
@@ -91,9 +104,12 @@ export const usage = internalQuery({
         .length,
       gapReports: countBy(gaps.map((gap) => gap.kind)),
       feedback: countBy(feedback.map((row) => row.kind)),
-      ...(messages.length === MAX_SCAN
-        ? { note: `Only the first ${MAX_SCAN} messages were counted.` }
-        : {}),
+      ...capped({
+        messages: messages.length,
+        signups: joined.length,
+        'gap reports': gaps.length,
+        'feedback reports': feedback.length,
+      }),
     }
   },
 })
@@ -156,8 +172,11 @@ export const people = internalQuery({
     )
     return {
       people: rows.filter((row) => row !== null),
-      ...(messages.length === MAX_SCAN
-        ? { note: `Only the first ${MAX_SCAN} messages were looked at.` }
+      ...capped({ messages: messages.length }),
+      ...(byPerson.size > MAX_PEOPLE
+        ? {
+            listed: `The ${MAX_PEOPLE} busiest of ${byPerson.size} people.`,
+          }
         : {}),
     }
   },
@@ -206,6 +225,9 @@ export const messages = internalQuery({
     limit: v.number(),
   },
   handler: async (ctx, { start, end, person, after, limit }) => {
+    if (after !== undefined && (after < start || after >= end)) {
+      throw new ConvexError('after must be the next value of a page')
+    }
     const profileId = person === undefined ? null : await profileOf(ctx, person)
     const query =
       profileId === null
@@ -245,7 +267,7 @@ export const gaps = internalQuery({
         q.gte('_creationTime', start).lt('_creationTime', end),
       )
       .take(MAX_SCAN)
-    return rows.map((gap) => ({
+    const list = rows.map((gap) => ({
       person: gap.profileId,
       at: iso(gap._creationTime),
       day: gap.day,
@@ -253,6 +275,7 @@ export const gaps = internalQuery({
       summary: gap.summary,
       want: gap.want,
     }))
+    return { gaps: list, ...capped({ 'gap reports': rows.length }) }
   },
 })
 
@@ -269,7 +292,7 @@ export const feedback = internalQuery({
         q.gte('_creationTime', start).lt('_creationTime', end),
       )
       .take(MAX_SCAN)
-    return rows.map((row) => ({
+    const list = rows.map((row) => ({
       person: row.profileId,
       at: iso(row._creationTime),
       kind: row.kind,
@@ -277,13 +300,15 @@ export const feedback = internalQuery({
       app: row.app ?? null,
       canReply: row.replyTo !== undefined,
     }))
+    return { feedback: list, ...capped({ 'feedback reports': rows.length }) }
   },
 })
 
 /**
  * One person's log for one of their days, to set beside what they told
- * the coach. Apple Health and Garmin figures stay out: Garmin data was
- * shared with the coach alone.
+ * the coach. Apple Health and Garmin data stay out, since Garmin data was
+ * shared with the coach alone: their daily figures, the workouts they
+ * imported, and weigh-ins, which carry no mark of where they came from.
  */
 export const day = internalQuery({
   args: { person: v.string(), day: v.string() },
@@ -307,12 +332,6 @@ export const day = internalQuery({
         q.eq('profileId', profileId).eq('day', args.day),
       )
       .take(200)
-    const weighIn = await ctx.db
-      .query('weights')
-      .withIndex('by_profile_and_day', (q) =>
-        q.eq('profileId', profileId).eq('day', args.day),
-      )
-      .first()
     const plans = await ctx.db
       .query('plans')
       .withIndex('by_profile_and_day', (q) =>
@@ -335,22 +354,22 @@ export const day = internalQuery({
         source: entry.source,
         time: entry.time ?? null,
       })),
-      workouts: workouts.map((workout) => ({
-        description: workout.description,
-        minutes: workout.minutes,
-        energyKj: workout.energyKj,
-        from: workout.fromGarmin
-          ? 'garmin'
-          : workout.fromHealth
-            ? 'apple health'
-            : 'coach',
-      })),
+      workouts: workouts
+        .filter((workout) => !workout.fromHealth && !workout.fromGarmin)
+        .map((workout) => ({
+          description: workout.description,
+          minutes: workout.minutes,
+          energyKj: workout.energyKj,
+        })),
       lifts: lifts.map((lift) => ({
         exercise: lift.exercise,
         weightKg: lift.weightKg,
         reps: lift.reps,
+        ...(lift.setWeightsKg === undefined
+          ? {}
+          : { setWeightsKg: lift.setWeightsKg }),
+        ...(lift.timed === true ? { repsAreSeconds: true } : {}),
       })),
-      weighInKg: weighIn?.kg ?? null,
       plans: plans.map((plan) => ({
         kind: plan.kind,
         title: plan.title,

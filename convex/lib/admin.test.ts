@@ -75,7 +75,7 @@ describe('countBy', () => {
 })
 
 describe('usageReport', () => {
-  it('adds up people, replies, errors and cost by model', () => {
+  it('adds up people, replies, errors and cost by answering model', () => {
     const person = {
       role: 'user',
       status: 'done',
@@ -107,7 +107,7 @@ describe('usageReport', () => {
       replyErrors: 1,
       heldBack: 1,
       costUsd: 0.06,
-      byModel: {
+      byAnsweringModel: {
         quick: { replies: 2, costUsd: 0.01 },
         full: { replies: 1, costUsd: 0.05 },
       },
