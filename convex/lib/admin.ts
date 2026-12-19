@@ -100,8 +100,10 @@ function cents(usd: number): number {
 }
 
 /**
- * What a range of chat messages adds up to. Model costs are what the API
- * billed, before any credit card or tax on top.
+ * What a range of chat messages adds up to. Costs are what the API billed,
+ * before any credit card or tax on top. A reply's cost covers its whole
+ * turn, which can use the quick model and then the full one, so cost is
+ * grouped by the model that answered rather than split between models.
  */
 export function usageReport(messages: readonly UsageMessage[]) {
   const people = new Set<string>()
@@ -142,7 +144,7 @@ export function usageReport(messages: readonly UsageMessage[]) {
     replyErrors: errors,
     heldBack,
     costUsd: cents(costUsd),
-    byModel: Object.fromEntries(
+    byAnsweringModel: Object.fromEntries(
       [...models]
         .toSorted((a, b) => b[1].replies - a[1].replies)
         .map(([model, row]) => [

@@ -148,6 +148,10 @@ describe('admin MCP endpoint', () => {
       '/.well-known/oauth-protected-resource/admin/mcp',
     )
     expect(metadata.status).toBe(404)
+    expect((await t.fetch('/admin/mcp', { method: 'GET' })).status).toBe(404)
+    expect((await t.fetch('/admin/mcp', { method: 'OPTIONS' })).status).toBe(
+      404,
+    )
   })
 
   it('points a client with no token at its own OAuth discovery', async () => {
@@ -267,6 +271,12 @@ describe('admin MCP endpoint', () => {
     })
     expect(sams.value?.['messages']).toHaveLength(1)
 
+    const early = await call(t, 'read_messages', {
+      from: '2026-12-11',
+      after: Date.parse('2026-12-01T00:00:00Z'),
+    })
+    expect(early.error).toMatch(/after must be/)
+
     const unknown = await call(t, 'read_messages', {
       from: '2026-12-11',
       person: 'nobody',
@@ -304,10 +314,55 @@ describe('admin MCP endpoint', () => {
     expect((await call(t, 'usage', {})).error).toMatch(/from is needed/)
   })
 
+  it('reads a day’s log without Apple Health, Garmin or weigh-ins', async () => {
+    vi.stubEnv('ADMIN_READS_CHATS', 'on')
+    const t = convexTest(schema, modules)
+    const barryId = await profileOf(t, barry)
+    await t.run(async (ctx) => {
+      const day = '2026-12-11'
+      await ctx.db.insert('workouts', {
+        profileId: barryId,
+        day,
+        description: 'Gym',
+        minutes: 45,
+        energyKj: 900,
+      })
+      await ctx.db.insert('workouts', {
+        profileId: barryId,
+        day,
+        description: 'Walk',
+        minutes: 30,
+        energyKj: 400,
+        fromHealth: true,
+      })
+      await ctx.db.insert('lifts', {
+        profileId: barryId,
+        day,
+        exercise: 'Plank',
+        weightKg: 0,
+        reps: [60, 45],
+        timed: true,
+      })
+      await ctx.db.insert('weights', { profileId: barryId, day, kg: 80 })
+    })
+    const read = await call(t, 'read_day', {
+      person: barryId,
+      day: '2026-12-11',
+    })
+    expect(read.value?.['workouts']).toEqual([
+      { description: 'Gym', minutes: 45, energyKj: 900 },
+    ])
+    expect(read.value?.['lifts']).toEqual([
+      expect.objectContaining({ exercise: 'Plank', repsAreSeconds: true }),
+    ])
+    expect(JSON.stringify(read.value)).not.toMatch(/weigh|"kg"/i)
+  })
+
   it('records every call before it runs', async () => {
     const t = convexTest(schema, modules)
     await call(t, 'usage', { from: '2026-12-11' })
     await call(t, 'list_gaps', { from: 'last week' })
+    await call(t, 'usage', { padding: 'x'.repeat(2000), from: '2026-12-11' })
     const reads = await t.run(
       async (ctx) => await ctx.db.query('adminReads').collect(),
     )
@@ -316,6 +371,11 @@ describe('admin MCP endpoint', () => {
     ).toEqual([
       { userId: 'user_barry', tool: 'usage', args: '{"from":"2026-12-11"}' },
       { userId: 'user_barry', tool: 'list_gaps', args: '{"from":"last week"}' },
+      {
+        userId: 'user_barry',
+        tool: 'usage',
+        args: '{"from":"2026-12-11","ignored":["padding"]}',
+      },
     ])
   })
 })

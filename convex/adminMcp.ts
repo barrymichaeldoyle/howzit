@@ -16,7 +16,7 @@ import {
 } from './lib/mcp'
 import { verifyClerkOAuthToken } from './lib/oauth'
 import { bearerToken, isAccessToken } from './lib/tokens'
-import { errorMessage, json, resourceMetadata } from './mcp'
+import { CORS, errorMessage, json, resourceMetadata } from './mcp'
 
 /*
  * The admin MCP endpoint, at `/admin/mcp`, which lets the people running
@@ -81,7 +81,7 @@ const usage: Tool = {
   name: 'usage',
   title: 'Usage figures',
   description:
-    'Figures for a range of UTC days: signups and how many finished onboarding, people who chatted, messages, photos and label scans, coach replies, reply errors, replies that held the full coach back, API cost in US dollars by model, the giveaway phrases caught in replies (tells), and gap and feedback reports by kind.',
+    'Figures for a range of UTC days: signups and how many finished onboarding, people who chatted, messages, photos and label scans, coach replies, reply errors, replies that held the full coach back, API cost in US dollars grouped by the model that answered (a turn handed from the quick model to the full one counts under the full one), the giveaway phrases caught in replies (tells), and gap and feedback reports by kind.',
   inputSchema: {
     type: 'object',
     properties: RANGE,
@@ -253,6 +253,22 @@ const SERVER_INFO = {
   version: '1.0.0',
 }
 
+/**
+ * The arguments to record for a call: the ones the tool reads, whole, and
+ * the names of any others. Recording the raw object cut to a length would
+ * let a long made-up argument push the person and range out of the row.
+ */
+function auditArgs(tool: Tool, args: Record<string, unknown>): string {
+  const known = Object.keys(tool.inputSchema.properties ?? {})
+  const used = Object.fromEntries(
+    Object.entries(args).filter(([key]) => known.includes(key)),
+  )
+  const ignored = Object.keys(args).filter((key) => !known.includes(key))
+  return JSON.stringify(
+    ignored.length === 0 ? used : { ...used, ignored: ignored.slice(0, 20) },
+  )
+}
+
 function serverFor(ctx: ActionCtx, userId: string): McpServer {
   const tools = readsChats(process.env.ADMIN_READS_CHATS)
     ? TOOLS
@@ -271,7 +287,7 @@ function serverFor(ctx: ActionCtx, userId: string): McpServer {
       await ctx.runMutation(internal.admin.record, {
         userId,
         tool: name,
-        args: JSON.stringify(args).slice(0, 1000),
+        args: auditArgs(tool, args),
       })
       try {
         return toolJson(await tool.run(ctx, args))
@@ -379,6 +395,24 @@ export const handleAdminPost = httpAction(async (ctx, request) => {
     return new Response(null, { status: 202 })
   }
   return json(response)
+})
+
+/** No event stream, as on `/mcp`, while the endpoint is on. */
+export const handleAdminGet = httpAction(async () => {
+  if (!isOn()) {
+    return off()
+  }
+  return new Response('Method Not Allowed', {
+    status: 405,
+    headers: { Allow: 'POST', ...CORS },
+  })
+})
+
+export const handleAdminOptions = httpAction(async () => {
+  if (!isOn()) {
+    return off()
+  }
+  return new Response(null, { status: 204, headers: CORS })
 })
 
 /** Where an OAuth client learns that Clerk signs people in here. */

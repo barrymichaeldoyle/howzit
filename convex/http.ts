@@ -2,7 +2,12 @@ import { httpRouter } from 'convex/server'
 import { ConvexError } from 'convex/values'
 import { internal } from './_generated/api'
 import { httpAction } from './_generated/server'
-import { adminProtectedResource, handleAdminPost } from './adminMcp'
+import {
+  adminProtectedResource,
+  handleAdminGet,
+  handleAdminOptions,
+  handleAdminPost,
+} from './adminMcp'
 import { finishConnecting } from './garmin'
 import { glanceOwner } from './glance'
 import {
@@ -298,8 +303,12 @@ for (const path of [
 // people running Howzit. Off unless ADMIN_USER_IDS is set. See "Admin
 // access" in the README.
 http.route({ path: '/admin/mcp', method: 'POST', handler: handleAdminPost })
-http.route({ path: '/admin/mcp', method: 'GET', handler: handleGet })
-http.route({ path: '/admin/mcp', method: 'OPTIONS', handler: handleOptions })
+http.route({ path: '/admin/mcp', method: 'GET', handler: handleAdminGet })
+http.route({
+  path: '/admin/mcp',
+  method: 'OPTIONS',
+  handler: handleAdminOptions,
+})
 http.route({
   path: '/.well-known/oauth-protected-resource/admin/mcp',
   method: 'GET',
