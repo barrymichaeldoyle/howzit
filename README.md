@@ -99,6 +99,8 @@ native code.
 | `EXPO_PUBLIC_SENTRY_DSN`            | Sentry, project `howzit`, optional |
 | `ANTHROPIC_API_KEY`                 | set on Convex, not in `.env.local` |
 | `CLERK_SECRET_KEY`                  | set on Convex, for assistants      |
+| `ADMIN_USER_IDS`                    | set on Convex, for admin access    |
+| `ADMIN_READS_CHATS`                 | set on Convex, for admin access    |
 
 `CLERK_JWT_ISSUER_DOMAIN` is the Clerk Frontend API URL. Set it with
 `npx convex env set CLERK_JWT_ISSUER_DOMAIN https://...`. Clerk also needs
@@ -657,6 +659,54 @@ Limits:
 The protocol is in `convex/lib/mcp.ts`, with no Convex imports, and the
 endpoint in `convex/mcp.ts`. `convex/mcp.test.ts` covers sign-in, the tool
 list, logging on the person's own day, plans, revoking and deletion.
+
+## Admin access (MCP)
+
+A second MCP server, at the same host with `/admin/mcp` on the end, lets the
+people running Howzit read across everyone's data with an assistant, to find
+where the coach and the app fall short. It is separate from `/mcp`: nothing
+here changes what a person's own connection can see or do.
+
+- It is off, and answers 404, unless `ADMIN_USER_IDS` is set on Convex. That
+  holds the Clerk user ids allowed in, split by commas or spaces.
+- It takes Clerk OAuth only. A personal access token gets a 403, even an
+  admin's, because it never expires and this endpoint reads everyone's data.
+  Anyone else signed in gets a 403 too.
+- Every tool only reads. Each call is written to the `adminReads` table, with
+  the admin's user id, the tool and its arguments, before it runs.
+- People are named by profile id. No name, email, reply address, notes or
+  photo leaves the server. A photo shows as `photo: true`. Message text is
+  shown as written, so it holds whatever someone told the coach.
+
+The tools:
+
+- `usage`: signups, people chatting, messages, photos, coach replies,
+  errors, held-back replies, API cost by model, tells, and gap and feedback
+  reports by kind, over a range of UTC days.
+- `list_people`: who chatted in a range, busiest first, with their goal,
+  focus, activity, region, units and what they track.
+- `list_gaps` and `list_feedback`: the reports the team already gets by
+  email, over a range.
+- `read_messages`: chat messages for everyone or one person, a page at a
+  time. Coach replies carry their model, cost and what they saved.
+- `read_day`: one person's log for one day, to check what the coach saved
+  against what they said. Apple Health and Garmin figures are left out.
+
+`read_messages` and `read_day` are offered only while `ADMIN_READS_CHATS` is
+`on`. The privacy policy has to say that the team may read conversations
+before that is turned on in production.
+
+To connect Claude, set the two variables, then add a custom connector with
+the `/admin/mcp` address and sign in with an admin's Clerk account:
+
+```sh
+npx convex env set ADMIN_USER_IDS user_...
+npx convex env set ADMIN_READS_CHATS on
+```
+
+The rules are in `convex/lib/admin.ts`, the endpoint in `convex/adminMcp.ts`
+and the queries in `convex/admin.ts`. `convex/adminMcp.test.ts` covers who
+gets in, which tools show, paging and the audit trail.
 
 ## Production
 

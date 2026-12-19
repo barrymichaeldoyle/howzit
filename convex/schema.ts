@@ -421,6 +421,16 @@ export default defineSchema({
     .index('by_profile', ['profileId'])
     .index('by_sent', ['sentAt']),
 
+  // One row per call to the admin MCP endpoint, see `adminMcp.ts`: the
+  // admin's Clerk user id, the tool and its arguments as JSON. Written
+  // before the tool runs, so a read that fails is on record too. The
+  // arguments can name a person by profile id, never by name.
+  adminReads: defineTable({
+    userId: v.string(),
+    tool: v.string(),
+    args: v.string(),
+  }),
+
   messages: defineTable({
     profileId: v.id('profiles'),
     day: v.string(),
