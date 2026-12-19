@@ -383,7 +383,12 @@ export const day = internalQuery({
 
 /** The audit trail: one row per admin tool call, written before it runs. */
 export const record = internalMutation({
-  args: { userId: v.string(), tool: v.string(), args: v.string() },
+  args: {
+    userId: v.string(),
+    clientId: v.string(),
+    tool: v.string(),
+    args: v.string(),
+  },
   handler: async (ctx, row) => {
     await ctx.db.insert('adminReads', row)
   },

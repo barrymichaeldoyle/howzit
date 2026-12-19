@@ -20,6 +20,16 @@ export function adminIds(setting: string | undefined): Set<string> {
 }
 
 /**
+ * The Clerk OAuth app ids in `ADMIN_CLIENT_IDS`, split on commas or spaces.
+ * Each assistant that connects registers its own app, so this names the
+ * one connector allowed in. An admin's other connectors, such as their
+ * personal one for `/mcp`, are turned away.
+ */
+export function adminClientIds(setting: string | undefined): Set<string> {
+  return new Set((setting ?? '').split(/[\s,]+/).filter((id) => id !== ''))
+}
+
+/**
  * Whether the tools that read people's chats and logs are offered. They
  * stay off until `ADMIN_READS_CHATS` is `on`, so the endpoint can go live
  * with the figures alone while the privacy policy catches up.

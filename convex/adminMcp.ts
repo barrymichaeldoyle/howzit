@@ -1,7 +1,7 @@
 import { ConvexError } from 'convex/values'
 import { internal } from './_generated/api'
 import { httpAction, type ActionCtx } from './_generated/server'
-import { adminIds, parseRange, readsChats } from './lib/admin'
+import { adminClientIds, adminIds, parseRange, readsChats } from './lib/admin'
 import { isDay } from './lib/day'
 import {
   handleMessage,
@@ -14,7 +14,7 @@ import {
   toolError,
   toolJson,
 } from './lib/mcp'
-import { verifyClerkOAuthToken } from './lib/oauth'
+import { verifyClerkOAuthGrant } from './lib/oauth'
 import { bearerToken, isAccessToken } from './lib/tokens'
 import { CORS, errorMessage, json, resourceMetadata } from './mcp'
 
@@ -28,7 +28,9 @@ import { CORS, errorMessage, json, resourceMetadata } from './mcp'
  *
  * - is off unless `ADMIN_USER_IDS` names someone, and answers 404 then,
  * - takes Clerk OAuth only, never a personal access token, and only for a
- *   user id in `ADMIN_USER_IDS`,
+ *   user id in `ADMIN_USER_IDS` signed in through an OAuth app (one
+ *   connector) in `ADMIN_CLIENT_IDS`, so the admin's other connectors,
+ *   their own `/mcp` one included, cannot read everyone's data,
  * - offers read-only tools, and the two that read chats and logs only
  *   while `ADMIN_READS_CHATS` is `on`,
  * - writes every call to `adminReads` before running it.
@@ -269,7 +271,10 @@ function auditArgs(tool: Tool, args: Record<string, unknown>): string {
   )
 }
 
-function serverFor(ctx: ActionCtx, userId: string): McpServer {
+function serverFor(
+  ctx: ActionCtx,
+  caller: { userId: string; clientId: string },
+): McpServer {
   const tools = readsChats(process.env.ADMIN_READS_CHATS)
     ? TOOLS
     : TOOLS.filter((tool) => !tool.chats)
@@ -285,7 +290,7 @@ function serverFor(ctx: ActionCtx, userId: string): McpServer {
         return toolError(`Unknown tool: ${name}`)
       }
       await ctx.runMutation(internal.admin.record, {
-        userId,
+        ...caller,
         tool: name,
         args: auditArgs(tool, args),
       })
@@ -309,7 +314,7 @@ function resourceUrl(request: Request): string {
  */
 async function adminOf(
   request: Request,
-): Promise<{ userId: string } | { refused: Response }> {
+): Promise<{ userId: string; clientId: string } | { refused: Response }> {
   const token = bearerToken(request.headers.get('Authorization'))
   if (token === null) {
     const metadata = protectedResourceMetadataUrl(resourceUrl(request))
@@ -334,10 +339,8 @@ async function adminOf(
     }
   }
   const secretKey = process.env.CLERK_SECRET_KEY
-  const userId = secretKey
-    ? await verifyClerkOAuthToken(token, secretKey)
-    : null
-  if (userId === null) {
+  const grant = secretKey ? await verifyClerkOAuthGrant(token, secretKey) : null
+  if (grant === null) {
     return {
       refused: json(
         rpcError(null, RPC_ERRORS.invalidRequest, 'Missing or invalid token'),
@@ -345,6 +348,7 @@ async function adminOf(
       ),
     }
   }
+  const { userId, clientId } = grant
   if (!adminIds(process.env.ADMIN_USER_IDS).has(userId)) {
     return {
       refused: json(
@@ -353,7 +357,24 @@ async function adminOf(
       ),
     }
   }
-  return { userId }
+  if (
+    clientId === null ||
+    !adminClientIds(process.env.ADMIN_CLIENT_IDS).has(clientId)
+  ) {
+    // Logged so the admin can find a new connector's id to add.
+    console.warn(`Admin MCP refused OAuth app ${clientId ?? 'unknown'}`)
+    return {
+      refused: json(
+        rpcError(
+          null,
+          RPC_ERRORS.invalidRequest,
+          `This connector is not the admin connector. To allow it, add its OAuth app id, ${clientId ?? 'unknown'}, to ADMIN_CLIENT_IDS.`,
+        ),
+        403,
+      ),
+    }
+  }
+  return { userId, clientId }
 }
 
 function off(): Response {
@@ -390,7 +411,7 @@ export const handleAdminPost = httpAction(async (ctx, request) => {
       400,
     )
   }
-  const response = await handleMessage(message, serverFor(ctx, caller.userId))
+  const response = await handleMessage(message, serverFor(ctx, caller))
   if (response === null) {
     return new Response(null, { status: 202 })
   }

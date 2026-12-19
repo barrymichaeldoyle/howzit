@@ -10,26 +10,29 @@ const ISSUER = 'https://clerk.test'
 const barry = { tokenIdentifier: `${ISSUER}|user_barry`, subject: 'user_barry' }
 const sam = { tokenIdentifier: `${ISSUER}|user_sam`, subject: 'user_sam' }
 
-// Clerk, as the endpoint asks it about each OAuth token.
-const OAUTH: Record<string, string> = {
-  oat_barry: 'user_barry',
-  oat_sam: 'user_sam',
+// Clerk, as the endpoint asks it about each OAuth token: who it is for and
+// the OAuth app (connector) it was issued to.
+const OAUTH: Record<string, { subject: string; client_id: string }> = {
+  oat_barry: { subject: 'user_barry', client_id: 'client_admin' },
+  oat_barry_personal: { subject: 'user_barry', client_id: 'client_grok' },
+  oat_sam: { subject: 'user_sam', client_id: 'client_admin' },
 }
 
 beforeEach(() => {
   vi.stubEnv('CLERK_SECRET_KEY', 'sk_test')
   vi.stubEnv('CLERK_JWT_ISSUER_DOMAIN', ISSUER)
   vi.stubEnv('ADMIN_USER_IDS', 'user_barry')
+  vi.stubEnv('ADMIN_CLIENT_IDS', 'client_admin')
   vi.stubGlobal(
     'fetch',
     vi.fn(async (_url: string, init: RequestInit) => {
       const { access_token } = JSON.parse(String(init.body)) as {
         access_token: string
       }
-      const subject = OAUTH[access_token]
-      return subject === undefined
+      const grant = OAUTH[access_token]
+      return grant === undefined
         ? new Response('{}', { status: 404 })
-        : Response.json({ subject })
+        : Response.json(grant)
     }),
   )
 })
@@ -189,6 +192,23 @@ describe('admin MCP endpoint', () => {
     )
     expect((await rpc(t, '/admin/mcp', 'oat_bad', 'tools/list')).status).toBe(
       401,
+    )
+  })
+
+  it('refuses the admin through any connector but the admin one', async () => {
+    const t = convexTest(schema, modules)
+    const { status, response } = await rpc(
+      t,
+      '/admin/mcp',
+      'oat_barry_personal',
+      'tools/list',
+    )
+    expect(status).toBe(403)
+    expect(JSON.stringify(await response.json())).toContain('client_grok')
+
+    vi.stubEnv('ADMIN_CLIENT_IDS', '')
+    expect((await rpc(t, '/admin/mcp', 'oat_barry', 'tools/list')).status).toBe(
+      403,
     )
   })
 
@@ -369,12 +389,28 @@ describe('admin MCP endpoint', () => {
       async (ctx) => await ctx.db.query('adminReads').collect(),
     )
     expect(
-      reads.map(({ userId, tool, args }) => ({ userId, tool, args })),
+      reads.map(({ userId, clientId, tool, args }) => ({
+        userId,
+        clientId,
+        tool,
+        args,
+      })),
     ).toEqual([
-      { userId: 'user_barry', tool: 'usage', args: '{"from":"2026-12-11"}' },
-      { userId: 'user_barry', tool: 'list_gaps', args: '{"from":"last week"}' },
       {
         userId: 'user_barry',
+        clientId: 'client_admin',
+        tool: 'usage',
+        args: '{"from":"2026-12-11"}',
+      },
+      {
+        userId: 'user_barry',
+        clientId: 'client_admin',
+        tool: 'list_gaps',
+        args: '{"from":"last week"}',
+      },
+      {
+        userId: 'user_barry',
+        clientId: 'client_admin',
         tool: 'usage',
         args: '{"from":"2026-12-11","ignored":["padding"]}',
       },

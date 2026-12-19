@@ -101,6 +101,7 @@ native code.
 | `CLERK_SECRET_KEY`                  | set on Convex, for assistants      |
 | `ADMIN_USER_IDS`                    | set on Convex, for admin access    |
 | `ADMIN_READS_CHATS`                 | set on Convex, for admin access    |
+| `ADMIN_CLIENT_IDS`                  | set on Convex, for admin access    |
 
 `CLERK_JWT_ISSUER_DOMAIN` is the Clerk Frontend API URL. Set it with
 `npx convex env set CLERK_JWT_ISSUER_DOMAIN https://...`. Clerk also needs
@@ -668,6 +669,10 @@ here changes what a person's own connection can see or do.
 - It takes Clerk OAuth only. A personal access token gets a 403, even an
   admin's, because it never expires and this endpoint reads everyone's data.
   Anyone else signed in gets a 403 too.
+- It takes one connector. Each assistant that connects registers its own
+  OAuth app with Clerk, and only an app in `ADMIN_CLIENT_IDS` gets in. So an
+  admin's other connectors, their own `/mcp` one included, get a 403 that
+  names the app's id.
 - Every tool only reads. Each call is written to the `adminReads` table, with
   the admin's user id, the tool and its arguments, before it runs.
 - People are named by profile id. No name, email, reply address, notes or
@@ -697,17 +702,25 @@ The tools:
 `on`. The privacy policy has to say that the team may read conversations
 before that is turned on in production.
 
-To connect Claude, set the two variables, then add a custom connector with
-the `/admin/mcp` address and sign in with an admin's Clerk account:
+To connect Claude:
+
+1. Set `ADMIN_USER_IDS` to the admin's Clerk user id.
+2. Add a custom connector with the `/admin/mcp` address and sign in with
+   that Clerk account. The first call gets a 403 naming the connector's
+   OAuth app id, and the Convex logs show it too.
+3. Set `ADMIN_CLIENT_IDS` to that id. The connector works from its next
+   request.
 
 ```sh
 npx convex env set ADMIN_USER_IDS user_...
-npx convex env set ADMIN_READS_CHATS on
+npx convex env set ADMIN_CLIENT_IDS <the connector's OAuth app id>
+npx convex env set ADMIN_READS_CHATS on   # only once the policy allows it
 ```
 
 The rules are in `convex/lib/admin.ts`, the endpoint in `convex/adminMcp.ts`
 and the queries in `convex/admin.ts`. `convex/adminMcp.test.ts` covers who
-gets in, which tools show, paging and the audit trail.
+gets in, through which connector, which tools show, paging and the audit
+trail.
 
 ## Production
 
