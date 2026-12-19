@@ -2,12 +2,12 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import { useEffect, useRef, useState } from 'react'
 import {
-  FlatList,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
   View,
 } from 'react-native'
+import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Fade } from '@/components/fade'
 import { HideKeyboard } from '@/components/hide-keyboard'
@@ -17,6 +17,7 @@ import { PlanCard, WeightCard, WorkoutCard } from '@/components/saved-cards'
 import { Composer } from '@/components/composer'
 import { MessageBubble } from '@/components/message-bubble'
 import { ThemedText } from '@/components/themed-text'
+import { ARRIVE_MS, EASE_OUT } from '@/constants/motion'
 import { Spacing } from '@/constants/theme'
 import { MAX_WAITING, waitingBehind } from '@/convex/lib/chat'
 import {
@@ -29,6 +30,21 @@ import { useKeyboardVisible } from '@/hooks/use-keyboard-visible'
 import { useTheme } from '@/hooks/use-theme'
 import { useCoachOnScreen } from '@/hooks/use-reminders'
 import { problemText } from '@/lib/problem'
+
+// A new message rises into place from the box below.
+const ARRIVE = FadeInDown.duration(ARRIVE_MS).easing(EASE_OUT)
+const MAKE_ROOM = LinearTransition.duration(ARRIVE_MS).easing(EASE_OUT)
+
+/**
+ * Whether a message has only just been written: the person's own while it
+ * is on its way, the coach's while it is still a placeholder. Those rise
+ * into place. Everything already in the chat appears as it is.
+ */
+function arriving(message: { _id: string; role: string; status: string }) {
+  return message.role === 'user'
+    ? message._id.startsWith('waiting-') || message._id.startsWith('outgoing-')
+    : message.status === 'pending'
+}
 
 const SEND_FAILED = 'That did not send. Check your connection and try again.'
 
@@ -142,12 +158,18 @@ export default function CoachScreen() {
           ) : (
             // Inverted, newest first: the list stays pinned to the latest
             // message as replies grow and as the keyboard opens.
-            <FlatList
+            <Animated.FlatList
               inverted
+              // The messages already there slide up to make room for a new
+              // one, rather than jumping.
+              itemLayoutAnimation={MAKE_ROOM}
               data={messages?.toReversed() ?? []}
               keyExtractor={(message) => message._id}
               renderItem={({ item }) => (
-                <View style={styles.turn}>
+                <Animated.View
+                  style={styles.turn}
+                  {...(arriving(item) ? { entering: ARRIVE } : {})}
+                >
                   <MessageBubble
                     role={item.role}
                     text={item.text}
@@ -190,7 +212,7 @@ export default function CoachScreen() {
                   {item.status === 'done' && item.plans.length > 0 && (
                     <PlanCard plans={item.plans} />
                   )}
-                </View>
+                </Animated.View>
               )}
               contentContainerStyle={styles.messages}
               keyboardDismissMode="interactive"

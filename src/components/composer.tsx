@@ -17,6 +17,12 @@ import { useDictation } from '@/hooks/use-dictation'
 import { usePhotoPicker } from '@/hooks/use-photo-picker'
 import { useTheme } from '@/hooks/use-theme'
 
+function nextFrame() {
+  return new Promise<void>((resolve) => {
+    requestAnimationFrame(() => resolve())
+  })
+}
+
 // One-tap messages, offered while the box is empty.
 const SUGGESTIONS = [
   'What should I eat next?',
@@ -94,6 +100,9 @@ export function Composer({
     // Clearing through the native command as well makes iOS measure the
     // box again. With the state change alone a tall box stays tall.
     input.current?.clear()
+    // The message joins the chat a frame later, so the box is seen to
+    // empty first and the words read as moving up into the conversation.
+    await nextFrame()
     const sent = await onSend(message, outgoingPhoto)
     if (!sent) {
       // Unless they have started on something else meanwhile.
