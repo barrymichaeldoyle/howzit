@@ -4,6 +4,7 @@ import {
   addedItem,
   clock,
   followServer,
+  gymPlanNote,
   liftSignature,
   newBest,
   nextUp,
@@ -99,6 +100,73 @@ describe('prescription', () => {
       restSeconds: null,
       minutes: null,
     })
+  })
+})
+
+describe('startingItem at a gym', () => {
+  const gym = { dumbbellsKg: [5, 7.5, 10] }
+
+  it('starts a planned weight the gym lacks at the nearest it has', () => {
+    const item = startingItem(
+      line('Concentration curl', '3 x 12 at 6 kg'),
+      undefined,
+      undefined,
+      gym,
+    )
+    expect(item).toMatchObject({ kind: 'sets', plannedKg: 6 })
+    expect(
+      item.kind === 'sets' && item.sets.map((set) => set.weightKg),
+    ).toEqual([5, 5, 5])
+  })
+
+  it('leaves a weight the gym has, or a gym that says nothing, alone', () => {
+    const there = startingItem(
+      line('Concentration curl', '3 x 12 at 7.5 kg'),
+      undefined,
+      undefined,
+      gym,
+    )
+    expect(there).not.toHaveProperty('plannedKg')
+    const unknown = startingItem(
+      line('Leg press', '3 x 12 at 62 kg'),
+      undefined,
+      undefined,
+      gym,
+    )
+    expect(unknown).not.toHaveProperty('plannedKg')
+    expect(unknown.kind === 'sets' && unknown.sets[0]?.weightKg).toBe(62)
+  })
+
+  it('snaps the plan in a whole workout', () => {
+    const [item] = workoutItems({
+      details: '1. Concentration curl: 3 x 12 at 6 kg',
+      cardioDone: [],
+      lifts: [],
+      today: '2026-12-12',
+      gym,
+    })
+    expect(item).toMatchObject({ plannedKg: 6 })
+  })
+})
+
+describe('gymPlanNote', () => {
+  const home = { name: 'Home', unit: 'kg' as const, dumbbellsKg: [5, 7.5] }
+
+  it('names each planned weight the gym lacks', () => {
+    expect(
+      gymPlanNote(
+        '1. Concentration curl: 3 x 12 at 6 kg\n2. Lateral raise: 3 x 12 at 5 kg',
+        home,
+        'Fix it.',
+      ),
+    ).toBe(
+      ' Home does not have every weight in it. Concentration curl 6 kg: this gym has 5 or 7.5 kg. Fix it.',
+    )
+  })
+
+  it('is empty when everything fits or no gym is chosen', () => {
+    expect(gymPlanNote('1. Lateral raise: 3 x 12 at 5 kg', home, 'x')).toBe('')
+    expect(gymPlanNote('1. Curl: 3 x 12 at 6 kg', null, 'x')).toBe('')
   })
 })
 

@@ -41,6 +41,7 @@ import {
   useLogSets,
   useTickCardio,
 } from '@/hooks/use-lifts'
+import { useCurrentGym } from '@/hooks/use-gyms'
 import { usePlan } from '@/hooks/use-plans'
 import { useWeightUnit } from '@/hooks/use-profile'
 import { useTheme } from '@/hooks/use-theme'
@@ -105,6 +106,8 @@ export default function GymScreen() {
       : (params.planId as Id<'plans'>)
   const plan = usePlan(planId)
   const history = useLiftHistory()
+  // A planned weight the gym lacks starts at the nearest it has.
+  const gym = useCurrentGym()
   const logSets = useLogSets()
   const tickCardio = useTickCardio()
   const logCardio = useLogCardio()
@@ -142,6 +145,7 @@ export default function GymScreen() {
             lifts: history,
             today,
             ...(plan == null ? {} : { since: plan.startedAt ?? now }),
+            gym,
           }),
           rest: null,
           startedAt: plan?.startedAt ?? null,
@@ -1005,7 +1009,17 @@ function SetsCard({
   const untouched = item.sets.every((set) => !set.done)
   return (
     <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
-      <CardHead name={item.name} plan={item.plan} last={last} best={best} />
+      <CardHead
+        name={item.name}
+        plan={item.plan}
+        last={last}
+        best={best}
+        moved={
+          item.plannedKg === undefined
+            ? null
+            : `The plan says ${liftWeight(item.plannedKg, unit)} ${unit}, which this gym doesn’t have, so it starts at the nearest.`
+        }
+      />
 
       <View
         style={styles.setRow}
@@ -1181,7 +1195,13 @@ function CardioCard({
   const theme = useTheme()
   return (
     <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
-      <CardHead name={item.name} plan={item.plan} last={null} best={null} />
+      <CardHead
+        name={item.name}
+        plan={item.plan}
+        last={null}
+        best={null}
+        moved={null}
+      />
       <View
         style={[
           styles.setRow,
@@ -1242,11 +1262,14 @@ function CardHead({
   plan,
   last,
   best,
+  moved,
 }: {
   name: string
   plan: string
   last: string | null
   best: string | null
+  // Why the sets start at another weight than the plan's.
+  moved: string | null
 }) {
   const theme = useTheme()
   // Open in the card, so checking form mid-set never leaves the workout.
@@ -1267,6 +1290,11 @@ function CardHead({
           {plan !== '' && (
             <ThemedText type="small" themeColor="training">
               {plan}
+            </ThemedText>
+          )}
+          {moved !== null && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {moved}
             </ThemedText>
           )}
           {last !== null && (

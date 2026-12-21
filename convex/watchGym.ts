@@ -8,6 +8,7 @@ import {
 import { isDay, shiftDay } from './lib/day'
 import { watchSession } from './lib/watchGym'
 import { unitOf } from './lib/weight'
+import { currentGym } from './gyms'
 import {
   finishSessionArgs,
   finishSessionFor,
@@ -56,6 +57,7 @@ export const session = internalQuery({
       .take(HISTORY)
     return watchSession({
       plans,
+      gym: await currentGym(ctx, profile),
       lifts: lifts.map((lift) => ({
         day: lift.day,
         exercise: lift.exercise,

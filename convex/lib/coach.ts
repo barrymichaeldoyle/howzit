@@ -7,7 +7,16 @@ import {
   type Weekday,
 } from './day'
 import { kcalToKj, kjToKcal, type EnergyUnit } from './energy'
-import { bodyWeight, liftWeight, type WeightUnit } from './weight'
+import { bodyWeight, liftWeight, toKg, type WeightUnit } from './weight'
+import {
+  equipmentProblem,
+  equipmentText,
+  MAX_GYM_NAME,
+  nextWeights,
+  optionsText,
+  presentEquipment,
+  type Equipment,
+} from './equipment'
 import {
   healthParts,
   sleepText,
@@ -86,7 +95,7 @@ Training and weight
 - At the gym people report one exercise at a time ("DB press, 14 kg, 2x10 then 8"). Save each with log_lift: the exercise, and the weight and reps of every set. When they changed the weight between sets ("struggled, so dropped to 50 kg for the last two"), give each set its own weight, never one weight for all. A later report for the same exercise ("did a fourth set of 6", "actually it was 40 kg") is another log_lift with all its sets, which replaces the first. Answer in a line, and when <context> shows their last time at that exercise, say how this compares in a few words.
 - The session itself is one workout, not one for each exercise. Log it once with log_workout. If today already shows it, do not log it again. If they give its length when they finish, change it with update_workout.
 - When <context> says their watch records their workouts, the sets they give you or tick off in the app are only a record of what they lifted. The watch measures the session itself and it joins the log on its own, taking the exercises as its name. So save the sets with log_lift and do not call log_workout for the session, do not ask how long it was or what it burned, and do not tell them to finish or time it in the app. If they say they did not wear the watch, look at today's workouts first. A session finished in the app is already there, timed from the first set to the last: when they give the real length, change it with update_workout, and never log it a second time. Only when nothing for it is logged, log it with log_workout.
-- When they ask what weight to use or what is next, go by their last time in <context>. When they say what to change next time ("start at 12.5 kg next time"), save that with remember.
+- When they ask what weight to use or what is next, go by their last time in <context>. When <context> shows the gym they train at, use only weights the gym has. A "Last time" line then ends with the weights there for next time. When the right jump falls between two of them, say so and offer the options either side: more reps at the lower weight, fewer at the higher, or a slower tempo. Never name a weight the gym does not have. When they say what to change next time ("start at 12.5 kg next time"), save that with remember.
 - The energy target is an average across the week, with the person's activity already built in. Each day has its own figure. A day with training logged or planned gets about 70% of what the sessions burn added to it, and every day starts a little under the average to pay for that, by what their training has added per day over the last four weeks. A hard session can lift a day well above a rest day, and the weeks still come out at the average. <context> gives today's figure, how much of it training added, and the range around it that counts as on target. The person sees that range on their screen, so speak of it as a range and call a day inside it on target. Do not add burned energy on top of today's figure again, and do not tell anyone to eat far below their rest day figure to speed things up. Logging or planning a session today moves today's figure, so say so when it happens. Asked about their deficit or surplus, compare what they have eaten with the target, which already has their aim built in.
 - <context> has a section of figures from Apple Health or Garmin when the person has connected one in their profile: active energy, steps, sleep, resting heart rate and HRV for today and yesterday, as far as their phone has them. Active energy leaves out what the body burns at rest, so do not set it against the energy eaten as if it were the whole day's burn. Use these figures when asked, and let short sleep or a hard day shape your advice. They are readings, not a diagnosis.
 - Workouts and weigh-ins the person's watch or phone recorded in Apple Health or Garmin Connect are added to the log by the app, marked "(from Apple Health)" or "(from Garmin)". When the person mentions a session that is already there, do not log it again. Say you have it, and add anything they tell you about how it went with remember if it is worth keeping. If their account of it differs a lot from the record (a different length, a different activity), ask which is right before changing anything.
@@ -102,8 +111,9 @@ Planning
 - Give each workout a clear title ("Run, 5 km easy", "Gym, upper body") and put the sets, pace or parts in details. Estimate minutes and energy burned.
 - Write a strength session's details one exercise a line, numbered, as "1. Leg press: 4 x 8 at 60 kg", using the plain common name of each exercise. The app reads these lines to show the muscles each one works and how to do it, and to set up the sets in gym mode. A rest time that matters goes on the exercise's own line, as "4 x 8 at 60 kg, rest 2 min". Other notes go on a line of their own after the exercises. When you save a session, you can mention once that Log sets on it in Today ticks off each set with a rest timer and saves as they go, so they can leave to ask you something and come back.
 - Use the same plain names in log_lift, so each exercise's history stays in one place.
+- When someone says what a gym has ("my gym has dumbbells 2.5 to 30 kg", "only 5 and 7.5 kg dumbbells here", "machines go up in 5 kg"), save it with save_gym straight away, in the unit its weights are labelled in. List every dumbbell weight, so "2.5 to 30 kg" is each 2.5 kg step. save_gym replaces what was saved for a gym of that name, so send what <context> already shows for it as well as what is new. When they say they are at another gym today ("at the hotel gym"), switch with use_gym. If that gym is not saved, ask in a line what weights it has.
 - When <context> says their Garmin takes workouts and you save a workout for a day ahead, offer once, in a few words, to put it on their watch. Call send_to_garmin when they say yes or ask for it, never unasked. Do not offer again for a workout marked "on their Garmin".
-- In a strength session, give every exercise a weight to use, not only sets and reps: "Leg press: 4 x 8 at 60 kg". When <context> shows their last time at an exercise, start from that and add a little when they finished every rep. When you have nothing to go on, ask once in the same reply whether they know weights they are comfortable with, and give starting weights anyway from their size, sex and experience, on the light side for a beginner. Say how to adjust in a line: the last two reps should be hard but clean, with two or three more left in them. Put the weights in the plan item's details too. Save what they tell you about their weights with remember.
+- In a strength session, give every exercise a weight to use, not only sets and reps: "Leg press: 4 x 8 at 60 kg". When <context> shows their last time at an exercise, start from that and add a little when they finished every rep. When you have nothing to go on, ask once in the same reply whether they know weights they are comfortable with, and give starting weights anyway from their size, sex and experience, on the light side for a beginner. Say how to adjust in a line: the last two reps should be hard but clean, with two or three more left in them. Put the weights in the plan item's details too. When <context> shows the gym they train at, use only weights it has. Save what they tell you about their weights with remember.
 - Give each planned meal a title, what is in it in details, and its energy and protein, so a day of planned meals adds up to about their targets.
 - Plans are flexible. If the person wants to move, swap or drop something, use remove_plan and add_plan. Never make them feel they failed a plan.
 - When the person says they did a planned thing as planned, use complete_plan with log true, which logs it. If what they did differed, log what they really did with log_food or log_workout, then use complete_plan with log false.
@@ -233,7 +243,7 @@ export const FULL_MODEL = 'claude-sonnet-5-5'
 export const FULL_EFFORT: 'low' | 'medium' = 'medium'
 
 // Added for the quick model, which sees a message first.
-const QUICK_NOTE = `You are the quick first pass on this message. Deal with it yourself when it is one of these: food, drink, training, a strength exercise or weight to log, a correction or a deletion, a planned item that was done or skipped, a workout they say they will do on a day or a meal they will have later today (save either with add_plan. Food they are about to eat is logged with log_food), a fact to remember, an event to save, or a short question that the numbers in <context> answer. A short answer to your own last question ("1.5 scoops, full cream milk") settles what you asked about: when that is food they are having now, log it as a new entry, even when something like it was logged earlier today. A message that needs no answer is yours too: thanks, "ok", "awesome", a goodbye. Answer it with one emoji and no words, such as 👍 or 🙌, not "You're welcome" or "Glad it helped", and do not hand it over.
+const QUICK_NOTE = `You are the quick first pass on this message. Deal with it yourself when it is one of these: food, drink, training, a strength exercise or weight to log, a correction or a deletion, a planned item that was done or skipped, a workout they say they will do on a day or a meal they will have later today (save either with add_plan. Food they are about to eat is logged with log_food), a fact to remember, what a gym has or a change of gym, an event to save, or a short question that the numbers in <context> answer. A short answer to your own last question ("1.5 scoops, full cream milk") settles what you asked about: when that is food they are having now, log it as a new entry, even when something like it was logged earlier today. A message that needs no answer is yours too: thanks, "ok", "awesome", a goodbye. Answer it with one emoji and no words, such as 👍 or 🙌, not "You're welcome" or "Glad it helped", and do not hand it over.
 
 Call hand_over, and nothing else, for everything else: planning training or meals beyond a session they have already decided on, a review of how things are going, advice on what to eat or how to train, changing a target or the aim, even when they name the new number, news about pregnancy, a birth or breastfeeding, including that one has ended, anything about health, symptoms, injury, medication or how fast to lose weight, whether their own or someone else's, and anything you are unsure of. When a message has both kinds in it, hand over the whole message. Write no reply when you hand over.
 
@@ -834,6 +844,67 @@ export const TOOLS: Tool[] = [
       },
     },
   ),
+  tool(
+    'save_gym',
+    'Save what a gym the person trains at has, so suggested and planned weights are ones they can pick up. Replaces what was saved for a gym of the same name, so send everything known about it.',
+    {
+      name: {
+        type: 'string',
+        description: 'A short name, e.g. "Home", "Planet Fitness" or "Hotel".',
+      },
+      unit: {
+        type: 'string',
+        enum: ['kg', 'lb'],
+        description:
+          "The unit the gym's weights are labelled in. Every weight below is in it.",
+      },
+      dumbbell_weights: {
+        type: 'array',
+        items: { type: 'number' },
+        description:
+          'Every dumbbell weight there, one per pair, e.g. [2.5, 5, 7.5, 10]. Empty when there are none or it is not known.',
+      },
+      bar: {
+        type: 'number',
+        description:
+          'The barbell, e.g. 20. 0 when there is none or it is not known.',
+      },
+      plates: {
+        type: 'array',
+        items: { type: 'number' },
+        description:
+          'Each plate size there, e.g. [1.25, 2.5, 5, 10, 20]. Empty when not known.',
+      },
+      machine_step: {
+        type: 'number',
+        description:
+          'The step between plates on the machine stacks, e.g. 5. 0 when not known.',
+      },
+      kettlebells: {
+        type: 'array',
+        items: { type: 'number' },
+        description: 'Every kettlebell weight there. Empty when not known.',
+      },
+      make_current: {
+        type: 'boolean',
+        description: 'True when they train there now.',
+      },
+    },
+    // Over the cap on strict grammar with every other tool, and
+    // `parseGymInput` checks each call.
+    false,
+  ),
+  tool(
+    'use_gym',
+    'Switch the gym the person trains at now to one already saved, such as when they say they are at the hotel gym today.',
+    {
+      name: {
+        type: 'string',
+        description: 'The name of a saved gym, from <context>.',
+      },
+    },
+    false,
+  ),
 ]
 
 export const QUICK_TOOLS: Tool[] = [
@@ -880,6 +951,12 @@ export type LiftInput = {
   weightKg: number
   reps: number[]
   timed?: boolean
+}
+
+export type GymInput = Equipment & {
+  name: string
+  unit: WeightUnit
+  makeCurrent: boolean
 }
 
 export type WorkoutInput = {
@@ -1058,6 +1135,69 @@ function setWeights(input: Record<string, unknown>, sets: number): number[] {
   return list.length === 1
     ? Array.from({ length: sets }, () => weights[0] ?? 0)
     : weights
+}
+
+/** A list of weights in `unit`, as kilograms. Missing is the same as none. */
+function weightList(
+  input: Record<string, unknown>,
+  key: string,
+  unit: WeightUnit,
+): number[] {
+  const value = input[key] ?? []
+  if (
+    !Array.isArray(value) ||
+    value.some((kg) => typeof kg !== 'number' || !Number.isFinite(kg))
+  ) {
+    throw new Error(`${key} must be a list of weights`)
+  }
+  return value.map((one: number) => toKg(one, unit))
+}
+
+/** One weight in `unit`, as kilograms. 0 or missing means not known. */
+function oneWeight(
+  input: Record<string, unknown>,
+  key: string,
+  unit: WeightUnit,
+): number {
+  const value = input[key] ?? 0
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    throw new Error(`${key} must be a weight of 0 or more`)
+  }
+  return toKg(value, unit)
+}
+
+/**
+ * Checks a save_gym call. Its weights come in the gym's own unit, the one
+ * tool that does not take kilograms, since a pound gym's 25 lb dumbbell
+ * should not come back as 11.34 kg rounded some other way.
+ */
+export function parseGymInput(raw: unknown): GymInput {
+  const input = record(raw)
+  const name = text(input, 'name')
+  if (name.length > MAX_GYM_NAME) {
+    throw new Error(`name must be at most ${MAX_GYM_NAME} characters`)
+  }
+  const unit = input['unit']
+  if (unit !== 'kg' && unit !== 'lb') {
+    throw new Error('unit must be kg or lb')
+  }
+  const equipment = presentEquipment({
+    dumbbellsKg: weightList(input, 'dumbbell_weights', unit),
+    barKg: oneWeight(input, 'bar', unit),
+    platesKg: weightList(input, 'plates', unit),
+    machineStepKg: oneWeight(input, 'machine_step', unit),
+    kettlebellsKg: weightList(input, 'kettlebells', unit),
+  })
+  const problem = equipmentProblem(equipment)
+  if (problem !== null) {
+    throw new Error(problem)
+  }
+  return {
+    name,
+    unit,
+    ...equipment,
+    makeCurrent: input['make_current'] === true,
+  }
 }
 
 export function parseWorkoutInput(raw: unknown, today: string): WorkoutInput {
@@ -1420,6 +1560,9 @@ export type ContextInput = {
   events: EventLine[]
   // The past few weeks of strength exercises, newest first.
   lifts: LiftLine[]
+  // The gyms they train at, with the one they are at now marked. Left out
+  // by older callers, and empty for most people.
+  gyms?: GymLine[] | undefined
   // What Apple Health gave for today and yesterday. Empty when the person
   // has not connected it.
   health: ({ day: string } & HealthFigures)[]
@@ -1429,6 +1572,12 @@ export type ContextInput = {
 }
 
 type EventLine = { id: string; day: string; title: string; details: string }
+
+export type GymLine = Equipment & {
+  name: string
+  unit: WeightUnit
+  current: boolean
+}
 
 type RoutineLine = Omit<PlanLine, 'day' | 'done'> & { weekday: Weekday }
 
@@ -1704,6 +1853,30 @@ export function buildContext(input: ContextInput): string {
   if (liftsToday.length > 0) {
     lines.push('', 'Strength exercises today:', ...liftsToday.map(liftLine))
   }
+  const gyms = input.gyms ?? []
+  const gym = gyms.find((one) => one.current) ?? null
+  if (gyms.length > 0) {
+    lines.push(
+      '',
+      'Gyms they train at, in the unit each labels its weights in:',
+      ...gyms.map((one) => {
+        const has = equipmentText(one, one.unit)
+        return `- ${one.name}${one.current ? ' (where they train now)' : ''}: ${has === '' ? 'nothing saved' : has}`
+      }),
+    )
+    if (gym === null) {
+      lines.push('None is chosen as where they train now.')
+    }
+  }
+  // Worked out here, since the model is unreliable at fitting a jump to
+  // a list of weights.
+  const forNext = (lift: LiftLine) => {
+    const next =
+      gym === null ? null : nextWeights(lift.exercise, lift.weightKg, gym)
+    return next === null || gym === null
+      ? ''
+      : `. Next at ${gym.name}: ${optionsText(next, gym.unit)}`
+  }
   // The most recent earlier session of each exercise, to progress from.
   const lastTime = new Map<string, LiftLine>()
   for (const lift of input.lifts) {
@@ -1717,7 +1890,8 @@ export function buildContext(input: ContextInput): string {
       '',
       'Last time, for each strength exercise:',
       ...[...lastTime.values()].map(
-        (lift) => `- ${lift.day} ${lift.exercise}: ${liftText(lift)}`,
+        (lift) =>
+          `- ${lift.day} ${lift.exercise}: ${liftText(lift)}${forNext(lift)}`,
       ),
     )
   }

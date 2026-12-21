@@ -2,6 +2,7 @@ import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
 import { energyUnit } from './lib/energy'
 import { weightUnit } from './lib/weight'
+import { equipmentFields } from './lib/equipment'
 import { feedbackKind } from './lib/feedback'
 import { gapKind } from './lib/gap'
 import { healthFigures } from './lib/health'
@@ -27,6 +28,8 @@ export default defineSchema({
     energyUnit,
     // Absent on profiles from before it was asked, which read in kilograms.
     weightUnit: v.optional(weightUnit),
+    // The gym they train at now, whose equipment the coach plans with.
+    gymId: v.optional(v.id('gyms')),
     // The phone's timezone as minutes east of UTC, as of the last launch.
     // Requests from an assistant carry no clock, so this sets their day.
     utcOffsetMinutes: v.optional(v.number()),
@@ -382,6 +385,17 @@ export default defineSchema({
     proteinG: v.number(),
     satFatG: v.number(),
     fibreG: v.number(),
+  }).index('by_profile', ['profileId']),
+
+  // The gyms a person trains at and the weights each has, so the coach
+  // and gym mode only offer weights they can pick up. `unit` is what the
+  // gym's labels use. Weights are kilograms, unrounded.
+  gyms: defineTable({
+    profileId: v.id('profiles'),
+    name: v.string(),
+    unit: weightUnit,
+    ...equipmentFields,
+    notes: v.optional(v.string()),
   }).index('by_profile', ['profileId']),
 
   // Personal access tokens, which let an AI assistant act for one person

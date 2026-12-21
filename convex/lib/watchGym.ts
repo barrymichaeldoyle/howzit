@@ -1,6 +1,7 @@
 import type { Doc } from '../_generated/dataModel'
 import { restFor, workoutItems, type GymItem } from './gym'
 import type { WeightUnit } from './weight'
+import type { Equipment } from './equipment'
 
 // Started longer ago than this and never finished: left open, not under
 // way. The same window the phone's workout bar uses.
@@ -121,6 +122,8 @@ export function watchSession(input: {
   today: string
   now: number
   unit: WeightUnit
+  // The gym they are at, whose weights a planned one is moved to.
+  gym?: Equipment | null
 }): WatchSession | null {
   const { plans, lifts, today, now, unit } = input
   for (const plan of watchPlans(plans, today, now)) {
@@ -130,6 +133,7 @@ export function watchSession(input: {
       lifts,
       today,
       since: plan.startedAt ?? now,
+      gym: input.gym ?? null,
     })
     if (items.some((item) => item.kind === 'sets')) {
       return {

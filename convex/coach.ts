@@ -8,6 +8,7 @@ import {
   type ContextInput,
   parseEntryInput,
   parseFoodInput,
+  parseGymInput,
   parseEventInput,
   parseFlag,
   parseGoal,
@@ -121,29 +122,10 @@ export function contextText(
   day: string,
   localTime: string,
 ): string {
-  return buildContext({
-    day,
-    localTime,
-    energyUnit: state.energyUnit,
-    weightUnit: state.weightUnit,
-    person: state.person,
-    targets: state.targets,
-    todayTarget: state.todayTarget,
-    tracking: state.tracking,
-    waterMl: state.waterMl,
-    memories: state.memories,
-    foods: state.foods,
-    today: state.today,
-    yesterday: state.yesterday,
-    week: state.week,
-    weights: state.weights,
-    plans: state.plans,
-    routines: state.routines,
-    events: state.events,
-    lifts: state.lifts,
-    health: state.health,
-    daysLogged: state.daysLogged,
-  })
+  // Everything the snapshot holds, so a line added to `buildContext` is
+  // not lost here. Listing the fields one by one dropped the region, the
+  // watch and the usual sleep for a while.
+  return buildContext({ ...state, day, localTime })
 }
 
 export async function runTool(
@@ -309,6 +291,16 @@ export async function runTool(
         planId: parseTextField(input, 'plan_id'),
         log: parseFlag(input, 'log'),
         today,
+      })
+    case 'save_gym':
+      return await ctx.runMutation(internal.coachData.saveGym, {
+        profileId,
+        ...parseGymInput(input),
+      })
+    case 'use_gym':
+      return await ctx.runMutation(internal.coachData.chooseGym, {
+        profileId,
+        name: parseTextField(input, 'name'),
       })
     default:
       throw new Error(`Unknown tool ${name}`)

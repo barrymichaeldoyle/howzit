@@ -116,7 +116,8 @@ bodies:
 - A day is a `YYYY-MM-DD` string computed on the device in the user's
   timezone. The server never derives a day from a timestamp.
 - Height and weight are stored in centimetres and kilograms. Feet, inches
-  and pounds exist only in the form, through `convex/lib/person.ts`.
+  and pounds exist only in the form, through `convex/lib/person.ts`. Lift
+  and gym weights convert through `convex/lib/weight.ts`.
 - Daily targets come from `computeTargets` in `convex/lib/targets.ts`. It
   holds the safety rules (no deficit in pregnancy, a softer one while
   breastfeeding, a floor on energy), so change them there and nowhere
@@ -127,7 +128,11 @@ bodies:
   needs an adapter, its prefix in `providerOf` and its prices in
   `convex/lib/cost.ts`, then an eval run before it answers anyone.
 - The coach's prompt, tool schemas and argument checks live in
-  `convex/lib/coach.ts`. Tools are strict, so every property is required.
+  `convex/lib/coach.ts`. Every property is required. Tools are strict,
+  except that the API caps the strict grammar across all tools and the
+  coach's are past it. A new tool past the cap passes `strict` false to
+  `tool`, as `log_lift` and `save_gym` do, and its parser checks every
+  range.
   A new tool needs a schema there, a parser that checks ranges, a case in
   `runTool` in `convex/coach.ts`, and a mutation in `convex/coachData.ts`.
   Add a stand-in for it in `convex/evals.ts` and a case in

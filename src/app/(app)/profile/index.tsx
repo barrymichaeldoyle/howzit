@@ -42,6 +42,7 @@ import {
   type WeightUnit,
 } from '@/convex/lib/weight'
 import { useFoods, useRemoveFood } from '@/hooks/use-foods'
+import { useCurrentGym } from '@/hooks/use-gyms'
 import { useMemories, useRemoveMemory } from '@/hooks/use-memories'
 import {
   useDeleteEverything,
@@ -425,6 +426,7 @@ export default function ProfileScreen() {
   }
   const router = useRouter()
   const profile = useProfile()
+  const gym = useCurrentGym()
   const deleteEverything = useDeleteEverything()
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
@@ -509,6 +511,20 @@ export default function ProfileScreen() {
       <HealthGroup connected={profile.appleHealth === true} />
 
       <GarminGroup />
+
+      <SettingsGroup>
+        <SettingsRow
+          icon="dumbbell"
+          hue="training"
+          label="Gym equipment"
+          detail={
+            gym === null
+              ? 'The weights your gym has, so plans use them'
+              : `Training at ${gym.name}`
+          }
+          onPress={() => router.push('/profile/equipment')}
+        />
+      </SettingsGroup>
 
       <MemoriesGroup />
 
