@@ -1,5 +1,17 @@
 import { v, type Infer } from 'convex/values'
 
+// The shape of a night. Times are "HH:MM" on the person's own clock,
+// worked out where the data came from, since the server never turns a
+// timestamp into local time. The night belongs to the day it ended on.
+const nightFields = v.object({
+  bedTime: v.string(),
+  wakeTime: v.string(),
+  // Awake between falling asleep and the last wake, which is getting up.
+  awakeMinutes: v.number(),
+  // Wake-ups of 5 minutes or more. Left out where the source cannot say.
+  wakeCount: v.optional(v.number()),
+})
+
 // A day of figures read from Apple Health on the person's phone. Every
 // figure is optional: a phone with no watch has steps and little else.
 export const healthFigures = {
@@ -10,12 +22,17 @@ export const healthFigures = {
   sleepMinutes: v.optional(v.number()),
   restingHr: v.optional(v.number()),
   hrvMs: v.optional(v.number()),
+  // The shape of that night, where the phone or watch gives it.
+  night: v.optional(nightFields),
 }
 
 const figures = v.object(healthFigures)
 export type HealthFigures = Infer<typeof figures>
+export type Night = Infer<typeof nightFields>
 
-const LIMITS: Record<keyof HealthFigures, number> = {
+type Measure = Exclude<keyof HealthFigures, 'night'>
+
+const LIMITS: Record<Measure, number> = {
   activeKj: 60_000,
   steps: 200_000,
   sleepMinutes: 24 * 60,
@@ -29,7 +46,7 @@ const LIMITS: Record<keyof HealthFigures, number> = {
  */
 export function cleanHealth(raw: HealthFigures): HealthFigures {
   const clean: HealthFigures = {}
-  for (const key of Object.keys(LIMITS) as (keyof HealthFigures)[]) {
+  for (const key of Object.keys(LIMITS) as Measure[]) {
     const value = raw[key]
     if (
       value !== undefined &&
@@ -43,11 +60,72 @@ export function cleanHealth(raw: HealthFigures): HealthFigures {
   return clean
 }
 
-/** "6 h 40 min" */
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/
+// More wake-ups than this in one night is a fault in the data.
+const MAX_WAKES = 30
+
+/**
+ * A night worth keeping, or undefined. Unlike the figures above, zero is
+ * a real answer here: a night with no wake-ups.
+ */
+export function cleanNight(raw: Night | undefined): Night | undefined {
+  if (
+    raw === undefined ||
+    !CLOCK.test(raw.bedTime) ||
+    !CLOCK.test(raw.wakeTime) ||
+    !Number.isFinite(raw.awakeMinutes) ||
+    raw.awakeMinutes < 0 ||
+    raw.awakeMinutes > 24 * 60
+  ) {
+    return undefined
+  }
+  const wakes = raw.wakeCount
+  return {
+    bedTime: raw.bedTime,
+    wakeTime: raw.wakeTime,
+    awakeMinutes: Math.round(raw.awakeMinutes),
+    ...(wakes !== undefined &&
+    Number.isFinite(wakes) &&
+    wakes >= 0 &&
+    wakes <= MAX_WAKES
+      ? { wakeCount: Math.round(wakes) }
+      : {}),
+  }
+}
+
+/** "6 h 40 min", or "20 min" under an hour. */
 export function sleepText(minutes: number): string {
   const hours = Math.floor(minutes / 60)
   const rest = Math.round(minutes % 60)
+  if (hours === 0) {
+    return `${rest} min`
+  }
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
+}
+
+/** "awake 1 h 20 min across 4 wake-ups", or what the source allows. */
+function awakeText({ awakeMinutes, wakeCount }: Night): string {
+  const awake = `awake ${sleepText(awakeMinutes)}`
+  if (wakeCount === undefined) {
+    return awakeMinutes === 0 ? 'no time awake' : awake
+  }
+  if (wakeCount === 0) {
+    return awakeMinutes === 0
+      ? 'no wake-ups'
+      : `${awake}, no wake-up of 5 min or more`
+  }
+  return `${awake} across ${wakeCount} wake-up${wakeCount === 1 ? '' : 's'}`
+}
+
+/** "slept 7 h 4 min, 23:10 to 06:40, awake 1 h 20 min across 4 wake-ups" */
+function sleepPart({ sleepMinutes, night }: HealthFigures): string[] {
+  const parts = [
+    ...(sleepMinutes === undefined ? [] : [`slept ${sleepText(sleepMinutes)}`]),
+    ...(night === undefined
+      ? []
+      : [`${night.bedTime} to ${night.wakeTime}`, awakeText(night)]),
+  ]
+  return parts.length === 0 ? [] : [parts.join(', ')]
 }
 
 /** The figures as a short list, in kJ. Empty when there are none. */
@@ -55,9 +133,7 @@ export function healthParts(day: HealthFigures): string[] {
   return [
     ...(day.activeKj === undefined ? [] : [`${day.activeKj} kJ active energy`]),
     ...(day.steps === undefined ? [] : [`${day.steps} steps`]),
-    ...(day.sleepMinutes === undefined
-      ? []
-      : [`slept ${sleepText(day.sleepMinutes)}`]),
+    ...sleepPart(day),
     ...(day.restingHr === undefined
       ? []
       : [`resting heart rate ${day.restingHr}`]),

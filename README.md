@@ -211,7 +211,7 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   both models. Run `npx convex run account:usage` for tokens and cost per
   person per day. The prices are in `convex/lib/cost.ts` and need checking
   against Anthropic's list.
-- `npx convex run evals:run '{"trials":1}'` plays 126 fixed messages
+- `npx convex run evals:run '{"trials":1}'` plays 128 fixed messages
   (`convex/lib/evalCases.ts`), six of them photos, routed the way the app
   routes them. It reports what passed, how many went to the right model,
   the cost and the time taken. Add `"model"` to run every case on one
@@ -413,6 +413,17 @@ opens and on each return to the foreground.
 - Daily figures: active energy, steps, sleep, resting heart rate and HRV.
   The coach sees them in `<context>`, and Today shows sleep, steps and
   active energy as tiles.
+- Each night also gets a shape where the data allows: bed time, wake
+  time, time awake and wake-ups (`night` in `convex/lib/health.ts`), so
+  seven hours in four pieces does not read as a good night. `nightShape`
+  in `convex/lib/sleep.ts` takes the longest stretch of sleep, so an
+  evening nap is not bed time, and counts a wake-up only at 5 minutes or
+  more. Where a watch wrote sleep stages, only the watch's samples shape
+  the night, since a phone's spans fill the gaps. Times are worked out on
+  the phone as "HH:MM". Garmin gives time awake but no count, so a Garmin
+  night has a count only when it sends the awake periods. The total and
+  the shape always come from one source (`healthOn`). The count is an
+  estimate and the prompt tells the coach so.
 - Workouts and weigh-ins join the person's own log. `healthImports`
   remembers each workout's Apple Health id, so it is brought in once.
 - A session the person already told the coach about is not added again.

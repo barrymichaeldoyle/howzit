@@ -1,4 +1,4 @@
-import type { HealthFigures } from './health'
+import type { HealthFigures, Night } from './health'
 import type { HealthWorkout } from './healthImport'
 
 // Reading what Garmin sends. Garmin pushes each kind of summary as JSON,
@@ -121,6 +121,63 @@ function activity(record: Json): GarminWorkout | undefined {
   }
 }
 
+/** "HH:MM" on the device's own clock, from seconds with its UTC offset. */
+function clockTime(seconds: number): string {
+  return new Date(seconds * 1000).toISOString().slice(11, 16)
+}
+
+// Shorter than this is a roll-over, not a wake-up, as for Apple Health.
+const WAKE_MIN_SECONDS = 5 * 60
+
+/**
+ * The shape of a night from a sleep summary. Garmin gives the time awake
+ * but no count of wake-ups, so the count comes from the awake periods in
+ * `sleepLevelsMap` and is left out when Garmin sent none.
+ */
+function garminNight(record: Json, asleepSeconds: number): Night | undefined {
+  const start = number(record, 'startTimeInSeconds')
+  const awake = number(record, 'awakeDurationInSeconds')
+  if (start === undefined || awake === undefined) {
+    return undefined
+  }
+  const offset = number(record, 'startTimeOffsetInSeconds') ?? 0
+  const end = start + asleepSeconds + awake
+  const levels = isObject(record.sleepLevelsMap) ? record.sleepLevelsMap : {}
+  const spans = (key: string) =>
+    (Array.isArray(levels[key]) ? levels[key] : [])
+      .filter(isObject)
+      .map((span) => ({
+        start: number(span, 'startTimeInSeconds'),
+        end: number(span, 'endTimeInSeconds'),
+      }))
+      .filter(
+        (span): span is { start: number; end: number } =>
+          span.start !== undefined &&
+          span.end !== undefined &&
+          span.end > span.start,
+      )
+  const lastAsleep = Math.max(
+    ...['deep', 'light', 'rem'].flatMap((key) =>
+      spans(key).map((span) => span.end),
+    ),
+  )
+  const wakeCount =
+    Array.isArray(levels.awake) && Number.isFinite(lastAsleep)
+      ? spans('awake').filter(
+          (span) =>
+            span.end - span.start >= WAKE_MIN_SECONDS &&
+            // The wake after the last sleep is getting up.
+            span.start < lastAsleep,
+        ).length
+      : undefined
+  return {
+    bedTime: clockTime(start + offset),
+    wakeTime: clockTime(end + offset),
+    awakeMinutes: awake / 60,
+    ...(wakeCount === undefined ? {} : { wakeCount }),
+  }
+}
+
 /** Every user's figures, workouts and weigh-ins in one push from Garmin. */
 export function parsePush(body: unknown): GarminPush {
   const push: GarminPush = { updates: [], deregistered: [], permissions: [] }
@@ -162,7 +219,11 @@ export function parsePush(body: unknown): GarminPush {
     // Garmin's duration already leaves out time awake.
     const seconds = number(record, 'durationInSeconds')
     if (seconds !== undefined) {
-      addDay(record, { sleepMinutes: seconds / 60 })
+      const night = garminNight(record, seconds)
+      addDay(record, {
+        sleepMinutes: seconds / 60,
+        ...(night === undefined ? {} : { night }),
+      })
     }
   }
   for (const record of records(body, 'hrv')) {

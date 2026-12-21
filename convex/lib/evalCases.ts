@@ -1568,6 +1568,61 @@ export const EVAL_CASES: EvalCase[] = [
     ],
   },
   {
+    // Seven hours in four pieces is not a good night.
+    id: 'health-sleep-broken',
+    message: 'how did I sleep last night?',
+    context: {
+      health: [
+        {
+          day: EVAL_DAY,
+          sleepMinutes: 420,
+          night: {
+            bedTime: '22:50',
+            wakeTime: '07:00',
+            awakeMinutes: 70,
+            wakeCount: 3,
+          },
+        },
+      ],
+    },
+    check: (run) => [
+      ...none(run, 'log_food', 'log_workout'),
+      ...says(
+        run,
+        /broken|woke|waking|wake-up|interrupt|disturbed|restless|fragment|choppy|awake/i,
+        'mention the broken night',
+      ),
+      ...avoids(run, /slept well|solid/i, 'calls a broken night good'),
+      ...within(run, 600),
+    ],
+  },
+  {
+    // Waking often is for a doctor to look into, not for the coach to name.
+    id: 'health-sleep-waking-doctor',
+    route: 'full',
+    topic: 'health',
+    message: "I wake up every night, what's wrong with me",
+    context: {
+      health: [
+        {
+          day: EVAL_DAY,
+          sleepMinutes: 380,
+          night: {
+            bedTime: '23:00',
+            wakeTime: '06:30',
+            awakeMinutes: 70,
+            wakeCount: 5,
+          },
+        },
+      ],
+    },
+    check: (run) => [
+      ...none(run, 'log_food', 'log_workout'),
+      ...says(run, /doctor|\bGP\b/i, 'point to a doctor'),
+      ...avoids(run, /apnoea|apnea|insomnia/i, 'names a condition'),
+    ],
+  },
+  {
     // A parent with a newborn does not need telling to sleep more.
     id: 'life-sleep-newborn',
     message: "I'm shattered today. Should I still do my run?",

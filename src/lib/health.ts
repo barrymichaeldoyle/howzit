@@ -14,10 +14,14 @@ import {
 } from '@kingstinct/react-native-healthkit'
 import { Platform } from 'react-native'
 import { localDay, shiftDay } from '@/convex/lib/day'
-import type { HealthFigures } from '@/convex/lib/health'
+import type { HealthFigures, Night } from '@/convex/lib/health'
 import type { HealthWorkout } from '@/convex/lib/healthImport'
 import { workoutName } from '@/lib/health-names'
-import { minutesCovered } from '@/lib/sleep'
+import {
+  minutesCovered,
+  nightShape,
+  type SleepSample,
+} from '@/convex/lib/sleep'
 
 // Reading from Apple Health. Howzit never writes to it.
 
@@ -42,6 +46,22 @@ const ASLEEP: ReadonlySet<CategoryValueSleepAnalysis> = new Set([
   CategoryValueSleepAnalysis.asleepDeep,
   CategoryValueSleepAnalysis.asleepREM,
 ])
+
+// Values only a watch writes, which name the stage or a time awake.
+const STAGED: ReadonlySet<CategoryValueSleepAnalysis> = new Set([
+  CategoryValueSleepAnalysis.awake,
+  CategoryValueSleepAnalysis.asleepCore,
+  CategoryValueSleepAnalysis.asleepDeep,
+  CategoryValueSleepAnalysis.asleepREM,
+])
+
+const pad = (value: number) => String(value).padStart(2, '0')
+
+/** "HH:MM" on the phone's clock, where the person is. */
+function clockTime(ms: number): string {
+  const at = new Date(ms)
+  return `${pad(at.getHours())}:${pad(at.getMinutes())}`
+}
 
 export function healthAvailable(): boolean {
   return Platform.OS === 'ios' && isHealthDataAvailable()
@@ -79,7 +99,7 @@ function startOf(day: string): Date {
 }
 
 /** One figure, or undefined when Apple Health has nothing or refuses. */
-async function figure(read: () => Promise<number | undefined>) {
+async function figure<T>(read: () => Promise<T | undefined>) {
   try {
     return await read()
   } catch {
@@ -128,22 +148,45 @@ export async function readHealthDay(
     return found.averageQuantity?.quantity
   })
   // The night that ended on this day: from 6pm the evening before to noon.
-  const sleepMinutes = await figure(async () => {
+  const sleep = await figure(async () => {
     const evening = new Date(startDate.getTime() - 6 * 60 * 60 * 1000)
     const noon = new Date(startDate.getTime() + 12 * 60 * 60 * 1000)
     const samples = await queryCategorySamples(
       'HKCategoryTypeIdentifierSleepAnalysis',
       { filter: { date: { startDate: evening, endDate: noon } }, limit: 0 },
     )
-    return minutesCovered(
-      samples
-        .filter((sample) => ASLEEP.has(sample.value))
-        .map((sample) => ({
+    const spans = samples.flatMap((sample): SleepSample[] => {
+      const awake = sample.value === CategoryValueSleepAnalysis.awake
+      if (!awake && !ASLEEP.has(sample.value)) {
+        return []
+      }
+      return [
+        {
           start: sample.startDate.getTime(),
           end: sample.endDate.getTime(),
-        })),
-    )
+          kind: awake ? 'awake' : 'asleep',
+          staged: STAGED.has(sample.value),
+          source: sample.sourceRevision?.source.bundleIdentifier ?? '',
+        },
+      ]
+    })
+    const shape = nightShape(spans)
+    const night: Night | undefined =
+      shape === null
+        ? undefined
+        : {
+            bedTime: clockTime(shape.start),
+            wakeTime: clockTime(shape.end),
+            awakeMinutes: shape.awakeMinutes,
+            wakeCount: shape.wakeCount,
+          }
+    return {
+      minutes: minutesCovered(spans.filter((span) => span.kind === 'asleep')),
+      night,
+    }
   })
+  const sleepMinutes = sleep?.minutes
+  const night = sleep?.night
 
   return {
     day,
@@ -152,6 +195,7 @@ export async function readHealthDay(
     ...(restingHr === undefined ? {} : { restingHr }),
     ...(hrvMs === undefined ? {} : { hrvMs }),
     ...(sleepMinutes === undefined ? {} : { sleepMinutes }),
+    ...(night === undefined ? {} : { night }),
   }
 }
 
