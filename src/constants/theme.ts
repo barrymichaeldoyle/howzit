@@ -34,6 +34,11 @@ export const Colors = {
     // deeper amber at the other. Laid over `medal` at low opacity.
     medalSheen: '#FFFFFF',
     medalShade: '#B36B00',
+    // The shadow at the lower edge of a medal, for depth.
+    medalDepth: '#000000',
+    // The exercise drawings are black lines on white, so they keep a white
+    // page in dark mode too, like a printed card.
+    paper: '#FFFFFF',
     // One hue per kind of card in the chat, so a glance tells them apart.
     // Food uses `accent`. Each clears 4.5:1 on the card it tints.
     training: '#0B62D1',
@@ -75,6 +80,11 @@ export const Colors = {
     onMedal: '#1F1700',
     medalSheen: '#FFFFFF',
     medalShade: '#B36B00',
+    // The shadow at the lower edge of a medal, for depth.
+    medalDepth: '#000000',
+    // The exercise drawings are black lines on white, so they keep a white
+    // page in dark mode too, like a printed card.
+    paper: '#FFFFFF',
     training: '#4DA3FF',
     planned: '#B48CFF',
     weighed: '#3DD6C4',

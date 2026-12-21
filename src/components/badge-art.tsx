@@ -56,9 +56,21 @@ export function BadgeArt({
           <>
             <Defs>
               <LinearGradient id="sheen" x1="0" y1="0" x2="1" y2="1">
-                <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.55} />
-                <Stop offset="0.45" stopColor="#FFFFFF" stopOpacity={0} />
-                <Stop offset="1" stopColor="#000000" stopOpacity={0.12} />
+                <Stop
+                  offset="0"
+                  stopColor={theme.medalSheen}
+                  stopOpacity={0.55}
+                />
+                <Stop
+                  offset="0.45"
+                  stopColor={theme.medalSheen}
+                  stopOpacity={0}
+                />
+                <Stop
+                  offset="1"
+                  stopColor={theme.medalDepth}
+                  stopOpacity={0.12}
+                />
               </LinearGradient>
             </Defs>
             <Circle cx={size / 2} cy={size / 2} r={size / 2} fill={fill} />

@@ -12,6 +12,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
+import { useTheme } from '@/hooks/use-theme'
 import { EXERCISE_ART } from '@/lib/exercise-art'
 
 const HOLD = 900
@@ -24,6 +25,8 @@ const LICENCE = 'https://creativecommons.org/licenses/by-sa/3.0/'
  * Nothing shows for an exercise without drawings.
  */
 export function ExerciseArt({ id, name }: { id: string; name: string }) {
+  const theme = useTheme()
+  const page = { backgroundColor: theme.paper }
   const frames = EXERCISE_ART[id]
   const reduced = useReducedMotion()
   const finish = useSharedValue(0)
@@ -60,7 +63,7 @@ export function ExerciseArt({ id, name }: { id: string; name: string }) {
         >
           {[start, end].map((source, index) => (
             <View key={index === 0 ? 'start' : 'finish'} style={styles.half}>
-              <View style={[styles.paper, styles.small]}>
+              <View style={[styles.paper, page, styles.small]}>
                 <Image source={source} style={styles.fit} />
               </View>
               <ThemedText type="small" themeColor="textSecondary">
@@ -74,7 +77,7 @@ export function ExerciseArt({ id, name }: { id: string; name: string }) {
           accessible
           accessibilityRole="image"
           accessibilityLabel={`${name}, moving from the start to the finish`}
-          style={[styles.paper, styles.large]}
+          style={[styles.paper, page, styles.large]}
         >
           <Animated.Image source={start} style={[styles.fit, startStyle]} />
           <Animated.Image
@@ -98,10 +101,8 @@ export function ExerciseArt({ id, name }: { id: string; name: string }) {
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', gap: Spacing.two },
-  // The drawings are black lines on white, so they keep a white page in
-  // dark mode too, like a printed card.
+  // White in both modes: see `paper` in the theme.
   paper: {
-    backgroundColor: '#FFFFFF',
     borderRadius: 20,
     borderCurve: 'continuous',
     padding: Spacing.three,
