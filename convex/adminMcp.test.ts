@@ -9,6 +9,10 @@ import { modules, TEST_NOW } from './test.setup'
 const ISSUER = 'https://clerk.test'
 const barry = { tokenIdentifier: `${ISSUER}|user_barry`, subject: 'user_barry' }
 const sam = { tokenIdentifier: `${ISSUER}|user_sam`, subject: 'user_sam' }
+const quiet = {
+  tokenIdentifier: `${ISSUER}|user_quiet`,
+  subject: 'user_quiet',
+}
 
 // Clerk, as the endpoint asks it about each OAuth token: who it is for and
 // the OAuth app (connector) it was issued to.
@@ -190,8 +194,11 @@ describe('admin MCP endpoint', () => {
     expect((await rpc(t, '/admin/mcp', 'oat_sam', 'tools/list')).status).toBe(
       403,
     )
-    expect((await rpc(t, '/admin/mcp', 'oat_bad', 'tools/list')).status).toBe(
-      401,
+    // An expired token gets the way back to sign-in, as no token does.
+    const expired = await rpc(t, '/admin/mcp', 'oat_bad', 'tools/list')
+    expect(expired.status).toBe(401)
+    expect(expired.response.headers.get('WWW-Authenticate')).toMatch(
+      /^Bearer resource_metadata=".*\/admin\/mcp"$/,
     )
   })
 
@@ -314,10 +321,13 @@ describe('admin MCP endpoint', () => {
       model: 'quick',
     })
     await say(t, samId, 'user', 'Ran 5 km')
+    // Onboarding greets everyone, so someone who never wrote has one.
+    const quietId = await profileOf(t, quiet)
+    await say(t, quietId, 'assistant', 'Welcome')
 
     const usage = await call(t, 'usage', { from: '2026-12-11' })
     expect(usage.value).toMatchObject({
-      signedUp: 2,
+      signedUp: 3,
       peopleChatting: 2,
       messagesFromPeople: 2,
       coachReplies: 1,

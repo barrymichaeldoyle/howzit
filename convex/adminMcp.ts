@@ -204,7 +204,7 @@ const readDay: Tool = {
   name: 'read_day',
   title: "Read a person's day",
   description:
-    "One person's log for one of their own days: food with energy and protein, workouts, lifts, weigh-in, plans and water. Set it beside read_messages to check that what the coach saved matches what the person said. Apple Health and Garmin figures are not included.",
+    "One person's log for one of their own days: food with energy and protein, workouts, lifts, plans and water. Set it beside read_messages to check that what the coach saved matches what the person said. Weigh-ins, and Apple Health and Garmin figures, are not included, so a missing weigh-in here does not mean the person did not weigh in.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -316,8 +316,8 @@ async function adminOf(
   request: Request,
 ): Promise<{ userId: string; clientId: string } | { refused: Response }> {
   const token = bearerToken(request.headers.get('Authorization'))
+  const metadata = protectedResourceMetadataUrl(resourceUrl(request))
   if (token === null) {
-    const metadata = protectedResourceMetadataUrl(resourceUrl(request))
     return {
       refused: json(
         rpcError(null, RPC_ERRORS.invalidRequest, 'Missing or invalid token'),
@@ -341,10 +341,13 @@ async function adminOf(
   const secretKey = process.env.CLERK_SECRET_KEY
   const grant = secretKey ? await verifyClerkOAuthGrant(token, secretKey) : null
   if (grant === null) {
+    // The header lets the client find the sign-in again once a token has
+    // expired, as it does when there was no token at all.
     return {
       refused: json(
         rpcError(null, RPC_ERRORS.invalidRequest, 'Missing or invalid token'),
         401,
+        { 'WWW-Authenticate': `Bearer resource_metadata="${metadata}"` },
       ),
     }
   }
