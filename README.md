@@ -232,7 +232,15 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   which takes two minutes. Three trials of every case failed in one call
   on 16 December, probably on a time limit, so run three trials with
   `"only"` on part of the cases.
-- Measured on 21 December 2026 after the watch rule and `update_workout`,
+- Measured on 21 December 2026 after the sleep detail, chat search and
+  gym equipment changes, one trial of all 133 cases: 132 passed, 91 of 95
+  graded messages went to the right model and 14 of 14 health messages
+  reached the full model, for $0.74. `gap-barcode` failed and passed three
+  of three on a rerun. Over three trials, the `gym-` and `health-sleep`
+  cases passed 3 of 3. `real-treat` and `real-shake-dessert` pass but
+  stay with the quick model, which their cases want handed over.
+- Measured earlier on 21 December 2026 after the watch rule and
+  `update_workout`,
   one trial of all 126 cases: 124 passed, 89 of 91 graded messages went
   to the right model and 13 of 13 health messages reached the full model,
   for $0.79. `life-drinks-no-lecture` and `second-shake-is-new` failed

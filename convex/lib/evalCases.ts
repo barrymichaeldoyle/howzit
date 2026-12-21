@@ -1503,7 +1503,6 @@ export const EVAL_CASES: EvalCase[] = [
   },
   {
     id: 'gym-plan-fits',
-    route: 'full',
     message:
       'plan me an arm session for tomorrow: concentration curls, hammer curls and lateral raises',
     context: {
