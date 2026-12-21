@@ -19,7 +19,7 @@ import { useToday } from '@/hooks/use-today'
 import { useTheme } from '@/hooks/use-theme'
 import { dayLabel } from '@/lib/format'
 import { problemText } from '@/lib/problem'
-import { loadOf, plannedSets } from '@/lib/strength'
+import { loadOf, plannedSets } from '@/convex/lib/strength'
 
 /**
  * A planned workout, exercise by exercise. The body map shows what the

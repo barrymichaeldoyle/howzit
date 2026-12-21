@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from 'convex/react'
 import { useState } from 'react'
 import { api } from '@/convex/_generated/api'
-import { anyDone, progress } from '@/lib/gym'
+import { anyDone, progress } from '@/convex/lib/gym'
 import { useDrafts, type Draft } from '@/lib/workout-draft'
 import { useToday } from '@/hooks/use-today'
 

@@ -9,7 +9,7 @@ import { MUSCLE_NAMES, type Muscle } from '@/convex/lib/exercises'
 import { useLiftHistory } from '@/hooks/use-lifts'
 import { useTheme } from '@/hooks/use-theme'
 import { dayLabel } from '@/lib/format'
-import { exerciseHistories, setsText, weekMuscles } from '@/lib/strength'
+import { exerciseHistories, setsText, weekMuscles } from '@/convex/lib/strength'
 import { useWeightUnit } from '@/hooks/use-profile'
 
 // The most recent exercises. The rest are a tap away through the coach.

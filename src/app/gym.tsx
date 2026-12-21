@@ -72,9 +72,9 @@ import {
   type CardioItem,
   type GymItem,
   type SetsItem,
-} from '@/lib/gym'
+} from '@/convex/lib/gym'
 import { problemText } from '@/lib/problem'
-import { exerciseKey, setsText } from '@/lib/strength'
+import { exerciseKey, setsText } from '@/convex/lib/strength'
 import {
   changeDraft,
   draftKey,

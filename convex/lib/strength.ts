@@ -1,6 +1,6 @@
-import { liftText } from '@/convex/lib/coach'
-import { liftWeight, type WeightUnit } from '@/convex/lib/weight'
-import { shiftDay } from '@/convex/lib/day'
+import { liftText } from './coach'
+import { liftWeight, type WeightUnit } from './weight'
+import { shiftDay } from './day'
 import {
   exerciseFor,
   MUSCLES,
@@ -8,7 +8,7 @@ import {
   type Exercise,
   type Muscle,
   type MuscleLoad,
-} from '@/convex/lib/exercises'
+} from './exercises'
 
 export type LiftRow = {
   day: string

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exerciseFor } from '@/convex/lib/exercises'
+import { exerciseFor } from './exercises'
 import {
   addedItem,
   clock,

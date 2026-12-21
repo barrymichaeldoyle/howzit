@@ -3,8 +3,8 @@ import {
   sessionLines,
   type Exercise,
   type SessionLine,
-} from '@/convex/lib/exercises'
-import { exerciseHistories, exerciseKey } from '@/lib/strength'
+} from './exercises'
+import { exerciseHistories, exerciseKey } from './strength'
 
 // What a planned line asks for: "4 x 8 at 60 kg, rest 90 s". Each part is
 // null when the line does not say.

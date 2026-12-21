@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store'
 import { useSyncExternalStore } from 'react'
-import type { GymItem } from '@/lib/gym'
+import type { GymItem } from '@/convex/lib/gym'
 
 /**
  * The workout open in the gym screen, kept here rather than in the

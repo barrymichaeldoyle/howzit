@@ -7,7 +7,7 @@ import { Spacing } from '@/constants/theme'
 import { useWatchRecords } from '@/hooks/use-health'
 import { useActiveWorkout } from '@/hooks/use-lifts'
 import { useTheme } from '@/hooks/use-theme'
-import { sessionMinutes } from '@/lib/gym'
+import { sessionMinutes } from '@/convex/lib/gym'
 
 /**
  * The way back to a workout left open, so stepping out to ask the coach

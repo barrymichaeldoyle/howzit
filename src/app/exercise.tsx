@@ -16,7 +16,7 @@ import {
   useSetExerciseNote,
 } from '@/hooks/use-lifts'
 import { useTheme } from '@/hooks/use-theme'
-import { itemKey } from '@/lib/gym'
+import { itemKey } from '@/convex/lib/gym'
 import { dayLabel } from '@/lib/format'
 import {
   exerciseHistories,
@@ -24,7 +24,7 @@ import {
   loadOf,
   sessionTop,
   setsText,
-} from '@/lib/strength'
+} from '@/convex/lib/strength'
 
 // Enough sessions to see a trend without the points running together.
 const CHART_SESSIONS = 12
