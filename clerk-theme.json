@@ -10,7 +10,11 @@
     "border": "#D1D1D6",
     "ring": "#C73E06",
     "secondaryButtonBackground": "#FFFFFF",
-    "secondaryButtonForeground": "#000000"
+    "secondaryButtonForeground": "#000000",
+    "danger": "#D70015",
+    "success": "#136B27",
+    "warning": "#946000",
+    "muted": "#E9E9EE"
   },
   "darkColors": {
     "primary": "#FF7A2E",
@@ -23,7 +27,13 @@
     "border": "#38383A",
     "ring": "#FF7A2E",
     "secondaryButtonBackground": "#1C1C1E",
-    "secondaryButtonForeground": "#FFFFFF"
+    "secondaryButtonForeground": "#FFFFFF",
+    "danger": "#FF453A",
+    "success": "#30D158",
+    "warning": "#FFD60A",
+    "muted": "#2C2C2E"
   },
-  "design": { "borderRadius": 14 }
+  "design": {
+    "borderRadius": 14
+  }
 }
