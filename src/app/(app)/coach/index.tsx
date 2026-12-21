@@ -1,7 +1,13 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import { useEffect, useRef, useState } from 'react'
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native'
+import {
+  type FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
+  View,
+} from 'react-native'
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Fade } from '@/components/fade'
@@ -113,8 +119,14 @@ export default function CoachScreen() {
   const waiting = waitingBehind(messages ?? [])
   const replying = waiting !== null
 
+  // A message sent from further up the chat should still be seen going
+  // in, so the list goes back to the newest first. Inverted, that is the
+  // top of the list.
+  const list = useRef<FlatList<(typeof shown)[number]>>(null)
+
   const send = async (text: string, photo: Photo | null) => {
     setError(null)
+    list.current?.scrollToOffset({ offset: 0, animated: true })
     try {
       await sendMessage(text, photo)
     } catch (caught) {
@@ -144,6 +156,7 @@ export default function CoachScreen() {
     }
     asked.current = ask
     router.setParams({ ask: '' })
+    list.current?.scrollToOffset({ offset: 0, animated: true })
     sendMessage(ask, null).catch((caught: unknown) => {
       setError(problemText(caught, SEND_FAILED))
     })
@@ -173,6 +186,7 @@ export default function CoachScreen() {
             // Inverted, newest first: the list stays pinned to the latest
             // message as replies grow and as the keyboard opens.
             <Animated.FlatList
+              ref={list}
               inverted
               // The messages already there slide up to make room for a new
               // one, rather than jumping.
