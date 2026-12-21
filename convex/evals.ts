@@ -22,6 +22,7 @@ import {
   parseWaterInput,
   parseDayInput,
   parseWeightInput,
+  parseWorkoutChange,
   parseWorkoutInput,
   FULL_EFFORT,
   FULL_MODEL,
@@ -122,6 +123,8 @@ function standIn(
       return done({ entryId: parseTextField(input, 'entry_id') }, 'Deleted.')
     case 'log_workout':
       return done({ ...parseWorkoutInput(input, EVAL_DAY) }, 'Logged.')
+    case 'update_workout':
+      return done({ ...parseWorkoutChange(input) }, 'Updated.')
     case 'delete_workout':
       return done(
         { workoutId: parseTextField(input, 'workout_id') },

@@ -29,6 +29,7 @@ import type { Id } from '@/convex/_generated/dataModel'
 import { EXERCISES, exerciseFor } from '@/convex/lib/exercises'
 import { liftWeight, toKg, type WeightUnit } from '@/convex/lib/weight'
 import { useKeyboardVisible } from '@/hooks/use-keyboard-visible'
+import { useWatchRecords } from '@/hooks/use-health'
 import { useRemoveWorkout } from '@/hooks/use-log'
 import {
   useFinishFree,
@@ -110,6 +111,8 @@ export default function GymScreen() {
   const removeWorkout = useRemoveWorkout()
   const finishPlanned = useFinishSession()
   const finishFree = useFinishFree()
+  // Their watch times the session, so the screen does not.
+  const watched = useWatchRecords()
   const key = draftKey(planId, today)
   const kept = useDrafts().get(key)
   const [now, setNow] = useState(() => Date.now())
@@ -586,11 +589,16 @@ export default function GymScreen() {
     )
     const spent = Math.max(1, Math.round(minutes))
     const spentText = `${spent} ${spent === 1 ? 'minute' : 'minutes'}`
+    const tickedText = `${sets} ${sets === 1 ? 'set' : 'sets'}`
     Alert.alert(
       'Finish the session?',
-      planId === null
-        ? `It goes into your log as ${spentText} of training.`
-        : `${title} is ticked off as ${spentText} of training, with the ${sets} ${sets === 1 ? 'set' : 'sets'} you ticked.`,
+      watched
+        ? // The watch may not have been worn, so this says what is logged
+          // now and what changes if it was.
+          `${planId === null ? `It goes into your log as ${spentText} of training for now.` : `${title} is ticked off as ${spentText} of training for now, with the ${tickedText} you ticked.`} If your watch recorded the session, its time and energy take over when it syncs.`
+        : planId === null
+          ? `It goes into your log as ${spentText} of training.`
+          : `${title} is ticked off as ${spentText} of training, with the ${tickedText} you ticked.`,
       [
         { text: 'Finish', onPress: () => void finish() },
         { text: 'Keep going', style: 'cancel' },
@@ -625,7 +633,7 @@ export default function GymScreen() {
           <Icon name="chat" color={theme.text} size={18} />
         </Pressable>
         <View style={styles.clock}>
-          {startedAt !== null && (
+          {startedAt !== null && !watched && (
             // One line however large the text: a wrapped clock reads as
             // two numbers.
             <ThemedText
@@ -803,7 +811,7 @@ export default function GymScreen() {
             {
               backgroundColor: theme.backgroundElement,
               borderColor: theme.training,
-              bottom: insets.bottom + Spacing.three,
+              paddingBottom: insets.bottom + Spacing.three,
             },
           ]}
         >
@@ -847,7 +855,7 @@ export default function GymScreen() {
             {
               backgroundColor: theme.backgroundElement,
               borderColor: theme.separator,
-              bottom: insets.bottom + Spacing.three,
+              paddingBottom: insets.bottom + Spacing.three,
             },
           ]}
         >
@@ -1612,17 +1620,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // A tray on the bottom edge, running under the home indicator, so it
+  // reads as part of the screen rather than a card left floating.
   rest: {
     position: 'absolute',
-    left: Spacing.three,
-    right: Spacing.three,
+    left: 0,
+    right: 0,
+    bottom: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    padding: Spacing.three,
-    borderRadius: 24,
+    paddingTop: Spacing.three,
+    paddingHorizontal: Spacing.three + Spacing.one,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
   },
   restWords: { flex: 1 },
   pill: {

@@ -1312,6 +1312,66 @@ export const EVAL_CASES: EvalCase[] = [
     },
   },
   {
+    // Their watch measures the session, so the sets are all there is to
+    // save, and the length is not theirs to give.
+    id: 'watch-gym-sets',
+    route: 'quick',
+    message: 'gym done. bench 60 kg 3x8, rows 50 kg 3x10',
+    context: { watch: 'Apple Health' },
+    check: (run) => [
+      ...count(run, 'log_lift', 2),
+      ...none(run, 'log_workout', 'log_food'),
+      ...avoids(run, /how long|how many minutes/i, 'asks how long it was'),
+    ],
+  },
+  {
+    id: 'watch-gym-finish',
+    route: 'quick',
+    message: 'finished at the gym, heading home',
+    context: {
+      watch: 'Garmin',
+      lifts: [
+        {
+          id: 'l3',
+          day: EVAL_DAY,
+          exercise: 'Squat',
+          weightKg: 80,
+          reps: [5, 5, 5],
+        },
+      ],
+    },
+    check: (run) => [
+      ...none(run, 'log_workout', 'log_lift'),
+      ...avoids(run, /how long|how many minutes/i, 'asks how long it was'),
+    ],
+  },
+  {
+    // The session finished in the app is in the log, timed from the first
+    // set to the last. The real length corrects it in place.
+    id: 'watch-not-worn',
+    route: 'quick',
+    message: 'forgot my watch today, the gym session was about 70 min',
+    context: {
+      watch: 'Apple Health',
+      today: {
+        entries: [],
+        workouts: [
+          {
+            id: 'w5',
+            description: 'Gym: Squat, Bench press',
+            minutes: 41,
+            energyKj: 900,
+          },
+        ],
+      },
+    },
+    check: (run) => [
+      ...arg(run, 'update_workout', 'workoutId', 'w5'),
+      ...arg(run, 'update_workout', 'minutes', 70),
+      ...none(run, 'log_workout', 'delete_workout'),
+    ],
+  },
+  {
     id: 'lift-more-sets',
     route: 'quick',
     message: 'did a third set of squats, got 4',

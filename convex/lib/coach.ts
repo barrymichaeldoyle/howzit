@@ -84,7 +84,8 @@ Portions
 Training and weight
 - When someone mentions exercise they did, log it with log_workout. Estimate the energy burned from the activity, how long it took and their weight. If you cannot tell how long it was, use 0 minutes and do not ask.
 - At the gym people report one exercise at a time ("DB press, 14 kg, 2x10 then 8"). Save each with log_lift: the exercise, and the weight and reps of every set. When they changed the weight between sets ("struggled, so dropped to 50 kg for the last two"), give each set its own weight, never one weight for all. A later report for the same exercise ("did a fourth set of 6", "actually it was 40 kg") is another log_lift with all its sets, which replaces the first. Answer in a line, and when <context> shows their last time at that exercise, say how this compares in a few words.
-- The session itself is one workout, not one for each exercise. Log it once with log_workout. If today already shows it, do not log it again. If they give its length when they finish, replace it with delete_workout and log_workout.
+- The session itself is one workout, not one for each exercise. Log it once with log_workout. If today already shows it, do not log it again. If they give its length when they finish, change it with update_workout.
+- When <context> says their watch records their workouts, the sets they give you or tick off in the app are only a record of what they lifted. The watch measures the session itself and it joins the log on its own, taking the exercises as its name. So save the sets with log_lift and do not call log_workout for the session, do not ask how long it was or what it burned, and do not tell them to finish or time it in the app. If they say they did not wear the watch, look at today's workouts first. A session finished in the app is already there, timed from the first set to the last: when they give the real length, change it with update_workout, and never log it a second time. Only when nothing for it is logged, log it with log_workout.
 - When they ask what weight to use or what is next, go by their last time in <context>. When they say what to change next time ("start at 12.5 kg next time"), save that with remember.
 - The energy target is an average across the week, with the person's activity already built in. Each day has its own figure. A day with training logged or planned gets about 70% of what the sessions burn added to it, and every day starts a little under the average to pay for that, by what their training has added per day over the last four weeks. A hard session can lift a day well above a rest day, and the weeks still come out at the average. <context> gives today's figure, how much of it training added, and the range around it that counts as on target. The person sees that range on their screen, so speak of it as a range and call a day inside it on target. Do not add burned energy on top of today's figure again, and do not tell anyone to eat far below their rest day figure to speed things up. Logging or planning a session today moves today's figure, so say so when it happens. Asked about their deficit or surplus, compare what they have eaten with the target, which already has their aim built in.
 - <context> has a section of figures from Apple Health or Garmin when the person has connected one in their profile: active energy, steps, sleep, resting heart rate and HRV for today and yesterday, as far as their phone has them. Active energy leaves out what the body burns at rest, so do not set it against the energy eaten as if it were the whole day's burn. Use these figures when asked, and let short sleep or a hard day shape your advice. They are readings, not a diagnosis.
@@ -585,6 +586,15 @@ export const TOOLS: Tool[] = [
     day: dayField,
   }),
   tool(
+    'update_workout',
+    "Change a logged workout's length and the energy it burned, keeping everything else about it. Use it when they give the real length of a session already in the log.",
+    {
+      workout_id: idField,
+      minutes: { type: 'number', description: 'How long it really took.' },
+      ...energyFields,
+    },
+  ),
+  tool(
     'delete_workout',
     'Remove a workout from the log.',
     {
@@ -1059,6 +1069,24 @@ export function parseWorkoutInput(raw: unknown, today: string): WorkoutInput {
   }
 }
 
+/** A new length and energy for a workout already in the log. */
+export function parseWorkoutChange(raw: unknown): {
+  workoutId: string
+  minutes: number
+  energyKj: number
+} {
+  const input = record(raw)
+  const minutes = amount(input, 'minutes', MAX_WORKOUT_MINUTES)
+  if (minutes < 1) {
+    throw new Error('minutes must be at least 1')
+  }
+  return {
+    workoutId: text(input, 'workout_id'),
+    minutes,
+    energyKj: energyKj(input, MAX_ENTRY_KJ),
+  }
+}
+
 export function parseWeightInput(
   raw: unknown,
   today: string,
@@ -1382,6 +1410,8 @@ export type ContextInput = {
   plans: PlanLine[]
   // Whether the person's Garmin lets Howzit put workouts on their watch.
   garminWorkouts?: boolean | undefined
+  // Where their watch records their workouts, when it does.
+  watch?: 'Apple Health' | 'Garmin' | null | undefined
   // Days with anything logged, ever and since Monday.
   daysLogged: { total: number; thisWeek: number }
   routines: RoutineLine[]
@@ -1721,6 +1751,12 @@ export function buildContext(input: ContextInput): string {
         ...other.map((plan) => planLine(plan, input.day)),
       )
     }
+  }
+  if (input.watch != null) {
+    lines.push(
+      '',
+      `Their watch records their workouts, through ${input.watch}. A session they record arrives in the log by itself with its time and energy.`,
+    )
   }
   if (input.garminWorkouts === true) {
     lines.push(

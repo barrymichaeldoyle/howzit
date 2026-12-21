@@ -1,4 +1,4 @@
-import type { Id } from '../_generated/dataModel'
+import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
 import {
   cleanHealthWorkout,
@@ -9,6 +9,7 @@ import { LIMITS } from './person'
 import { tickPlannedTwin } from './plan'
 import { recordWeight } from './records'
 import { refreshDay } from './stats'
+import { pairWithGym } from './watchSession'
 
 // Bringing workouts and weigh-ins from a watch or phone into the log, for
 // Apple Health and Garmin alike, without counting anything twice.
@@ -40,13 +41,39 @@ export async function storeWorkouts(
       fresh.set(workout.day, [...(fresh.get(workout.day) ?? []), workout])
     }
   }
-  for (const [day, incoming] of fresh) {
-    const logged = await ctx.db
+  for (const [day, all] of fresh) {
+    const stored = await ctx.db
       .query('workouts')
       .withIndex('by_profile_and_day', (q) =>
         q.eq('profileId', profileId).eq('day', day),
       )
       .take(50)
+    // The watch's recording of a session finished in gym mode measures
+    // that session. It keeps the exercises as its name and takes the
+    // watch's time and energy, however far the two lengths differ.
+    const { pairs, rest: incoming } = pairWithGym(stored, all)
+    const measured = new Map<number, Partial<Doc<'workouts'>>>()
+    for (const pair of pairs) {
+      const gym = stored[pair.logged]
+      if (gym === undefined) {
+        continue
+      }
+      const device =
+        from === 'garmin' ? devices.get(pair.incoming.id) : undefined
+      const change = {
+        minutes: pair.incoming.minutes,
+        energyKj: pair.incoming.energyKj,
+        fromHealth: true,
+        ...(from === 'garmin' ? { fromGarmin: true } : {}),
+        ...(device === undefined ? {} : { garminDevice: device }),
+      }
+      await ctx.db.patch(gym._id, change)
+      measured.set(pair.logged, change)
+    }
+    const logged = stored.map((workout, index) => ({
+      ...workout,
+      ...measured.get(index),
+    }))
     const seen = await ctx.db
       .query('healthImports')
       .withIndex('by_profile_and_day', (q) =>
@@ -55,10 +82,14 @@ export async function storeWorkouts(
       .take(50)
     // Only sessions the person logged can stand for an imported one, and
     // each only once: those that matched in an earlier sync are spent.
+    // Counted before this sync's pairs, as `seen` is.
+    const before = stored.filter((workout) => workout.fromHealth === true)
+    const spent = Math.max(0, seen.length - before.length)
     const imported = logged.filter((workout) => workout.fromHealth === true)
-    const spent = Math.max(0, seen.length - imported.length)
+    // A gym session pairs only with strength training, above, so a run
+    // the same day never stands in for it.
     const own = logged
-      .filter((workout) => workout.fromHealth !== true)
+      .filter((workout) => workout.fromHealth !== true && workout.gym !== true)
       .slice(spent)
     // A session both Apple Health and Garmin recorded is one session too.
     const otherSource = imported.filter(
@@ -79,7 +110,7 @@ export async function storeWorkouts(
       })
       await tickPlannedTwin(ctx, profileId, day, workout.description)
     }
-    for (const workout of incoming) {
+    for (const workout of all) {
       await ctx.db.insert('healthImports', {
         profileId,
         day,

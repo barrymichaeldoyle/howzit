@@ -165,6 +165,10 @@ export default defineSchema({
     // The Garmin device that recorded it, such as "Forerunner 265", shown
     // with the workout as Garmin's terms ask.
     garminDevice: v.optional(v.string()),
+    // Set when it was finished in gym mode. A watch's recording of the
+    // same session gives it a measured time and energy, see
+    // `lib/watchSession.ts`.
+    gym: v.optional(v.boolean()),
   }).index('by_profile_and_day', ['profileId', 'day']),
 
   // What the phone read from Apple Health for a day, see `health.ts`. Only

@@ -14,6 +14,7 @@ import {
   parseReplaces,
   parseTextField,
   parseWeightInput,
+  parseWorkoutChange,
   parseWorkoutInput,
   liftText,
   parseLiftInput,
@@ -163,6 +164,40 @@ describe('parseWorkoutInput', () => {
     expect(() => parseWorkoutInput({ ...run, minutes: 1441 }, TODAY)).toThrow(
       'minutes',
     )
+  })
+})
+
+describe('parseWorkoutChange', () => {
+  it('takes a new length and energy for a logged workout', () => {
+    expect(
+      parseWorkoutChange({
+        workout_id: 'w1',
+        minutes: 70,
+        energy: 300,
+        energy_unit: 'kcal',
+      }),
+    ).toEqual({ workoutId: 'w1', minutes: 70, energyKj: kcalToKj(300) })
+  })
+
+  it('turns away a length of nothing', () => {
+    expect(() =>
+      parseWorkoutChange({
+        workout_id: 'w1',
+        minutes: 0,
+        energy: 300,
+        energy_unit: 'kJ',
+      }),
+    ).toThrow('minutes')
+  })
+})
+
+describe('the watch in the context', () => {
+  it('says when their watch records workouts, and only then', () => {
+    const watched = buildContext({ ...EVAL_CONTEXT, watch: 'Garmin' })
+    expect(watched).toContain(
+      'Their watch records their workouts, through Garmin.',
+    )
+    expect(buildContext(EVAL_CONTEXT)).not.toContain('Their watch records')
   })
 })
 

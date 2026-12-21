@@ -118,17 +118,17 @@ context block: who the person is, their targets, their memories, and the
 log for today and the seven days before it, with ids. Claude replies by
 calling tools:
 
-| Tool                                       | What it does                         |
-| ------------------------------------------ | ------------------------------------ |
-| `log_food`, `update_entry`, `delete_entry` | keep the food log, up to 7 days back |
-| `log_workout`, `delete_workout`            | keep the training log                |
-| `log_weight`                               | store a weigh-in, one per day        |
-| `set_targets`, `set_goal`                  | change the daily targets             |
-| `set_life_stage`                           | record pregnancy and what follows it |
-| `remember`, `forget`                       | keep durable facts about the person  |
-| `add_plan`, `remove_plan`, `complete_plan` | keep the plan, up to 14 days ahead   |
-| `add_routine`, `remove_routine`            | make a plan repeat every week        |
-| `add_event`, `remove_event`                | keep the events being trained for    |
+| Tool                                              | What it does                         |
+| ------------------------------------------------- | ------------------------------------ |
+| `log_food`, `update_entry`, `delete_entry`        | keep the food log, up to 7 days back |
+| `log_workout`, `update_workout`, `delete_workout` | keep the training log                |
+| `log_weight`                                      | store a weigh-in, one per day        |
+| `set_targets`, `set_goal`                         | change the daily targets             |
+| `set_life_stage`                                  | record pregnancy and what follows it |
+| `remember`, `forget`                              | keep durable facts about the person  |
+| `add_plan`, `remove_plan`, `complete_plan`        | keep the plan, up to 14 days ahead   |
+| `add_routine`, `remove_routine`                   | make a plan repeat every week        |
+| `add_event`, `remove_event`                       | keep the events being trained for    |
 
 The prompt and tool definitions are in `convex/lib/coach.ts`.
 
@@ -211,15 +211,21 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   both models. Run `npx convex run account:usage` for tokens and cost per
   person per day. The prices are in `convex/lib/cost.ts` and need checking
   against Anthropic's list.
-- `npx convex run evals:run '{"trials":1}'` plays 118 fixed messages
+- `npx convex run evals:run '{"trials":1}'` plays 126 fixed messages
   (`convex/lib/evalCases.ts`), six of them photos, routed the way the app
   routes them. It reports what passed, how many went to the right model,
   the cost and the time taken. Add `"model"` to run every case on one
   model, and `"only":["food-"]` to run some of them. It writes nothing to
-  the database and costs real money: about $0.30 routed for one trial,
+  the database and costs real money: about $0.80 routed for one trial,
   which takes two minutes. Three trials of every case failed in one call
   on 16 December, probably on a time limit, so run three trials with
   `"only"` on part of the cases.
+- Measured on 21 December 2026 after the watch rule and `update_workout`,
+  one trial of all 126 cases: 124 passed, 89 of 91 graded messages went
+  to the right model and 13 of 13 health messages reached the full model,
+  for $0.79. `life-drinks-no-lecture` and `second-shake-is-new` failed
+  and passed three of three on a rerun. Over three trials, the `watch-`
+  cases, `plan-done`, `plan-swapped` and `real-set-report` passed 3 of 3.
 - The `real-` cases come from a week of one person's own messages to
   another coach bot: gym set reports, dictation, maybes, corrections and
   standing preferences. A case can change the fixed context through its
@@ -414,6 +420,19 @@ opens and on each return to the foreground.
   session with one from Apple Health when the lengths are within 15
   minutes, or when the logged one has no length. This is a guess. Two
   different sessions of the same length on one day count as one.
+- A session finished in gym mode is marked `gym`. The watch's strength
+  workout that day measures it, whichever arrives first and however far
+  the lengths differ: the session keeps the exercises as its name and
+  takes the watch's minutes and energy (`convex/lib/watchSession.ts`). A
+  run or ride the same day stays a workout of its own. Garmin activities
+  join the same way.
+- With Apple Health connected, or Garmin sharing activities, gym mode
+  shows no clock and the coach is told the watch records workouts, so it
+  saves the sets and logs no session. The app still logs the session
+  timed from the first tick to the last, so a day the watch stayed home
+  keeps an estimate. The coach corrects its length with `update_workout`,
+  which changes it in place and keeps it a gym session. Without a watch,
+  gym mode shows the clock as before.
 - A day with a hand-entered weigh-in keeps it. Apple Health's is skipped.
 - The first sync after connecting sends 28 days (`health.backfill`). After
   that each sync sends today and yesterday.

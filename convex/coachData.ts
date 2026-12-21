@@ -36,6 +36,7 @@ import {
   tickPlannedTwin,
 } from './lib/plan'
 import { dayTargetOf, trainingOn } from './lib/dayEnergy'
+import { watchSource } from './lib/healthImport'
 import { refreshDay } from './lib/stats'
 import { saveLift } from './lib/lift'
 import { targetsProblem } from './lib/targets'
@@ -303,6 +304,11 @@ export const context = internalQuery({
         onGarmin: plan.garminWorkoutId !== undefined,
       })),
       garminWorkouts: garmin?.permissions.includes('WORKOUT_IMPORT') ?? false,
+      watch: watchSource({
+        appleHealth: profile.appleHealth,
+        garminActivities:
+          garmin?.permissions.includes('ACTIVITY_EXPORT') ?? false,
+      }),
       energyUnit: profile.energyUnit,
       region: profile.region,
       weightUnit: profile.weightUnit,
@@ -635,6 +641,30 @@ export const deleteLift = internalMutation({
     }
     await ctx.db.delete(lift._id)
     return 'Exercise removed.'
+  },
+})
+
+/**
+ * Gives a logged workout its real length and energy. Changing it in place
+ * keeps what deleting and logging again would lose: a session finished in
+ * gym mode stays one, so the watch's recording can still measure it.
+ */
+export const updateWorkout = internalMutation({
+  args: {
+    profileId: v.id('profiles'),
+    workoutId: v.string(),
+    minutes: v.number(),
+    energyKj: v.number(),
+  },
+  handler: async (ctx, { profileId, workoutId, minutes, energyKj }) => {
+    const id = ctx.db.normalizeId('workouts', workoutId)
+    const workout = id === null ? null : await ctx.db.get(id)
+    if (workout === null || workout.profileId !== profileId) {
+      return `No workout with id ${workoutId}.`
+    }
+    await ctx.db.patch(workout._id, { minutes, energyKj })
+    await refreshDay(ctx, profileId, workout.day)
+    return 'Workout updated.'
   },
 })
 

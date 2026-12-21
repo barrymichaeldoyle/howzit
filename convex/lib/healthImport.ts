@@ -137,3 +137,18 @@ export function suggestActivity(recent: {
   }
   return 'sedentary'
 }
+
+/**
+ * Where the person's watch records their workouts, when it does: Apple
+ * Health, or Garmin when it shares activities. Their own sessions then
+ * arrive with a measured time and energy, so the app only keeps the sets.
+ */
+export function watchSource(state: {
+  appleHealth: boolean | undefined
+  garminActivities: boolean
+}): 'Apple Health' | 'Garmin' | null {
+  if (state.appleHealth === true) {
+    return 'Apple Health'
+  }
+  return state.garminActivities ? 'Garmin' : null
+}

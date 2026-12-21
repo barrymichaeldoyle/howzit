@@ -3,7 +3,9 @@ import { useEffect } from 'react'
 import { AppState } from 'react-native'
 import { api } from '@/convex/_generated/api'
 import { localDay, shiftDay } from '@/convex/lib/day'
-import { BACKFILL_DAYS } from '@/convex/lib/healthImport'
+import { BACKFILL_DAYS, watchSource } from '@/convex/lib/healthImport'
+import { useGarminStatus } from '@/hooks/use-garmin'
+import { useProfile } from '@/hooks/use-profile'
 import {
   askForHealth,
   healthAvailable,
@@ -95,4 +97,20 @@ export function useHealthSync(connected: boolean, backfilled: boolean) {
     })
     return () => subscription.remove()
   }, [connected, backfilled, sync, backfill])
+}
+
+/**
+ * Whether the person's watch records their workouts, through Apple Health
+ * or Garmin. Gym mode then keeps only the sets, and the watch's own
+ * workout brings the time and energy. False while loading.
+ */
+export function useWatchRecords(): boolean {
+  const profile = useProfile()
+  const garmin = useGarminStatus()
+  return (
+    watchSource({
+      appleHealth: profile?.appleHealth,
+      garminActivities: garmin?.connected === true && garmin.sharesActivities,
+    }) !== null
+  )
 }

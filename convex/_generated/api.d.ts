@@ -80,6 +80,7 @@ import type * as lib_targets from "../lib/targets.js";
 import type * as lib_tokens from "../lib/tokens.js";
 import type * as lib_tracking from "../lib/tracking.js";
 import type * as lib_voice from "../lib/voice.js";
+import type * as lib_watchSession from "../lib/watchSession.js";
 import type * as lib_water from "../lib/water.js";
 import type * as lib_weight from "../lib/weight.js";
 import type * as lib_widgetPush from "../lib/widgetPush.js";
@@ -179,6 +180,7 @@ declare const fullApi: ApiFromModules<{
   "lib/tokens": typeof lib_tokens;
   "lib/tracking": typeof lib_tracking;
   "lib/voice": typeof lib_voice;
+  "lib/watchSession": typeof lib_watchSession;
   "lib/water": typeof lib_water;
   "lib/weight": typeof lib_weight;
   "lib/widgetPush": typeof lib_widgetPush;

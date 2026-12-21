@@ -22,6 +22,7 @@ import {
   parseDayInput,
   parseWeightInput,
   parseTopic,
+  parseWorkoutChange,
   parseWorkoutInput,
   pastReply,
   sentOn,
@@ -177,6 +178,11 @@ export async function runTool(
         profileId,
         ...reply,
         ...parseWorkoutInput(input, today),
+      })
+    case 'update_workout':
+      return await ctx.runMutation(internal.coachData.updateWorkout, {
+        profileId,
+        ...parseWorkoutChange(input),
       })
     case 'delete_workout':
       return await ctx.runMutation(internal.coachData.deleteWorkout, {

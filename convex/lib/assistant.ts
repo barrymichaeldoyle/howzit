@@ -24,6 +24,7 @@ export const ASSISTANT_TOOLS = {
   update_entry: { title: 'Correct a food entry', kind: 'write' },
   delete_entry: { title: 'Delete a food entry', kind: 'delete' },
   log_workout: { title: 'Log a workout', kind: 'write' },
+  update_workout: { title: 'Correct a workout', kind: 'write' },
   delete_workout: { title: 'Delete a workout', kind: 'delete' },
   log_lift: { title: 'Record an exercise', kind: 'write' },
   delete_lift: { title: 'Delete an exercise', kind: 'delete' },

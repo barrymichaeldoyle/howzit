@@ -1,5 +1,6 @@
 import { convexTest } from 'convex-test'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Id } from './_generated/dataModel'
 import { api, internal } from './_generated/api'
 import schema from './schema'
 import { modules } from './test.setup'
@@ -216,6 +217,89 @@ describe('health.sync, more than one session in a day', () => {
       workouts: [first, second],
     })
     expect(await workoutsOn(t)).toHaveLength(2)
+  })
+})
+
+describe('health.sync, a session also ticked off in gym mode', () => {
+  const days = [{ day: today }]
+  const lifting = {
+    id: 'HK-LIFT-1',
+    day: today,
+    description: 'Strength training',
+    minutes: 72,
+    energyKj: 1900,
+  }
+  const finish = {
+    today,
+    minutes: 40,
+    exercises: ['Bench press', 'Squat'],
+  }
+
+  it('measures the gym session when the watch workout arrives after', async () => {
+    const { t, asBarry } = await setUp()
+    await asBarry.mutation(api.lifts.finishFree, finish)
+    await asBarry.mutation(api.health.sync, { days, workouts: [lifting] })
+    expect(await workoutsOn(t)).toMatchObject([
+      {
+        description: 'Gym: Bench press, Squat',
+        minutes: 72,
+        energyKj: 1900,
+        fromHealth: true,
+        gym: true,
+      },
+    ])
+  })
+
+  it('names the watch workout when the gym session finishes after', async () => {
+    const { t, asBarry } = await setUp()
+    await asBarry.mutation(api.health.sync, { days, workouts: [lifting] })
+    await asBarry.mutation(api.lifts.finishFree, finish)
+    expect(await workoutsOn(t)).toMatchObject([
+      {
+        description: 'Gym: Bench press, Squat',
+        minutes: 72,
+        energyKj: 1900,
+        fromHealth: true,
+        gym: true,
+      },
+    ])
+  })
+
+  it('leaves a run from the same day as its own workout', async () => {
+    const { t, asBarry } = await setUp()
+    await asBarry.mutation(api.lifts.finishFree, finish)
+    await asBarry.mutation(api.health.sync, {
+      days,
+      workouts: [{ ...run, id: 'HK-RUN-9', day: today }],
+    })
+    const stored = await workoutsOn(t)
+    expect(stored).toHaveLength(2)
+    expect(stored.find((one) => one.gym === true)?.minutes).toBe(40)
+  })
+
+  it('ticks a planned session off on the watch workout already in', async () => {
+    const { t, asBarry, profileId } = await setUp()
+    const added = await t.mutation(internal.coachData.addPlan, {
+      profileId,
+      day: today,
+      kind: 'workout',
+      title: 'Gym, legs',
+      details: '1. Leg press: 4 x 8 at 60 kg',
+      minutes: 60,
+      energyKj: 1200,
+      proteinG: 0,
+    })
+    const planId = added.replace(/^.*id /, '').replace('.', '') as Id<'plans'>
+    await asBarry.mutation(api.health.sync, { days, workouts: [lifting] })
+    await asBarry.mutation(api.lifts.finishSession, {
+      today,
+      planId,
+      minutes: 40,
+    })
+    expect((await asBarry.query(api.plans.get, { planId }))?.done).toBe(true)
+    expect(await workoutsOn(t)).toMatchObject([
+      { description: 'Gym, legs', minutes: 72, energyKj: 1900, gym: true },
+    ])
   })
 })
 

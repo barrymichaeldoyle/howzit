@@ -124,3 +124,58 @@ describe('coachData.logLift', () => {
     expect(lift).not.toHaveProperty('setWeightsKg')
   })
 })
+
+describe('coachData.updateWorkout', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-15T10:00:00Z'))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('gives a gym session its real length and keeps it a gym session', async () => {
+    const { t, asBarry } = await setUp()
+    await asBarry.mutation(api.lifts.finishFree, {
+      today,
+      minutes: 35,
+      exercises: ['Squat'],
+    })
+    const [workout] = await t.run((ctx) => ctx.db.query('workouts').collect())
+    if (workout === undefined) {
+      throw new Error('no workout')
+    }
+    expect(
+      await t.mutation(internal.coachData.updateWorkout, {
+        profileId: workout.profileId,
+        workoutId: workout._id,
+        minutes: 70,
+        energyKj: 1500,
+      }),
+    ).toBe('Workout updated.')
+    expect(
+      await t.run((ctx) => ctx.db.query('workouts').collect()),
+    ).toMatchObject([{ minutes: 70, energyKj: 1500, gym: true }])
+  })
+
+  it('leaves someone else’s workout alone', async () => {
+    const { t, asBarry } = await setUp()
+    await asBarry.mutation(api.lifts.finishFree, {
+      today,
+      minutes: 35,
+      exercises: ['Squat'],
+    })
+    const [workout] = await t.run((ctx) => ctx.db.query('workouts').collect())
+    const other = await t
+      .withIdentity({ tokenIdentifier: 'https://clerk.test|someone' })
+      .mutation(api.profiles.ensure, {})
+    expect(
+      await t.mutation(internal.coachData.updateWorkout, {
+        profileId: other,
+        workoutId: workout?._id ?? '',
+        minutes: 70,
+        energyKj: 1500,
+      }),
+    ).toContain('No workout')
+  })
+})

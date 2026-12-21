@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { Icon } from '@/components/icon'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
+import { useWatchRecords } from '@/hooks/use-health'
 import { useActiveWorkout } from '@/hooks/use-lifts'
 import { useTheme } from '@/hooks/use-theme'
 import { sessionMinutes } from '@/lib/gym'
@@ -15,6 +16,8 @@ import { sessionMinutes } from '@/lib/gym'
 export function ActiveWorkout() {
   const theme = useTheme()
   const active = useActiveWorkout()
+  // Their watch times the session, so the bar does not.
+  const watched = useWatchRecords()
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000)
@@ -32,10 +35,11 @@ export function ActiveWorkout() {
   const next = active.allDone
     ? 'every set done, tap to finish'
     : 'back to your sets'
+  const detail = watched ? next : `${length} · ${next}`
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${active.title}, ${length}, ${next}`}
+      accessibilityLabel={`${active.title}, ${detail.replace(' · ', ', ')}`}
       onPress={() =>
         router.push({
           pathname: '/gym',
@@ -53,7 +57,7 @@ export function ActiveWorkout() {
           {active.title}
         </ThemedText>
         <ThemedText type="small" style={{ color: theme.background }}>
-          {`${length} · ${next}`}
+          {detail}
         </ThemedText>
       </View>
       <Icon name="forward" color={theme.background} size={16} />

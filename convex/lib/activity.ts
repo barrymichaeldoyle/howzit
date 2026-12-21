@@ -6,6 +6,7 @@ const LABELS: Record<string, string> = {
   update_entry: 'Correcting an entry',
   delete_entry: 'Removing an entry',
   log_workout: 'Logging training',
+  update_workout: 'Correcting a session',
   delete_workout: 'Removing a session',
   log_lift: 'Logging lifts',
   delete_lift: 'Removing a lift',

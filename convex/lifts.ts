@@ -7,6 +7,7 @@ import { cardioMet, sessionEnergyKj, strengthEnergyKj } from './lib/gymEnergy'
 import { MAX_LIFTS_PER_DAY, saveLift } from './lib/lift'
 import { completePlan } from './lib/plan'
 import { refreshDay } from './lib/stats'
+import { watchTwin } from './lib/watchSession'
 
 // Enough for a couple of years of three sessions a week, about six
 // exercises each, while staying one cheap read.
@@ -246,17 +247,44 @@ export const finishFree = mutation({
       names.length === 0
         ? 'Gym session'
         : `Gym: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`
-    await ctx.db.insert('workouts', {
-      profileId: profile._id,
-      day: args.today,
-      description: description.slice(0, 200),
-      minutes,
-      energyKj: strengthEnergyKj(minutes, profile.weightKg),
-    })
+    const watched = await watchedSession(ctx, profile._id, args.today)
+    if (watched !== undefined) {
+      // The watch already has this session, measured. It takes the
+      // exercises as its name and keeps its own time and energy.
+      await ctx.db.patch(watched._id, {
+        description: description.slice(0, 200),
+        gym: true,
+      })
+    } else {
+      // Until a watch's recording of it arrives, if one does.
+      await ctx.db.insert('workouts', {
+        profileId: profile._id,
+        day: args.today,
+        description: description.slice(0, 200),
+        minutes,
+        energyKj: strengthEnergyKj(minutes, profile.weightKg),
+        gym: true,
+      })
+    }
     await refreshDay(ctx, profile._id, args.today)
     return null
   },
 })
+
+/** The watch's strength workout on the day that no gym session claimed. */
+async function watchedSession(
+  ctx: MutationCtx,
+  profileId: Id<'profiles'>,
+  day: string,
+): Promise<Doc<'workouts'> | undefined> {
+  const logged = await ctx.db
+    .query('workouts')
+    .withIndex('by_profile_and_day', (q) =>
+      q.eq('profileId', profileId).eq('day', day),
+    )
+    .take(50)
+  return watchTwin(logged)
+}
 
 /**
  * Finishes a planned session from the gym screen: the plan is ticked off
@@ -304,19 +332,36 @@ export const finishSession = mutation({
       }
       await saveLift(ctx, profile._id, args.today, { ...lift, exercise })
     }
-    if (plan.doneAt === undefined) {
+    // Looked for even when the plan is done: the watch's workout ticks off
+    // its planned twin when it arrives first.
+    const watched = await watchedSession(ctx, profile._id, args.today)
+    if (watched !== undefined) {
+      // The watch already has this session, measured, so the plan is
+      // ticked off and the watch's workout takes its name.
+      if (plan.doneAt === undefined) {
+        await completePlan(ctx, { ...plan, day: args.today }, false)
+      }
+      await ctx.db.patch(watched._id, { description: plan.title, gym: true })
+      await refreshDay(ctx, profile._id, args.today)
+      if (plan.day !== args.today) {
+        await refreshDay(ctx, profile._id, plan.day)
+      }
+    } else if (plan.doneAt === undefined) {
       const logged = await completePlan(ctx, { ...plan, day: args.today }, true)
       const minutes = Math.min(
         Math.max(Math.round(args.minutes), 0),
         MAX_SESSION_MINUTES,
       )
-      if (logged?.kind === 'workout' && minutes > 0) {
+      if (logged?.kind === 'workout') {
         // Energy scales with the time it really took.
         const energyKj =
-          plan.minutes > 0
+          minutes > 0 && plan.minutes > 0
             ? (plan.energyKj * minutes) / plan.minutes
             : plan.energyKj
-        await ctx.db.patch(logged.id, { minutes, energyKj })
+        await ctx.db.patch(logged.id, {
+          ...(minutes > 0 ? { minutes, energyKj } : {}),
+          gym: true,
+        })
         await refreshDay(ctx, profile._id, args.today)
       }
       if (plan.day !== args.today) {
