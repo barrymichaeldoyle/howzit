@@ -115,6 +115,7 @@ export const sweep = internalMutation({
       await ctx.scheduler.runAfter(0, internal.push.send, {
         token: phone.token,
         ...nudgeCopy(profile.name, daysAway(input)),
+        open: 'coach',
       })
     }
     if (!page.isDone) {
@@ -150,7 +151,8 @@ export const send = internalAction({
     token: v.string(),
     title: v.string(),
     body: v.string(),
-    // The screen a tap opens. Only `coach` for now.
+    // The tab a tap opens, read by `useNotificationTaps`. Only `coach` is
+    // pushed for now. The app also knows `today`, `progress` and `profile`.
     open: v.optional(v.literal('coach')),
   },
   handler: async (ctx, { token, title, body, open }) => {

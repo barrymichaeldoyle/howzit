@@ -18,7 +18,7 @@ const input = (over: Partial<ReminderInput> = {}): ReminderInput => ({
 const recap = (loggedThisWeek: boolean) =>
   planReminders(
     input({ reminders: { ...none, log: true }, loggedThisWeek }),
-  ).filter((reminder) => reminder.title === 'Your week in numbers')
+  ).filter((reminder) => reminder.open === 'progress')
 
 describe('planReminders', () => {
   it('queues nothing when everything is off', () => {
@@ -69,8 +69,9 @@ describe('planReminders', () => {
     expect(queue).toEqual([
       {
         at: at('2026-12-12', '07:00'),
-        title: 'On the plan',
+        title: 'On the plan today',
         body: 'Gym, Lunch, Dinner and 1 more',
+        open: 'today',
       },
     ])
   })
@@ -106,5 +107,25 @@ describe('planReminders', () => {
     expect(recap(true).map((reminder) => reminder.at)).toEqual([
       at('2026-12-14', '08:00'),
     ])
+  })
+
+  it('opens the tab each reminder is about', () => {
+    const queue = planReminders(
+      input({
+        reminders: all,
+        loggedThisWeek: true,
+        plans: [{ day: '2026-12-12', titles: ['Run'] }],
+        lastWeighIn: '2026-12-05',
+      }),
+    )
+    const opens = Object.fromEntries(
+      queue.map((reminder) => [reminder.title, reminder.open]),
+    )
+    expect(opens).toEqual({
+      'What did you eat today?': 'coach',
+      'On the plan today': 'today',
+      'Time for a weigh-in': 'coach',
+      'Last week, added up': 'progress',
+    })
   })
 })

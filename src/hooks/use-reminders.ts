@@ -12,7 +12,11 @@ import { useGame } from '@/hooks/use-game'
 import { usePlans } from '@/hooks/use-plans'
 import { useProfile } from '@/hooks/use-profile'
 import { useToday } from '@/hooks/use-today'
-import { planReminders, type ReminderInput } from '@/lib/reminders'
+import {
+  type NotificationTarget,
+  planReminders,
+  type ReminderInput,
+} from '@/lib/reminders'
 
 const CHANNEL = 'reminders'
 
@@ -32,12 +36,27 @@ export const NO_REMINDERS: Reminders = {
 // Whether the coach chat is on screen, kept by `useCoachOnScreen`.
 let coachOnScreen = false
 
+// Where a tap on each kind of notification lands. Every notification the
+// app sends, local or pushed, carries one of these in `data.open`.
+const ROUTES = {
+  today: '/',
+  coach: '/coach',
+  progress: '/progress',
+  profile: '/profile',
+} as const satisfies Record<NotificationTarget, string>
+
+function isTarget(value: unknown): value is NotificationTarget {
+  return typeof value === 'string' && Object.hasOwn(ROUTES, value)
+}
+
 // A reminder that fires while the app is open still shows as a banner. A
-// "coach replied" push does not when the reply is already in front of them.
+// pushed coach message does not when the chat is already in front of them.
 Notifications.setNotificationHandler({
   handleNotification: async (notification) => {
-    const hide =
-      notification.request.content.data?.['open'] === 'coach' && coachOnScreen
+    const { trigger, content } = notification.request
+    const pushed =
+      trigger !== null && 'type' in trigger && trigger.type === 'push'
+    const hide = pushed && content.data?.['open'] === 'coach' && coachOnScreen
     return {
       shouldShowBanner: !hide,
       shouldShowList: !hide,
@@ -57,15 +76,15 @@ export function useCoachOnScreen() {
   })
 }
 
-/** A tap on a "coach replied" push opens the chat. */
+/** A tap on a notification opens the tab it is about. */
 export function useNotificationTaps() {
   const router = useRouter()
   const response = Notifications.useLastNotificationResponse()
   const open = response?.notification.request.content.data?.['open']
   const id = response?.notification.request.identifier
   useEffect(() => {
-    if (open === 'coach' && id !== undefined) {
-      router.navigate('/coach')
+    if (isTarget(open) && id !== undefined) {
+      router.navigate(ROUTES[open])
       void Notifications.clearLastNotificationResponseAsync()
     }
   }, [open, id, router])
@@ -104,6 +123,8 @@ export async function sendTestReminder(): Promise<boolean> {
     content: {
       title: 'Reminders are working',
       body: 'This is how a nudge from Howzit looks.',
+      // Back to the settings it was sent from.
+      data: { open: 'profile' satisfies NotificationTarget },
     },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
@@ -129,7 +150,11 @@ async function reschedule(queue: ReturnType<typeof planReminders>) {
   await Promise.all(
     queue.map((reminder) =>
       Notifications.scheduleNotificationAsync({
-        content: { title: reminder.title, body: reminder.body },
+        content: {
+          title: reminder.title,
+          body: reminder.body,
+          data: { open: reminder.open },
+        },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DATE,
           date: reminder.at,
