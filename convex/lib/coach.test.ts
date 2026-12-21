@@ -9,6 +9,7 @@ import {
   parseEntryInput as parseEntry,
   parseEventInput,
   parseFoodInput,
+  parseGymInput,
   parseGoal,
   parseTargetsInput,
   parseReplaces,
@@ -134,6 +135,42 @@ describe('the day of an entry', () => {
     expect(() => parseEntryInput({ ...shake, day: '2026-02-30' })).toThrow(
       'YYYY-MM-DD',
     )
+  })
+})
+
+describe('parseGymInput', () => {
+  const gym = {
+    name: 'Home',
+    unit: 'kg',
+    dumbbell_weights: [7.5, 5, 0],
+    bar: 0,
+    plates: [],
+    machine_step: 5,
+    kettlebells: [],
+    make_current: true,
+  }
+
+  it('keeps what is there and drops what is not', () => {
+    expect(parseGymInput(gym)).toEqual({
+      name: 'Home',
+      unit: 'kg',
+      dumbbellsKg: [5, 7.5],
+      machineStepKg: 5,
+      makeCurrent: true,
+    })
+  })
+
+  it('takes a pound gym in pounds and stores kilograms', () => {
+    const parsed = parseGymInput({ ...gym, unit: 'lb', dumbbell_weights: [25] })
+    expect(parsed.dumbbellsKg?.[0]).toBeCloseTo(11.3398)
+  })
+
+  it('turns down a weight no gym has', () => {
+    expect(() => parseGymInput({ ...gym, dumbbell_weights: [5, 500] })).toThrow(
+      /dumbbells/,
+    )
+    expect(() => parseGymInput({ ...gym, unit: 'stone' })).toThrow(/unit/)
+    expect(() => parseGymInput({ ...gym, bar: 60 })).toThrow(/bar/)
   })
 })
 
@@ -290,6 +327,47 @@ describe('buildContext', () => {
     health: [],
     daysLogged: { total: 0, thisWeek: 0 },
   }
+
+  it('lists the gyms and the weights there for next time', () => {
+    const text = buildContext({
+      ...empty,
+      gyms: [
+        { name: 'Home', unit: 'kg', dumbbellsKg: [5, 7.5], current: true },
+        { name: 'Hotel', unit: 'lb', current: false },
+      ],
+      lifts: [
+        {
+          id: 'l1',
+          day: '2026-12-01',
+          exercise: 'Concentration curl',
+          weightKg: 5,
+          reps: [12, 12, 12],
+        },
+      ],
+    })
+    expect(text).toContain('- Home (where they train now): dumbbells 5, 7.5 kg')
+    expect(text).toContain('- Hotel: nothing saved')
+    expect(text).toContain(
+      'Concentration curl: 5 kg, 12/12/12. Next at Home: 5 or 7.5 kg',
+    )
+  })
+
+  it('says nothing of gyms when none are saved', () => {
+    const text = buildContext({
+      ...empty,
+      lifts: [
+        {
+          id: 'l1',
+          day: '2026-12-01',
+          exercise: 'Concentration curl',
+          weightKg: 5,
+          reps: [12],
+        },
+      ],
+    })
+    expect(text).not.toContain('Gyms')
+    expect(text).not.toContain('Next at')
+  })
 
   it('asks for pounds only when the person weighs in pounds', () => {
     expect(buildContext(empty)).not.toContain('Preferred weight unit')
@@ -717,9 +795,12 @@ describe('TOOLS', () => {
       'report_gap',
       // Over the grammar limit as strict. parseFoodInput checks its figures.
       'save_food',
+      // Over the limit too. parseGymInput checks every weight.
+      'save_gym',
       'send_to_garmin',
       // Over the limit once entries took a time. parseEntryInput checks it.
       'update_entry',
+      'use_gym',
     ])
   })
 })

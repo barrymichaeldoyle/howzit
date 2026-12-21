@@ -129,6 +129,7 @@ calling tools:
 | `add_plan`, `remove_plan`, `complete_plan`        | keep the plan, up to 14 days ahead   |
 | `add_routine`, `remove_routine`                   | make a plan repeat every week        |
 | `add_event`, `remove_event`                       | keep the events being trained for    |
+| `save_gym`, `use_gym`                             | keep each gym's weights, pick one    |
 
 The prompt and tool definitions are in `convex/lib/coach.ts`.
 
@@ -144,8 +145,8 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   care, such as cholesterol. Entries logged before 13 December 2026, and
   planned meals ticked off, have no figures and count as unknown.
 - The API limits how large the strict tool schemas may be together, and
-  the coach's tools are past it. Tools that take only an id, and
-  `log_lift`, are not strict. `parse*` in `convex/lib/coach.ts` checks
+  the coach's tools are past it. Tools that take only an id, `log_lift`,
+  `save_food`, `update_entry`, `save_gym` and `use_gym` are not strict. `parse*` in `convex/lib/coach.ts` checks
   every call either way.
 - The quick model can hand over only on its first request, before it has
   saved anything. After that the full model would log the same food twice.
@@ -222,7 +223,7 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   both models. Run `npx convex run account:usage` for tokens and cost per
   person per day. The prices are in `convex/lib/cost.ts` and need checking
   against Anthropic's list.
-- `npx convex run evals:run '{"trials":1}'` plays 128 fixed messages
+- `npx convex run evals:run '{"trials":1}'` plays 133 fixed messages
   (`convex/lib/evalCases.ts`), six of them photos, routed the way the app
   routes them. It reports what passed, how many went to the right model,
   the cost and the time taken. Add `"model"` to run every case on one
@@ -543,6 +544,37 @@ set. Logging the same exercise again that day replaces it. The coach sees
 today's exercises and the last earlier session of each one from the past
 six weeks, so it can say how today compares and what weight to start at.
 Dumbbell weights are per dumbbell.
+
+## Gym equipment
+
+A person can save the gyms they train at and the weights each has, so the
+coach only suggests weights they can pick up. The coach saves them from
+chat with `save_gym` ("my gym has dumbbells 2.5 to 30 kg") and switches
+with `use_gym` ("at the hotel gym today"). Profile, Gym equipment shows
+and edits them.
+
+- A gym (`gyms` table) has a name, the unit its weights are labelled in,
+  and any of: dumbbell weights, a bar, plate sizes (taken to come in
+  pairs), the machines' stack step and kettlebell weights. Weights are
+  kilograms, unrounded, so a 25 lb dumbbell reads back as 25 lb.
+  `profiles.gymId` is the one they train at now. There is one at a time.
+- `save_gym` takes its weights in the gym's own unit, the one tool that
+  does not take kilograms.
+- The pure logic is in `convex/lib/equipment.ts`: what an exercise is
+  loaded with (`implementOf`, from the words in its name and then
+  `implement` in the exercise library), the loads a gym has (`loadsFor`)
+  and the nearest one to a target (`snapLoad`). Equipment that is not
+  saved changes nothing.
+- The coach's context lists every gym in one line each, and each "Last
+  time" line ends with the weights for next time at the current gym, such
+  as "Next at Home: 5 or 7.5 kg". Code works these out, not the model.
+- `add_plan` and `add_routine` keep the details as written. When a weight
+  in them is one the current gym lacks, the tool's answer names it and
+  the options either side, so the coach corrects the plan itself.
+- Gym mode starts a planned weight the gym lacks at the nearest one it
+  has, on the phone and the watch, and the phone says so on the exercise.
+- Left for later: a gym per session, gyms by location, plates per side,
+  and the watch's weight steps following the gym's weights.
 
 ## The gym session on the watch
 

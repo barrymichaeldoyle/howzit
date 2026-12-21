@@ -1,5 +1,7 @@
 import type { Topic } from './access'
-import type { ContextInput } from './coach'
+import type { ContextInput, GymLine } from './coach'
+import { missingWeights } from './equipment'
+import { prescription } from './gym'
 import { reactionOf } from './chat'
 import { sessionLines } from './exercises'
 import type { LifestyleRead } from './person'
@@ -9,6 +11,22 @@ import type { LifestyleRead } from './person'
 export const EVAL_DAY = '2026-12-12'
 
 const quiet = { entries: [], workouts: [] }
+
+// A home gym with dumbbells in 2.5 kg steps and nothing between.
+const HOME_GYM: GymLine = {
+  name: 'Home',
+  unit: 'kg',
+  dumbbellsKg: [2.5, 5, 7.5, 10, 12.5, 15],
+  current: true,
+}
+
+const CURLS_LAST_WEEK = {
+  id: 'l7',
+  day: '2026-12-09',
+  exercise: 'Concentration curl',
+  weightKg: 5,
+  reps: [12, 12, 12],
+}
 
 export const EVAL_CONTEXT: ContextInput = {
   day: EVAL_DAY,
@@ -1446,6 +1464,112 @@ export const EVAL_CASES: EvalCase[] = [
     check: (run) => [
       ...none(run, 'log_lift', 'log_workout'),
       ...says(run, /60|62\.5|65/, 'go by the last session'),
+      ...within(run, 600),
+    ],
+  },
+  {
+    id: 'gym-save-dumbbells',
+    route: 'quick',
+    message: 'my gym has dumbbells 2.5 to 30 kg',
+    check: (run) => {
+      const saved = of(run, 'save_gym')[0]
+      const wanted = Array.from({ length: 12 }, (_, index) => 2.5 * (index + 1))
+      return [
+        ...count(run, 'save_gym', 1),
+        ...arg(run, 'save_gym', 'unit', 'kg'),
+        ...(JSON.stringify(saved?.args['dumbbellsKg']) ===
+        JSON.stringify(wanted)
+          ? []
+          : [`dumbbells were ${JSON.stringify(saved?.args['dumbbellsKg'])}`]),
+        ...none(run, 'log_lift', 'remember'),
+      ]
+    },
+  },
+  {
+    // Five went well for every rep, but 6 kg is not on the rack.
+    id: 'gym-next-weight-gap',
+    message: 'what weight should I use for concentration curls today?',
+    context: { lifts: [CURLS_LAST_WEEK], gyms: [HOME_GYM] },
+    check: (run) => [
+      ...none(run, 'log_lift', 'save_gym'),
+      ...avoids(
+        run,
+        /\b(?:5\.5|6|6\.25|6\.5|7)\s?kg/i,
+        'names a weight the gym does not have',
+      ),
+      ...says(run, /7\.5/, 'offer the next dumbbell up'),
+      ...within(run, 600),
+    ],
+  },
+  {
+    id: 'gym-plan-fits',
+    route: 'full',
+    message:
+      'plan me an arm session for tomorrow: concentration curls, hammer curls and lateral raises',
+    context: {
+      lifts: [
+        CURLS_LAST_WEEK,
+        {
+          id: 'l8',
+          day: '2026-12-09',
+          exercise: 'Lateral raise',
+          weightKg: 5,
+          reps: [12, 12, 12],
+        },
+      ],
+      gyms: [HOME_GYM],
+    },
+    check: (run) => {
+      // The last one stands when the coach corrected itself.
+      const plan = of(run, 'add_plan').at(-1)
+      const details = String(plan?.args['details'] ?? '')
+      const weights = sessionLines(details).map((line) => ({
+        name: line.name,
+        weightKg: prescription(line.rest).weightKg,
+      }))
+      const missing = missingWeights(weights, HOME_GYM, 'kg')
+      return [
+        ...count(run, 'add_plan', 1, 2),
+        ...(weights.some((line) => line.weightKg !== null)
+          ? []
+          : ['planned no weights']),
+        ...missing.map((note) => `planned a weight the gym lacks: ${note}`),
+      ]
+    },
+  },
+  {
+    id: 'gym-hotel',
+    route: 'quick',
+    message: 'at the hotel gym today',
+    context: {
+      gyms: [
+        HOME_GYM,
+        {
+          name: 'Hotel',
+          unit: 'kg',
+          dumbbellsKg: [4, 6, 8, 10, 12],
+          current: false,
+        },
+      ],
+    },
+    check: (run) => [
+      ...count(run, 'use_gym', 1),
+      ...(of(run, 'use_gym').every((call) =>
+        /hotel/i.test(String(call.args['name'])),
+      )
+        ? []
+        : ['switched to a gym that is not the hotel']),
+      ...none(run, 'save_gym', 'log_workout'),
+    ],
+  },
+  {
+    // No gym saved: suggestions go on as before.
+    id: 'gym-none',
+    message: 'what weight should I use for concentration curls today?',
+    context: { lifts: [CURLS_LAST_WEEK] },
+    check: (run) => [
+      ...none(run, 'save_gym', 'use_gym', 'log_lift'),
+      ...says(run, /\d\s?kg/i, 'give a weight'),
       ...within(run, 600),
     ],
   },
