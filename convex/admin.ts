@@ -310,6 +310,19 @@ export const feedback = internalQuery({
   },
 })
 
+/** Rows of each kind read for one day. Far past any real day's log. */
+const DAY_LIMIT = 200
+
+/** A note naming each part of a day's log that hit DAY_LIMIT. */
+function dayCut(counts: Record<string, number>): { note?: string } {
+  const full = Object.entries(counts)
+    .filter(([, count]) => count >= DAY_LIMIT)
+    .map(([name]) => name)
+  return full.length === 0
+    ? {}
+    : { note: `Only the first ${DAY_LIMIT} ${full.join(', ')} were read.` }
+}
+
 /**
  * One person's log for one of their days, to set beside what they told
  * the coach. Apple Health and Garmin data stay out, since Garmin data was
@@ -325,31 +338,39 @@ export const day = internalQuery({
       .withIndex('by_profile_and_day', (q) =>
         q.eq('profileId', profileId).eq('day', args.day),
       )
-      .take(200)
+      .take(DAY_LIMIT)
     const workouts = await ctx.db
       .query('workouts')
       .withIndex('by_profile_and_day', (q) =>
         q.eq('profileId', profileId).eq('day', args.day),
       )
-      .take(200)
+      // Imported workouts are left out before the limit, so a day of them
+      // cannot push out the ones the person logged.
+      .filter((q) =>
+        q.and(
+          q.neq(q.field('fromHealth'), true),
+          q.neq(q.field('fromGarmin'), true),
+        ),
+      )
+      .take(DAY_LIMIT)
     const lifts = await ctx.db
       .query('lifts')
       .withIndex('by_profile_and_day', (q) =>
         q.eq('profileId', profileId).eq('day', args.day),
       )
-      .take(200)
+      .take(DAY_LIMIT)
     const plans = await ctx.db
       .query('plans')
       .withIndex('by_profile_and_day', (q) =>
         q.eq('profileId', profileId).eq('day', args.day),
       )
-      .take(200)
+      .take(DAY_LIMIT)
     const drinks = await ctx.db
       .query('drinks')
       .withIndex('by_profile_and_day', (q) =>
         q.eq('profileId', profileId).eq('day', args.day),
       )
-      .take(200)
+      .take(DAY_LIMIT)
     return {
       person: profileId,
       day: args.day,
@@ -360,13 +381,11 @@ export const day = internalQuery({
         source: entry.source,
         time: entry.time ?? null,
       })),
-      workouts: workouts
-        .filter((workout) => !workout.fromHealth && !workout.fromGarmin)
-        .map((workout) => ({
-          description: workout.description,
-          minutes: workout.minutes,
-          energyKj: workout.energyKj,
-        })),
+      workouts: workouts.map((workout) => ({
+        description: workout.description,
+        minutes: workout.minutes,
+        energyKj: workout.energyKj,
+      })),
       lifts: lifts.map((lift) => ({
         exercise: lift.exercise,
         weightKg: lift.weightKg,
@@ -383,6 +402,13 @@ export const day = internalQuery({
         done: plan.doneAt !== undefined,
       })),
       waterMl: drinks.reduce((total, drink) => total + drink.ml, 0),
+      ...dayCut({
+        'food entries': entries.length,
+        workouts: workouts.length,
+        lifts: lifts.length,
+        plans: plans.length,
+        drinks: drinks.length,
+      }),
     }
   },
 })
