@@ -134,6 +134,34 @@ describe('messages.send', () => {
     ])
   })
 
+  it('times a message when it was sent and a reply when it landed', async () => {
+    const t = convexTest(schema, modules)
+    const asBarry = t.withIdentity(barry)
+    const sentAt = Date.now()
+    await asBarry.mutation(api.messages.send, { text: 'Two eggs', ...at })
+    const pending = await asBarry.query(api.messages.list, {})
+    const replyId = pending[1]?._id
+    if (replyId === undefined) {
+      throw new Error('No reply')
+    }
+    vi.setSystemTime(sentAt + 40_000)
+    await t.mutation(internal.coachData.finish, {
+      replyId,
+      status: 'done',
+      text: 'Logged two eggs.',
+      inputTokens: 1,
+      outputTokens: 1,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      model: 'test',
+      localTime: at.localTime,
+    })
+
+    const messages = await asBarry.query(api.messages.list, {})
+    // `_creationTime` can carry a fraction of a millisecond.
+    expect(messages.map((m) => Math.round(m.at - sentAt))).toEqual([0, 40_000])
+  })
+
   it('rejects empty, overlong and malformed input', async () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)

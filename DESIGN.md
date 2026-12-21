@@ -566,6 +566,14 @@ highlighted note: a 12pt rounded accent wash with a sparkle, for the
 single next thing to do. No coloured stripe down one side: a stripe on a
 rounded panel reads as a template, so the wash carries it alone.
 
+Each bubble ends with its time in 12pt tabular figures, at the bottom
+right: `textSecondary` in the coach's, the bubble's own ink at 75% in the
+person's, where `textSecondary` would fall under 4.5:1 in dark mode. The
+time follows the phone's 12 or 24-hour setting. A reply still being
+written shows none. The first message of each day sits under a centred
+`small` heading in 600 weight and `textSecondary`: Today, Yesterday, the
+weekday within the last week, then a date such as "Mon 14 Dec".
+
 Cards under a reply put their items on a `backgroundElement` panel with
 hairlines between them, so several foods read as several. A food card with
 more than one item ends with what they come to together.

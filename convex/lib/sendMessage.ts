@@ -85,6 +85,7 @@ export async function sendMessage(
       await ctx.db.patch(awaited._id, {
         status: 'error',
         text: 'I could not reply just now. Please try again.',
+        finishedAt: Date.now(),
       })
     }
   }

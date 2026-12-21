@@ -43,6 +43,7 @@ export function useMessages() {
     ...outgoing.map((message): Message => ({
       _id: `outgoing-${message.id}` as Id<'messages'>,
       day: message.day,
+      at: message.at,
       role: 'user',
       text: message.text.trim(),
       status: 'pending',
@@ -84,6 +85,8 @@ export function useSendMessage() {
         {
           _id: `waiting-${list.length}` as Id<'messages'>,
           day: args.day,
+          // The phone's own clock at sending, read back from what it sent.
+          at: new Date(`${args.day}T${args.localTime}:00`).getTime(),
           role: 'user',
           text: args.text.trim(),
           status: 'pending',
@@ -130,10 +133,12 @@ export function useSendMessage() {
     // In the chat at once, while the photo goes up. By the time `send`
     // resolves, the list from the server has the message, so it does not
     // blink out and back.
+    const sentAt = new Date()
     const outgoingId = addOutgoing({
       text,
       uri: photo.uri,
-      day: localDay(new Date()),
+      day: localDay(sentAt),
+      at: sentAt.getTime(),
     })
     let messageId: Id<'messages'> | null = null
     try {

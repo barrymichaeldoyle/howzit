@@ -194,6 +194,10 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   phone with a badly wrong clock cannot log.
 - Replies stream. The action saves the words so far every 400 ms and the
   chat shows them as they arrive.
+- Each message in the chat shows its time, and a heading opens each day
+  (`src/lib/chat-time.ts`). A reply is timed from when it landed
+  (`finishedAt`), the person's message from when it was saved. Both are
+  read on the phone's clock and time zone, not from the stored `day`.
 - A turn makes at most 6 requests to Claude. The last one cannot call
   tools and is told so, so the coach reports what was saved and what was
   not.

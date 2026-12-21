@@ -24,6 +24,8 @@ import {
 import { useKeyboardVisible } from '@/hooks/use-keyboard-visible'
 import { useTheme } from '@/hooks/use-theme'
 import { useCoachOnScreen } from '@/hooks/use-reminders'
+import { useClock } from '@/hooks/use-today'
+import { headingAbove, messageTime } from '@/lib/chat-time'
 import { problemText } from '@/lib/problem'
 
 // A new message rises into place from the box below.
@@ -39,6 +41,20 @@ function arriving(message: { _id: string; role: string; status: string }) {
   return message.role === 'user'
     ? message._id.startsWith('waiting-') || message._id.startsWith('outgoing-')
     : message.status === 'pending'
+}
+
+/** The line that opens a new day in the chat. */
+function DayHeading({ label }: { label: string }) {
+  return (
+    <ThemedText
+      type="small"
+      themeColor="textSecondary"
+      accessibilityRole="header"
+      style={styles.dayHeading}
+    >
+      {label}
+    </ThemedText>
+  )
 }
 
 const SEND_FAILED = 'That did not send. Check your connection and try again.'
@@ -68,6 +84,7 @@ export default function CoachScreen() {
   const messages = useMessages()
   const sendMessage = useSendMessage()
   const online = useOnline()
+  const clock = useClock()
   const [error, setError] = useState<string | null>(null)
   // A message started for the person, such as a change to an entry.
   const [draft, setDraft] = useState<{ text: string; id: number } | null>(null)
@@ -80,6 +97,8 @@ export default function CoachScreen() {
     newest?.role === 'assistant' && newest.status === 'done'
       ? newest.replies
       : []
+  // Newest first, for the inverted list.
+  const shown = messages?.toReversed() ?? []
   const newestCard = messages?.findLast(
     (message) => (message.logged?.entries.length ?? 0) > 0,
   )?._id
@@ -158,57 +177,78 @@ export default function CoachScreen() {
               // The messages already there slide up to make room for a new
               // one, rather than jumping.
               itemLayoutAnimation={MAKE_ROOM}
-              data={messages?.toReversed() ?? []}
+              data={shown}
+              // Labels move on with the day and follow the phone's clock
+              // settings.
+              extraData={clock}
               keyExtractor={(message) => message._id}
-              renderItem={({ item }) => (
-                <Animated.View
-                  style={styles.turn}
-                  {...(arriving(item) ? { entering: ARRIVE } : {})}
-                >
-                  <MessageBubble
-                    role={item.role}
-                    text={item.text}
-                    status={item.status}
-                    imageUrl={item.imageUrl}
-                    heldBack={item.heldBack}
-                    activity={item.activity}
-                    thinking={item.thinking ?? null}
-                  />
-                  {!online &&
-                    item.role === 'user' &&
-                    item.status === 'pending' && (
-                      <ThemedText
-                        type="small"
-                        themeColor="textSecondary"
-                        style={styles.waiting}
-                      >
-                        Waiting for signal
-                      </ThemedText>
-                    )}
-                  {item.logged !== null && item.status === 'done' && (
-                    <LoggedCard
-                      entries={item.logged.entries}
-                      removed={item.logged.removed}
-                      latest={item._id === newestCard}
-                      onChange={(description) =>
-                        setDraft((before) => ({
-                          text: `Change the ${description}: `,
-                          id: (before?.id ?? 0) + 1,
-                        }))
+              renderItem={({ item, index }) => {
+                // The list is inverted, so the message said before this
+                // one comes next in the data. The heading is drawn inside
+                // the cell, above the bubble, so it moves with it.
+                const heading = headingAbove(
+                  item.at,
+                  shown[index + 1]?.at,
+                  clock.today,
+                )
+                return (
+                  <Animated.View
+                    style={styles.turn}
+                    {...(arriving(item) ? { entering: ARRIVE } : {})}
+                  >
+                    {heading !== null && <DayHeading label={heading} />}
+                    <MessageBubble
+                      role={item.role}
+                      text={item.text}
+                      status={item.status}
+                      imageUrl={item.imageUrl}
+                      heldBack={item.heldBack}
+                      activity={item.activity}
+                      thinking={item.thinking ?? null}
+                      // A reply still being written has no time until it
+                      // lands.
+                      time={
+                        item.role === 'assistant' && item.status === 'pending'
+                          ? null
+                          : messageTime(item.at, clock.hour24)
                       }
                     />
-                  )}
-                  {item.status === 'done' && item.workouts.length > 0 && (
-                    <WorkoutCard workouts={item.workouts} />
-                  )}
-                  {item.status === 'done' && item.weights.length > 0 && (
-                    <WeightCard weights={item.weights} />
-                  )}
-                  {item.status === 'done' && item.plans.length > 0 && (
-                    <PlanCard plans={item.plans} />
-                  )}
-                </Animated.View>
-              )}
+                    {!online &&
+                      item.role === 'user' &&
+                      item.status === 'pending' && (
+                        <ThemedText
+                          type="small"
+                          themeColor="textSecondary"
+                          style={styles.waiting}
+                        >
+                          Waiting for signal
+                        </ThemedText>
+                      )}
+                    {item.logged !== null && item.status === 'done' && (
+                      <LoggedCard
+                        entries={item.logged.entries}
+                        removed={item.logged.removed}
+                        latest={item._id === newestCard}
+                        onChange={(description) =>
+                          setDraft((before) => ({
+                            text: `Change the ${description}: `,
+                            id: (before?.id ?? 0) + 1,
+                          }))
+                        }
+                      />
+                    )}
+                    {item.status === 'done' && item.workouts.length > 0 && (
+                      <WorkoutCard workouts={item.workouts} />
+                    )}
+                    {item.status === 'done' && item.weights.length > 0 && (
+                      <WeightCard weights={item.weights} />
+                    )}
+                    {item.status === 'done' && item.plans.length > 0 && (
+                      <PlanCard plans={item.plans} />
+                    )}
+                  </Animated.View>
+                )
+              }}
               contentContainerStyle={styles.messages}
               keyboardDismissMode="interactive"
             />
@@ -245,6 +285,12 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   messages: { padding: Spacing.three, gap: Spacing.two },
   turn: { gap: Spacing.two },
+  dayHeading: {
+    alignSelf: 'center',
+    fontWeight: 600,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.one,
+  },
   empty: {
     flex: 1,
     justifyContent: 'center',

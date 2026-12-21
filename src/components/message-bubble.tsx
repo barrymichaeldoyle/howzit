@@ -24,6 +24,9 @@ type MessageBubbleProps = {
   activity?: string | null
   // A summary of the coach's thinking, live while it works.
   thinking?: string | null
+  // When it was said, on the phone's clock. Null on a reply still being
+  // written.
+  time?: string | null
 }
 
 /** The paragraph being thought now, which is what the wait shows. */
@@ -45,6 +48,7 @@ export function MessageBubble({
   heldBack = false,
   activity = null,
   thinking = null,
+  time = null,
 }: MessageBubbleProps) {
   const theme = useTheme()
   const [open, setOpen] = useState(false)
@@ -70,7 +74,11 @@ export function MessageBubble({
     return (
       <View
         accessible
-        accessibilityLabel={`Coach reacted ${reaction}`}
+        accessibilityLabel={
+          time === null
+            ? `Coach reacted ${reaction}`
+            : `Coach reacted ${reaction} at ${time}`
+        }
         style={[styles.reaction, { backgroundColor: theme.backgroundElement }]}
       >
         <Text style={styles.emoji}>{reaction}</Text>
@@ -185,6 +193,16 @@ export function MessageBubble({
           </ThemedText>
         </Pressable>
       )}
+      {time !== null && (
+        <ThemedText
+          type="small"
+          themeColor={mine ? 'onMine' : 'textSecondary'}
+          numeric
+          style={[styles.time, mine && styles.timeMine]}
+        >
+          {time}
+        </ThemedText>
+      )}
     </Bubble>
   )
 }
@@ -293,4 +311,14 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   emoji: { fontSize: 18 },
+  // Tucked under the words, closer than the gap between parts of a bubble.
+  time: {
+    alignSelf: 'flex-end',
+    marginTop: -Spacing.one,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  // `textSecondary` falls under 4.5:1 on the dark `mine`. The bubble's own
+  // ink at 75% clears it in both modes.
+  timeMine: { opacity: 0.75 },
 })

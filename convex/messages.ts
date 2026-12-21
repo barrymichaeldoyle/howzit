@@ -59,6 +59,9 @@ export const list = query({
         return {
           _id: message._id,
           day: message.day,
+          // When it was said, for the time on the bubble. A reply counts
+          // from when it landed. Older app versions ignore the field.
+          at: message.finishedAt ?? message._creationTime,
           role: message.role,
           text: rich === true ? message.text : plainText(message.text),
           status: message.status,

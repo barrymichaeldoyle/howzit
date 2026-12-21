@@ -1176,7 +1176,11 @@ export const finish = internalMutation({
     if (reply === null || reply.status !== 'pending') {
       return
     }
-    await ctx.db.patch(replyId, { ...fields, activity: undefined })
+    await ctx.db.patch(replyId, {
+      ...fields,
+      activity: undefined,
+      finishedAt: Date.now(),
+    })
 
     const sentSince = await ctx.db
       .query('messages')

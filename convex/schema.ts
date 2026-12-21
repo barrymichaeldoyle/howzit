@@ -437,6 +437,10 @@ export default defineSchema({
       v.literal('done'),
       v.literal('error'),
     ),
+    // When a reply stopped being pending, so the chat shows the time it
+    // landed and not the time it was started. Unset on older replies and
+    // on the person's own messages, which use `_creationTime`.
+    finishedAt: v.optional(v.number()),
     // Token counts for the whole reply, for working out cost per person.
     // `inputTokens` is every input token. The two cache counts are the
     // parts of it billed at the cache prices.

@@ -7,7 +7,14 @@ import { useSyncExternalStore } from 'react'
  * keeps the phone's copy, so the photo does not blank while the uploaded
  * one downloads.
  */
-export type Outgoing = { id: number; text: string; uri: string; day: string }
+export type Outgoing = {
+  id: number
+  text: string
+  uri: string
+  day: string
+  // When it was sent, in milliseconds, for the time on the bubble.
+  at: number
+}
 
 type State = {
   outgoing: readonly Outgoing[]
