@@ -9,11 +9,22 @@ import { dayLabel } from '@/lib/format'
 export type Clock = { today: string; hour24: boolean; zone: string | null }
 
 /**
+ * A server older than the app sends no time with a message. The chat then
+ * shows no time and no headings, rather than "NaN:NaN".
+ */
+function known(at: number | undefined): at is number {
+  return at !== undefined && Number.isFinite(at)
+}
+
+/**
  * The time on a message bubble, on the device's clock: "14:32" or
  * "2:32 pm". `at` is milliseconds since the epoch, read in the device's
- * time zone.
+ * time zone. Null when the server sent no time.
  */
-export function messageTime(at: number, hour24: boolean): string {
+export function messageTime(at: number, hour24: boolean): string | null {
+  if (!known(at)) {
+    return null
+  }
   const date = new Date(at)
   const hours = date.getHours()
   const minutes = String(date.getMinutes()).padStart(2, '0')
@@ -49,16 +60,17 @@ export function dayHeading(at: number, today: string): string {
 /**
  * The heading to draw above a message, or null when the message before it
  * fell on the same day. The first message in the chat always gets one.
+ * Null too when the server sent no time.
  */
 export function headingAbove(
   at: number,
   before: number | undefined,
   today: string,
 ): string | null {
-  if (
-    before !== undefined &&
-    localDay(new Date(before)) === localDay(new Date(at))
-  ) {
+  if (!known(at)) {
+    return null
+  }
+  if (known(before) && localDay(new Date(before)) === localDay(new Date(at))) {
     return null
   }
   return dayHeading(at, today)

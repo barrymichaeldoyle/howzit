@@ -72,3 +72,23 @@ describe('headingAbove', () => {
     ).toBe('Today')
   })
 })
+
+describe('a message the server sent without a time', () => {
+  // An app update can reach a phone before the server that sends `at`.
+  const missing = undefined as unknown as number
+
+  it('shows no time', () => {
+    expect(messageTime(missing, true)).toBeNull()
+    expect(messageTime(Number.NaN, false)).toBeNull()
+  })
+
+  it('shows no heading', () => {
+    expect(headingAbove(missing, undefined, '2026-12-21')).toBeNull()
+  })
+
+  it('still heads a timed message after an untimed one', () => {
+    expect(headingAbove(at(2026, 12, 21, 9), missing, '2026-12-21')).toBe(
+      'Today',
+    )
+  })
+})
