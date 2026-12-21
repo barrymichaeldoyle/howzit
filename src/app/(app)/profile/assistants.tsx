@@ -2,6 +2,7 @@ import { Stack } from 'expo-router'
 import { useState } from 'react'
 import { Alert, Share, StyleSheet, TextInput, View } from 'react-native'
 import { Button } from '@/components/button'
+import { CopyButton } from '@/components/copy-button'
 import { Screen } from '@/components/screen'
 import { SettingsGroup, SettingsRow } from '@/components/settings'
 import { ThemedText } from '@/components/themed-text'
@@ -99,11 +100,18 @@ export default function AssistantsScreen() {
               {ADDRESS}
             </ThemedText>
           </View>
-          <Button
-            kind="quiet"
-            label="Share address"
-            onPress={() => void Share.share({ message: ADDRESS })}
-          />
+          <View style={styles.row}>
+            <CopyButton
+              text={ADDRESS}
+              label="Copy address"
+              announcement="Address copied"
+            />
+            <Button
+              kind="quiet"
+              label="Share address"
+              onPress={() => void Share.share({ message: ADDRESS })}
+            />
+          </View>
         </View>
 
         <View style={styles.block}>
@@ -138,7 +146,14 @@ export default function AssistantsScreen() {
               again.
             </ThemedText>
             <View style={styles.row}>
+              <CopyButton
+                kind="primary"
+                text={made.token}
+                label="Copy token"
+                announcement="Token copied"
+              />
               <Button
+                kind="quiet"
                 label="Share token"
                 onPress={() => void Share.share({ message: made.token })}
               />
