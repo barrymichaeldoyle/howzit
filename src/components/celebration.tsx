@@ -218,9 +218,21 @@ export function Celebration() {
           <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
             <Defs>
               <LinearGradient id="banner" x1="0" y1="0" x2="1" y2="1">
-                <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.5} />
-                <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0} />
-                <Stop offset="1" stopColor="#B36B00" stopOpacity={0.28} />
+                <Stop
+                  offset="0"
+                  stopColor={theme.medalSheen}
+                  stopOpacity={0.5}
+                />
+                <Stop
+                  offset="0.5"
+                  stopColor={theme.medalSheen}
+                  stopOpacity={0}
+                />
+                <Stop
+                  offset="1"
+                  stopColor={theme.medalShade}
+                  stopOpacity={0.28}
+                />
               </LinearGradient>
             </Defs>
             <Rect width="100%" height="100%" fill="url(#banner)" />
