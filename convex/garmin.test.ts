@@ -82,6 +82,7 @@ describe('garmin.ingest', () => {
         activeKj: null,
         steps: 6500,
         sleepMinutes: 420,
+        night: null,
         restingHr: null,
         hrvMs: null,
         usual: null,
@@ -106,12 +107,70 @@ describe('garmin.ingest', () => {
         activeKj: null,
         steps: 5000,
         sleepMinutes: 400,
+        night: null,
         restingHr: null,
         hrvMs: null,
         usual: null,
         sources: ['Apple Health', 'Garmin'],
       },
     )
+  })
+
+  it('takes sleep whole from one source, never field by field', async () => {
+    const { t, asBarry } = await setUp()
+    await asBarry.mutation(api.health.connect)
+    const appleNight = {
+      bedTime: '22:30',
+      wakeTime: '06:30',
+      awakeMinutes: 50,
+      wakeCount: 3,
+    }
+    await asBarry.mutation(api.health.sync, {
+      days: [{ day: today, sleepMinutes: 430, night: appleNight }],
+    })
+    const health = async () =>
+      (await asBarry.query(api.days.get, { day: today }))?.health
+
+    // Garmin with steps only leaves Apple Health's night as it was.
+    await t.mutation(internal.garmin.ingest, {
+      body: {
+        dailies: [{ userId: 'g-barry', calendarDate: today, steps: 5000 }],
+      },
+    })
+    expect(await health()).toMatchObject({
+      sleepMinutes: 430,
+      night: appleNight,
+    })
+
+    // Garmin's total with no shape brings no Apple Health wake-ups with it.
+    await t.mutation(internal.garmin.ingest, {
+      body: {
+        sleeps: [
+          { userId: 'g-barry', calendarDate: today, durationInSeconds: 25_200 },
+        ],
+      },
+    })
+    expect(await health()).toMatchObject({ sleepMinutes: 420, night: null })
+
+    // Then Garmin's own night, checked on the way in.
+    await t.mutation(internal.garmin.ingest, {
+      body: {
+        sleeps: [
+          {
+            userId: 'g-barry',
+            calendarDate: today,
+            durationInSeconds: 25_200,
+            startTimeInSeconds: Date.UTC(2026, 11, 14, 21) / 1000,
+            startTimeOffsetInSeconds: 7200,
+            awakeDurationInSeconds: 1800,
+          },
+        ],
+      },
+    })
+    expect(await health()).toMatchObject({
+      sleepMinutes: 420,
+      night: { bedTime: '23:00', wakeTime: '06:30', awakeMinutes: 30 },
+    })
   })
 
   it('adds a workout once, and not as a twin of the Apple Health one', async () => {

@@ -315,6 +315,27 @@ describe('buildContext', () => {
     expect(context).not.toContain('Weigh-ins')
   })
 
+  it('gives the shape of the night beside its total', () => {
+    const context = buildContext({
+      ...empty,
+      health: [
+        {
+          day: '2026-12-11',
+          sleepMinutes: 424,
+          night: {
+            bedTime: '23:10',
+            wakeTime: '06:40',
+            awakeMinutes: 80,
+            wakeCount: 4,
+          },
+        },
+      ],
+    })
+    expect(context).toContain(
+      '- 2026-12-11 (today so far): slept 7 h 4 min, 23:10 to 06:40, awake 1 h 20 min across 4 wake-ups',
+    )
+  })
+
   it('gives the usual sleep and HRV only when there is one', () => {
     expect(buildContext(empty)).not.toContain('Their usual')
     const context = buildContext({

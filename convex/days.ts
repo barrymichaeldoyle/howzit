@@ -81,6 +81,7 @@ export const get = query({
               activeKj: health.figures.activeKj ?? null,
               steps: health.figures.steps ?? null,
               sleepMinutes: health.figures.sleepMinutes ?? null,
+              night: health.figures.night ?? null,
               restingHr: health.figures.restingHr ?? null,
               hrvMs: health.figures.hrvMs ?? null,
               // Read only when there is a heart figure to set it against.
