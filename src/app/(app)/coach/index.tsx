@@ -269,26 +269,32 @@ export default function CoachScreen() {
           )}
           <Fade color={theme.background} edge="top" />
         </View>
-        <View style={styles.workout}>
-          <ActiveWorkout />
+        {/* One soft edge above everything docked under the chat, so the
+            way back to a workout is never faded out by the box's own. */}
+        <View>
+          <Fade color={theme.background} edge="above" />
+          <View style={styles.workout}>
+            <ActiveWorkout />
+          </View>
+          {error !== null && (
+            <ThemedText
+              type="label"
+              themeColor="accent"
+              style={styles.error}
+              accessibilityRole="alert"
+            >
+              {error}
+            </ThemedText>
+          )}
+          <Composer
+            fade={false}
+            disabled={waiting !== null && waiting >= MAX_WAITING}
+            suggest={!keyboardVisible}
+            {...(draft === null ? {} : { draft })}
+            {...(answers.length === 0 ? {} : { answers })}
+            onSend={send}
+          />
         </View>
-        {error !== null && (
-          <ThemedText
-            type="label"
-            themeColor="accent"
-            style={styles.error}
-            accessibilityRole="alert"
-          >
-            {error}
-          </ThemedText>
-        )}
-        <Composer
-          disabled={waiting !== null && waiting >= MAX_WAITING}
-          suggest={!keyboardVisible}
-          {...(draft === null ? {} : { draft })}
-          {...(answers.length === 0 ? {} : { answers })}
-          onSend={send}
-        />
       </KeyboardAvoidingView>
     </SafeAreaView>
   )

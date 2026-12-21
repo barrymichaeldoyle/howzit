@@ -50,6 +50,9 @@ type ComposerProps = {
   draft?: { text: string; id: number }
   // Resolves to whether the message was accepted. On false the draft stays.
   onSend: (text: string, photo: Photo | null) => Promise<boolean>
+  // Whether the box draws its own soft edge above it. Off when the screen
+  // docks something over the box and fades above both instead.
+  fade?: boolean
 }
 
 // Chips sit docked above the keyboard on every screen with a composer, so
@@ -64,6 +67,7 @@ export function Composer({
   draft,
   answers,
   onSend,
+  fade = true,
 }: ComposerProps) {
   const theme = useTheme()
   const [text, setText] = useState('')
@@ -114,7 +118,7 @@ export function Composer({
 
   return (
     <View style={styles.composer}>
-      <Fade color={theme.background} edge="above" />
+      {fade && <Fade color={theme.background} edge="above" />}
       {photo !== null && (
         <View style={styles.preview}>
           <Image
