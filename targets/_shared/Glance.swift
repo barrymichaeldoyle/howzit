@@ -175,7 +175,7 @@ enum GlanceClient {
     return try? JSONDecoder().decode(Glance.self, from: data)
   }
 
-  private static func stamp(_ format: String, _ date: Date) -> String {
+  static func stamp(_ format: String, _ date: Date) -> String {
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.calendar = Calendar(identifier: .gregorian)
@@ -186,7 +186,9 @@ enum GlanceClient {
 
   static func day(_ date: Date = .now) -> String { stamp("yyyy-MM-dd", date) }
 
-  private static func request(_ path: String) throws -> URLRequest {
+  /// A request to the server carrying the key, for the watch's gym
+  /// session as well as the figures.
+  static func request(_ path: String) throws -> URLRequest {
     guard let key, let base else { throw GlanceError.signedOut }
     var request = URLRequest(url: base.appendingPathComponent(path))
     request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")

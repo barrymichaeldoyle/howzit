@@ -521,6 +521,31 @@ today's exercises and the last earlier session of each one from the past
 six weeks, so it can say how today compares and what weight to start at.
 Dumbbell weights are per dumbbell.
 
+## The gym session on the watch
+
+The watch app (`targets/watch`) opens today's gym session from its Today
+screen. Sets are ticked off with a tap, changed with a swipe (the
+Digital Crown turns the weight or the reps), and a rest timer runs
+between them with a tap on the wrist when it ends.
+
+- The watch reaches the server through `/glance/gym` with the key the
+  phone gave it, not a Clerk session. `convex/watchGym.ts` runs the same
+  code as the phone's gym screen (`saveSets`, `tickCardioFor`,
+  `finishSessionFor` in `convex/lifts.ts`), so a set ticked on the wrist
+  reaches the phone the way a set told to the coach does.
+- The session is the planned workout under way, or one planned for today
+  with sets in it. Without one, it is the sets logged today since the
+  last finished session (`convex/lib/watchGym.ts`). The exercises and
+  sets are built by `workoutItems` in `convex/lib/gym.ts`, which the
+  phone uses too.
+- A planned session can be finished on the watch. A session with no plan
+  is finished on the phone, which knows which sets were its own.
+- Sets not done yet, as changed on the watch, are kept on the watch.
+  Lowering the wrist between sets loses nothing.
+- Exercises cannot be added on the watch. Tell the coach from the watch,
+  or add them on the phone.
+- Changes to the watch app are native code, so they need a new build.
+
 ## Crash reports
 
 Sentry receives crashes from store and preview builds. It is off in
@@ -757,6 +782,7 @@ src/app/         screens and navigators (Expo Router)
 src/components/  shared UI
 src/hooks/       data access, the only place that calls Convex
 src/lib/         pure logic that only the app needs, with tests
+targets/         widgets, the watch app and its complications (Swift)
 convex/          schema and server functions
 convex/lib/      pure logic shared by the server and the app, with tests
 ```

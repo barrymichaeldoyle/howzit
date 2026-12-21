@@ -1,4 +1,4 @@
-import { httpRouter } from 'convex/server'
+import { httpRouter, type FunctionArgs } from 'convex/server'
 import { ConvexError } from 'convex/values'
 import { internal } from './_generated/api'
 import { httpAction } from './_generated/server'
@@ -91,6 +91,69 @@ http.route({
     return json({ ok: true })
   }),
 })
+
+// The gym session on the watch: today's planned session, or the sets
+// logged today, to tick off and change from the wrist. See `watchGym.ts`.
+http.route({
+  path: '/glance/gym',
+  method: 'GET',
+  handler: httpAction(async (ctx, request) => {
+    const profileId = await glanceOwner(ctx, request)
+    if (profileId === null) {
+      return json({ error: 'signed-out' }, 401)
+    }
+    const day = new URL(request.url).searchParams.get('day') ?? ''
+    const session = await ctx.runQuery(internal.watchGym.session, {
+      profileId,
+      day,
+    })
+    return json({ session })
+  }),
+})
+
+// A write from the watch's gym session. The mutation's own validators
+// check the fields, so the body is passed on as it came.
+type GymWrite =
+  | typeof internal.watchGym.sets
+  | typeof internal.watchGym.cardio
+  | typeof internal.watchGym.finish
+
+function gymWrite(path: string, write: GymWrite) {
+  http.route({
+    path,
+    method: 'POST',
+    handler: httpAction(async (ctx, request) => {
+      const profileId = await glanceOwner(ctx, request)
+      if (profileId === null) {
+        return json({ error: 'signed-out' }, 401)
+      }
+      let body: unknown
+      try {
+        body = await request.json()
+      } catch {
+        return json({ error: 'Send JSON' }, 400)
+      }
+      if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+        return json({ error: 'Send an object' }, 400)
+      }
+      const args = { ...body, profileId } as FunctionArgs<GymWrite>
+      try {
+        await ctx.runMutation(write, args)
+      } catch (error) {
+        // The limits explain themselves, so the watch can show the words.
+        if (error instanceof ConvexError && typeof error.data === 'string') {
+          return json({ error: error.data }, 422)
+        }
+        return json({ error: 'That did not save. Try on your phone.' }, 400)
+      }
+      return json({ ok: true })
+    }),
+  })
+}
+
+gymWrite('/glance/gym/sets', internal.watchGym.sets)
+gymWrite('/glance/gym/cardio', internal.watchGym.cardio)
+gymWrite('/glance/gym/finish', internal.watchGym.finish)
 
 // The push token WidgetKit gave a widget extension on the phone or the
 // watch, so changes on the server reload the widgets straight away.

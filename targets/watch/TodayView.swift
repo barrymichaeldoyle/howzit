@@ -1,7 +1,8 @@
 import SwiftUI
 import WidgetKit
 
-/// Today at a glance, and a way to tell the coach what you ate.
+/// Today at a glance, a way to tell the coach what you ate, and the way
+/// into today's gym session when there is one.
 struct TodayView: View {
   @Environment(\.scenePhase) private var scenePhase
   @State private var glance = GlanceClient.cached
@@ -13,6 +14,8 @@ struct TodayView: View {
   var body: some View {
     ScrollView {
       VStack(spacing: 12) {
+        GymLink()
+
         if let glance, glance.day == GlanceClient.day() {
           figures(glance)
         } else if problem == nil {
@@ -104,6 +107,8 @@ struct TodayView: View {
   }
 
   private func refresh() async {
+    // Alongside the figures, so a slow one does not hold up the other.
+    Task { await GymStore.shared.refresh() }
     do {
       let fresh = try await GlanceClient.today()
       // The complications may still show older figures, so catch them up.

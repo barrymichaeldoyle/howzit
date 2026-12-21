@@ -525,8 +525,16 @@ screen rather than a new tab.
   line's rest or 90 seconds, with "+15 s" and "Skip", a haptic at zero and a
   notification if the phone is in a pocket. Finish saves the ticked sets
   as lifts, ticks the plan off and logs the real minutes. Swiping down
-  is off so a session cannot be lost by accident. The in-progress
-  session lives in memory only, so closing the app loses it.
+  is off so a session cannot be lost by accident. Sets are saved as they
+  are ticked, and the rest of the session is kept on the phone, so
+  closing the app loses nothing.
+- **Gym on the watch** (`targets/watch/GymView.swift`): a row on the
+  watch's Today screen opens today's session. A list with a section per
+  exercise and a row per set ("8 × 60 kg" and a ring that fills when
+  ticked). A tap ticks, a swipe offers Change and Remove, and "Add a set"
+  ends each exercise. Change opens two numbers with minus and plus, and
+  the Digital Crown turns the one selected. The rest timer sits at the
+  top of the list in the accent colour, with "+15 s" and "Skip".
 - **Drawings**: 25 exercises have Everkinetic start and finish drawings
   (CC BY-SA 3.0, via wger), bundled in `assets/exercises` so they work
   without signal. They cross-fade on a white card, or sit side by side
