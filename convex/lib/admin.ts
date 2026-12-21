@@ -105,6 +105,24 @@ export type UsageMessage = {
   tells?: readonly string[] | undefined
 }
 
+/**
+ * The greeting written when someone finishes onboarding. It is a finished
+ * assistant message with no model, since no model wrote it. Every reply a
+ * model writes records its model, so this is the only such row. It is not
+ * the coach answering anyone and is left out of usage and who chatted.
+ */
+export function isWelcome(message: {
+  role: string
+  status: string
+  model?: string | undefined
+}): boolean {
+  return (
+    message.role === 'assistant' &&
+    message.status === 'done' &&
+    message.model === undefined
+  )
+}
+
 function cents(usd: number): number {
   return Math.round(usd * 100) / 100
 }
@@ -127,6 +145,9 @@ export function usageReport(messages: readonly UsageMessage[]) {
   let costUsd = 0
   const tells: string[] = []
   for (const message of messages) {
+    if (isWelcome(message)) {
+      continue
+    }
     if (message.role === 'user') {
       people.add(message.profileId)
       fromPeople += 1

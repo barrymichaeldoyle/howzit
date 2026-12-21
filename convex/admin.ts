@@ -5,7 +5,7 @@ import {
   internalQuery,
   type QueryCtx,
 } from './_generated/server'
-import { countBy, usageReport } from './lib/admin'
+import { countBy, isWelcome, usageReport } from './lib/admin'
 
 /*
  * The database side of `adminMcp.ts`, where the people running Howzit
@@ -132,6 +132,9 @@ export const people = internalQuery({
       { messages: number; errors: number; first: number; last: number }
     >()
     for (const message of messages) {
+      if (isWelcome(message)) {
+        continue
+      }
       const row = byPerson.get(message.profileId) ?? {
         messages: 0,
         errors: 0,
@@ -143,7 +146,10 @@ export const people = internalQuery({
       row.last = message._creationTime
       byPerson.set(message.profileId, row)
     }
+    // Someone whose only messages are failed replies still chatted, but a
+    // person who has not written anything has not.
     const busiest = [...byPerson]
+      .filter(([, row]) => row.messages > 0)
       .toSorted((a, b) => b[1].messages - a[1].messages)
       .slice(0, MAX_PEOPLE)
     const rows = await Promise.all(

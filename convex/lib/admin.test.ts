@@ -105,6 +105,8 @@ describe('usageReport', () => {
         tells: ['delve'],
       },
       { ...reply, profileId: 'b', model: 'quick', heldBack: true },
+      // The onboarding greeting, which no model wrote.
+      { ...reply, profileId: 'c' },
     ])
     expect(report).toMatchObject({
       peopleChatting: 2,
@@ -121,5 +123,6 @@ describe('usageReport', () => {
       },
       tells: { delve: 1 },
     })
+    expect(report.byAnsweringModel).not.toHaveProperty('unknown')
   })
 })
