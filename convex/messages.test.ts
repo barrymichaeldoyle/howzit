@@ -800,3 +800,254 @@ describe('what a reply logged', () => {
     expect(after?.removed).toBe(1)
   })
 })
+
+// Days counted back from the server's date.
+function dayBefore(days: number) {
+  return new Date(TEST_NOW.getTime() - days * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10)
+}
+
+function pageOf(cursor: string | null, numItems = 30) {
+  return {
+    rich: true,
+    paginationOpts: { numItems, cursor },
+  }
+}
+
+async function seed(t: ReturnType<typeof convexTest>, count: number) {
+  const profileId = await t
+    .withIdentity(barry)
+    .mutation(api.profiles.ensure, {})
+  await t.run(async (ctx) => {
+    for (let index = 0; index < count; index++) {
+      await ctx.db.insert('messages', {
+        profileId,
+        day: dayBefore(Math.floor((count - index) / 10)),
+        role: index % 2 === 0 ? 'user' : 'assistant',
+        text: `Message ${index}`,
+        status: 'done',
+      })
+    }
+  })
+  return profileId
+}
+
+describe('messages.page', () => {
+  it('gives an empty chat as one finished page', async () => {
+    const t = convexTest(schema, modules)
+    await t.withIdentity(barry).mutation(api.profiles.ensure, {})
+    const first = await t
+      .withIdentity(barry)
+      .query(api.messages.page, pageOf(null))
+    expect(first.page).toEqual([])
+    expect(first.isDone).toBe(true)
+  })
+
+  it('reads back to the first message, newest first', async () => {
+    const t = convexTest(schema, modules)
+    await seed(t, 45)
+    const asBarry = t.withIdentity(barry)
+    const first = await asBarry.query(api.messages.page, pageOf(null))
+    expect(first.page).toHaveLength(30)
+    expect(first.page[0]?.text).toBe('Message 44')
+    expect(first.isDone).toBe(false)
+    const second = await asBarry.query(
+      api.messages.page,
+      pageOf(first.continueCursor),
+    )
+    expect(second.page.map((message) => message.text).at(-1)).toBe('Message 0')
+    expect(second.page).toHaveLength(15)
+    expect(second.isDone).toBe(true)
+  })
+
+  it('ends cleanly when the chat is an exact number of pages', async () => {
+    const t = convexTest(schema, modules)
+    await seed(t, 60)
+    const asBarry = t.withIdentity(barry)
+    const first = await asBarry.query(api.messages.page, pageOf(null))
+    const second = await asBarry.query(
+      api.messages.page,
+      pageOf(first.continueCursor),
+    )
+    expect(second.page).toHaveLength(30)
+    expect(second.page.at(-1)?.text).toBe('Message 0')
+    // The client asks once more when the last page was full. That page
+    // is empty and finished.
+    const third = await asBarry.query(
+      api.messages.page,
+      pageOf(second.continueCursor),
+    )
+    expect(third.page).toEqual([])
+    expect(third.isDone).toBe(true)
+  })
+
+  it('keeps each person to their own chat', async () => {
+    const t = convexTest(schema, modules)
+    await seed(t, 5)
+    await t.withIdentity(dad).mutation(api.profiles.ensure, {})
+    const theirs = await t
+      .withIdentity(dad)
+      .query(api.messages.page, pageOf(null))
+    expect(theirs.page).toEqual([])
+    expect(theirs.isDone).toBe(true)
+  })
+
+  it('gives a signed-out caller an empty, finished page', async () => {
+    const t = convexTest(schema, modules)
+    const none = await t.query(api.messages.page, pageOf(null))
+    expect(none).toEqual({ page: [], isDone: true, continueCursor: '' })
+  })
+
+  it('shows a reply still being written on the first page', async () => {
+    const t = convexTest(schema, modules)
+    await seed(t, 40)
+    const asBarry = t.withIdentity(barry)
+    await asBarry.mutation(api.messages.send, {
+      text: 'Two eggs',
+      day: TEST_NOW.toISOString().slice(0, 10),
+      localTime: '10:00',
+    })
+    const first = await asBarry.query(api.messages.page, pageOf(null))
+    expect(
+      first.page.slice(0, 2).map((message) => [message.role, message.status]),
+    ).toEqual([
+      ['assistant', 'pending'],
+      ['user', 'done'],
+    ])
+  })
+
+  it('counts an entry deleted since as removed, as the list does', async () => {
+    const t = convexTest(schema, modules)
+    const profileId = await seed(t, 2)
+    const day = dayBefore(0)
+    await t.run(async (ctx) => {
+      const kept = await ctx.db.insert('entries', {
+        profileId,
+        day,
+        description: 'Toast',
+        energyKj: 400,
+        proteinG: 4,
+        source: 'estimate',
+      })
+      const gone = await ctx.db.insert('entries', {
+        profileId,
+        day,
+        description: 'Egg',
+        energyKj: 300,
+        proteinG: 6,
+        source: 'estimate',
+      })
+      await ctx.db.insert('messages', {
+        profileId,
+        day,
+        role: 'assistant',
+        text: 'Logged toast and an egg.',
+        status: 'done',
+        logged: [kept, gone],
+      })
+      await ctx.db.delete(gone)
+    })
+    const asBarry = t.withIdentity(barry)
+    const first = await asBarry.query(api.messages.page, pageOf(null))
+    const list = await asBarry.query(api.messages.list, { rich: true })
+    expect(first.page[0]?.logged).toEqual({
+      entries: [expect.objectContaining({ description: 'Toast' })],
+      removed: 1,
+    })
+    // Both queries give a message the same shape.
+    expect(first.page[0]).toEqual(list.at(-1))
+  })
+})
+
+describe('messages.recent', () => {
+  it('gives the newest messages, oldest first, and nothing of anyone else', async () => {
+    const t = convexTest(schema, modules)
+    const asBarry = t.withIdentity(barry)
+    await asBarry.mutation(api.messages.send, { text: 'Two eggs', ...at })
+    expect(
+      (await asBarry.query(api.messages.recent, {})).map((m) => [
+        m.role,
+        m.status,
+      ]),
+    ).toEqual([
+      ['user', 'done'],
+      ['assistant', 'pending'],
+    ])
+    expect(await t.withIdentity(dad).query(api.messages.recent, {})).toEqual([])
+  })
+})
+
+async function said(
+  t: ReturnType<typeof convexTest>,
+  who: typeof barry,
+  texts: string[],
+) {
+  const profileId = await t.withIdentity(who).mutation(api.profiles.ensure, {})
+  await t.run(async (ctx) => {
+    for (const text of texts) {
+      await ctx.db.insert('messages', {
+        profileId,
+        day: at.day,
+        role: 'assistant',
+        text,
+        status: 'done',
+      })
+    }
+  })
+  return profileId
+}
+
+describe('messages.search', () => {
+  it('is part of Plus and the trial, not the free plan', async () => {
+    const t = convexTest(schema, modules)
+    const profileId = await said(t, barry, ['Try oats with **Greek** yoghurt.'])
+    const asBarry = t.withIdentity(barry)
+    // A new profile is on its trial.
+    const trial = await asBarry.query(api.messages.search, { words: 'oats' })
+    expect(trial.allowed).toBe(true)
+    expect(trial.results.map((result) => result.text)).toEqual([
+      'Try oats with Greek yoghurt.',
+    ])
+
+    await t.mutation(internal.access.set, { profileId, trialEndsAt: 0 })
+    expect(await asBarry.query(api.messages.search, { words: 'oats' })).toEqual(
+      { allowed: false, results: [] },
+    )
+
+    await t.mutation(internal.access.set, {
+      profileId,
+      plusUntil: Date.now() + 1000,
+    })
+    const plus = await asBarry.query(api.messages.search, { words: 'oats' })
+    expect(plus.results).toHaveLength(1)
+  })
+
+  it('finds only the caller’s own messages and drops reactions', async () => {
+    const t = convexTest(schema, modules)
+    await said(t, barry, ['Oats are a good start.', '👍'])
+    await said(t, dad, ['Oats again for me.'])
+    const mine = await t
+      .withIdentity(barry)
+      .query(api.messages.search, { words: 'oats' })
+    expect(mine.results.map((result) => result.text)).toEqual([
+      'Oats are a good start.',
+    ])
+    const reactions = await t
+      .withIdentity(barry)
+      .query(api.messages.search, { words: '👍' })
+    expect(reactions.results).toEqual([])
+  })
+
+  it('gives nothing for blank words or a signed-out caller', async () => {
+    const t = convexTest(schema, modules)
+    await said(t, barry, ['Oats'])
+    expect(
+      await t.withIdentity(barry).query(api.messages.search, { words: '  ' }),
+    ).toEqual({ allowed: true, results: [] })
+    expect(await t.query(api.messages.search, { words: 'oats' })).toEqual({
+      allowed: false,
+      results: [],
+    })
+  })
+})

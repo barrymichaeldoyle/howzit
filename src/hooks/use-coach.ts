@@ -1,4 +1,11 @@
-import { useConvexConnectionState, useMutation, useQuery } from 'convex/react'
+import {
+  insertAtTop,
+  useConvexConnectionState,
+  useMutation,
+  usePaginatedQuery,
+  useQuery,
+  type PaginatedQueryItem,
+} from 'convex/react'
 import { ConvexError } from 'convex/values'
 import { Alert } from 'react-native'
 import { api } from '@/convex/_generated/api'
@@ -14,20 +21,52 @@ export type Photo = {
   label?: boolean
 }
 
-type Message = NonNullable<
-  ReturnType<typeof useQuery<typeof api.messages.list>>
->[number]
+type Message = PaginatedQueryItem<typeof api.messages.page>
+
+// A screen and a bit of chat. Each message reads its cards fresh, so a
+// page costs a few reads per message.
+const PAGE_SIZE = 30
 
 /**
  * The conversation, oldest first, with any photo still uploading at the
- * end. `undefined` while loading.
+ * end. `messages` is `undefined` while the first page loads. `loadOlder`
+ * fetches the page before the oldest one shown, back to the very first
+ * message.
  */
 export function useMessages() {
-  const messages = useQuery(api.messages.list, { rich: true })
+  const { results, status, loadMore } = usePaginatedQuery(
+    api.messages.page,
+    { rich: true },
+    { initialNumItems: PAGE_SIZE },
+  )
   const { outgoing, local } = useOutgoing()
-  if (messages === undefined) {
-    return messages
+  const loadOlder = () => {
+    loadMore(PAGE_SIZE)
   }
+  return {
+    messages:
+      status === 'LoadingFirstPage'
+        ? undefined
+        : withOutgoing(results.toReversed(), outgoing, local),
+    status,
+    loadOlder,
+  }
+}
+
+/**
+ * The newest few messages, oldest first and without their cards. Enough
+ * for the Today screen to show the last reply and to know whether one is
+ * being written. `undefined` while loading.
+ */
+export function useRecentMessages() {
+  return useQuery(api.messages.recent)
+}
+
+function withOutgoing(
+  messages: Message[],
+  outgoing: ReturnType<typeof useOutgoing>['outgoing'],
+  local: ReturnType<typeof useOutgoing>['local'],
+): Message[] {
   const shown =
     local.size === 0
       ? messages
@@ -60,6 +99,23 @@ export function useMessages() {
   ]
 }
 
+// An optimistic update runs again whenever the server sends news while the
+// message is on its way. Keyed on the arguments, which stay the same object
+// each time, the stand-in keeps one id and its bubble is not drawn twice.
+const waitingIds = new WeakMap<object, Id<'messages'>>()
+let waitingCount = 0
+
+function waitingId(args: object): Id<'messages'> {
+  const known = waitingIds.get(args)
+  if (known !== undefined) {
+    return known
+  }
+  waitingCount += 1
+  const made = `waiting-${waitingCount}` as Id<'messages'>
+  waitingIds.set(args, made)
+  return made
+}
+
 /** Whether the app can reach the server right now. */
 export function useOnline() {
   return useConvexConnectionState().isWebSocketConnected
@@ -76,19 +132,22 @@ export function useSendMessage() {
   // never pending on the server, so the mark cannot be mistaken.
   const send = useMutation(api.messages.send).withOptimisticUpdate(
     (store, args) => {
-      const list = store.getQuery(api.messages.list, { rich: true })
-      if (list === undefined || args.imageId !== undefined) {
+      if (args.imageId !== undefined) {
         return
       }
-      store.setQuery(api.messages.list, { rich: true }, [
-        ...list,
-        {
-          _id: `waiting-${list.length}` as Id<'messages'>,
+      const _id = waitingId(args)
+      const text = args.text.trim()
+      insertAtTop({
+        paginatedQuery: api.messages.page,
+        argsToMatch: { rich: true },
+        localQueryStore: store,
+        item: {
+          _id,
           day: args.day,
           // The phone's own clock at sending, read back from what it sent.
           at: new Date(`${args.day}T${args.localTime}:00`).getTime(),
           role: 'user',
-          text: args.text.trim(),
+          text,
           status: 'pending',
           activity: null,
           thinking: null,
@@ -100,7 +159,15 @@ export function useSendMessage() {
           plans: [],
           weights: [],
         },
-      ])
+      })
+      // The Today screen counts waiting messages from its own short list.
+      const recent = store.getQuery(api.messages.recent, {})
+      if (recent !== undefined) {
+        store.setQuery(api.messages.recent, {}, [
+          ...recent,
+          { _id, day: args.day, role: 'user', text, status: 'pending' },
+        ])
+      }
     },
   )
   const connected = useOnline()
@@ -164,4 +231,12 @@ export function useSendMessage() {
       settleOutgoing(outgoingId, messageId)
     }
   }
+}
+
+/**
+ * The person's messages that match the words, best match first. `allowed`
+ * is false off Plus, decided on the server. `undefined` while loading.
+ */
+export function useSearchMessages(words: string) {
+  return useQuery(api.messages.search, { words })
 }
