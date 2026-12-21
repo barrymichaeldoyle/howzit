@@ -86,6 +86,16 @@ export function gate(
   return left > 0 ? 'counted' : 'used-up'
 }
 
+/**
+ * Whether a person can search the chat. Search is part of Plus and the
+ * trial. Scrolling back is not: everyone can read every message they have,
+ * so an old answer about their health is never held back. Kept apart from
+ * `gate`, which decides who the full coach answers.
+ */
+export function canSearch(plan: Plan): boolean {
+  return plan !== 'free'
+}
+
 const days = (count: number) => (count === 1 ? 'a day' : `${count} days`)
 
 /** What the person reads when the full coach is held back. */

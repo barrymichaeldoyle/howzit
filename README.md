@@ -158,6 +158,17 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   messages a day and gets 5 full-coach replies in any 7 days, photos
   included. Training plans are Plus only. Trial and Plus get 100 messages
   a day and no weekly limit.
+- Everyone, on any plan, can scroll back through the whole chat. The app
+  reads it 30 messages at a time through `messages.page` and fetches the
+  next page as the top comes into view. There is no time window: messages
+  do not record what they were about, so a window would also hide old
+  answers about health. `messages.list` still gives the newest 100 for
+  app versions from before scrollback.
+- Search across the chat is part of Plus and the trial. `canSearch` in
+  `convex/lib/access.ts` decides it and `messages.search` enforces it.
+  Results come best match first, as plain text, without emoji reactions.
+  A result shows its day and words but does not open the chat at that
+  point.
 - The quick model says what a handed-over message is about. A message
   about health always reaches the full model and is never counted,
   whatever the plan. When the full coach is held back, the reply says so
@@ -472,7 +483,7 @@ opens and on each return to the foreground.
 
 A reply that saves something gets a card under it. The reply keeps the ids
 of what it saved (`messages.logged`, `workouts`, `plans`, `weights`) and
-`messages.list` reads those rows fresh, so a card shows what is there now
+`messages.page` reads those rows fresh, so a card shows what is there now
 and cannot disagree with the log. The coach's words are not parsed for it.
 
 - Food: each entry with "Change", which starts a message about it in the
@@ -495,7 +506,8 @@ while that reply is the last message. A tap sends the answer.
 Bold and lists: the coach may wrap a figure in double asterisks and open
 list items with "- ". `replyParagraphs` in `src/lib/reply.ts` draws both.
 App versions from before this get the text with the asterisks removed,
-since `messages.list` only leaves them in when asked with `rich`.
+since `messages.page` and `messages.list` only leave them in when asked
+with `rich`.
 
 ## Emoji reactions
 

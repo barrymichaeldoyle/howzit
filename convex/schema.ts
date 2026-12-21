@@ -496,5 +496,11 @@ export default defineSchema({
     tells: v.optional(v.array(v.string())),
   })
     .index('by_profile', ['profileId'])
-    .index('by_profile_and_day', ['profileId', 'day']),
+    .index('by_profile_and_day', ['profileId', 'day'])
+    // Search across the whole chat, one person at a time. Plus only, see
+    // `canSearch`.
+    .searchIndex('search_text', {
+      searchField: 'text',
+      filterFields: ['profileId'],
+    }),
 })

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  canSearch,
   allowance,
   daysUntil,
   FULL_REPLIES_PER_DAY,
@@ -107,5 +108,13 @@ describe('heldBack', () => {
 
   it('offers what still works', () => {
     expect(heldBack('plus-only', 'training_plan', 0)).toContain('log')
+  })
+})
+
+describe('canSearch', () => {
+  it('lets Plus and the trial search, and not the free plan', () => {
+    expect(canSearch('plus')).toBe(true)
+    expect(canSearch('trial')).toBe(true)
+    expect(canSearch('free')).toBe(false)
   })
 })

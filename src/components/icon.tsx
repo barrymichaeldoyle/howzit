@@ -37,6 +37,7 @@ export type IconName =
   | 'drop'
   | 'leaf'
   | 'chat'
+  | 'search'
 
 type IconProps = { name: IconName; color: string; size?: number }
 
@@ -77,6 +78,7 @@ const SF_SYMBOLS: Record<IconName, SFSymbol> = {
   drop: 'drop.fill',
   leaf: 'leaf.fill',
   chat: 'bubble.left.fill',
+  search: 'magnifyingglass',
 }
 
 /** SF Symbols on iOS. Elsewhere, line icons drawn on a 24 unit grid. */
@@ -298,6 +300,12 @@ function DrawnIcon({ name, color, size = 24 }: IconProps) {
       )}
       {name === 'chat' && (
         <Path d="M4 5h16v11H9l-5 4z" {...line} strokeLinejoin="round" />
+      )}
+      {name === 'search' && (
+        <>
+          <Circle cx={11} cy={11} r={7} {...line} />
+          <Line x1={16} y1={16} x2={21} y2={21} {...line} />
+        </>
       )}
       {name === 'close' && (
         <>
