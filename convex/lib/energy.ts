@@ -20,7 +20,12 @@ export function kjToKcal(kj: number): number {
  * not accurate enough to justify decimals.
  */
 export function formatEnergy(kj: number, unit: EnergyUnit): string {
-  return `${Math.round(inUnit(kj, unit))} ${unit}`
+  return `${energyFigure(kj, unit)} ${unit}`
+}
+
+/** The number `formatEnergy` shows, for a place that sets the unit apart. */
+export function energyFigure(kj: number, unit: EnergyUnit): string {
+  return String(Math.round(inUnit(kj, unit)))
 }
 
 /** Kilojoules in the person's unit, unrounded, for sums and bars. */

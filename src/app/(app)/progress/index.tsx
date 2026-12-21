@@ -14,7 +14,7 @@ import { Segmented } from '@/components/segmented'
 import { WeekRecapCard } from '@/components/week-recap'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
-import { formatEnergy, kjToKcal } from '@/convex/lib/energy'
+import { energyFigure, kjToKcal } from '@/convex/lib/energy'
 import { LIMITS } from '@/convex/lib/person'
 import { bodyWeight, toKg } from '@/convex/lib/weight'
 import { useTotals, useWeights } from '@/hooks/use-day'
@@ -199,11 +199,16 @@ function GettingStarted() {
 /** One number with what it counts, for the first days and for comparisons. */
 function Stat({
   figure,
+  unit,
   label,
   note,
   color,
 }: {
   figure: string
+  // Drawn smaller than the figure. Tiles shrink a figure that does not
+  // fit, so a long unit such as "kcal" made one tile's number smaller
+  // than its neighbour's.
+  unit?: string
   label: string
   note?: string | undefined
   // The figure's colour, matching the ring or chart it belongs to.
@@ -214,7 +219,7 @@ function Stat({
     <View
       style={[styles.stat, { backgroundColor: theme.backgroundElement }]}
       accessible
-      accessibilityLabel={`${label}: ${figure}${note === undefined ? '' : `, ${note}`}`}
+      accessibilityLabel={`${label}: ${figure}${unit === undefined ? '' : ` ${unit}`}${note === undefined ? '' : `, ${note}`}`}
     >
       <ThemedText type="small" themeColor="textSecondary">
         {label}
@@ -226,6 +231,11 @@ function Stat({
         style={{ color }}
       >
         {figure}
+        {unit !== undefined && (
+          <ThemedText
+            style={[styles.statUnit, { color }]}
+          >{` ${unit}`}</ThemedText>
+        )}
       </ThemedText>
       {note !== undefined && (
         <ThemedText type="small" themeColor="textSecondary">
@@ -338,13 +348,15 @@ export default function ProgressScreen() {
                 <Stat
                   label="Energy a day"
                   color={theme.energy}
-                  figure={formatEnergy(all.energyKj, unit)}
+                  figure={energyFigure(all.energyKj, unit)}
+                  unit={unit}
                   note={`over ${all.logged} logged ${all.logged === 1 ? 'day' : 'days'}`}
                 />
                 <Stat
                   label="Protein a day"
                   color={theme.protein}
-                  figure={`${Math.round(all.proteinG)} g`}
+                  figure={String(Math.round(all.proteinG))}
+                  unit="g"
                   note={
                     proteinTarget === undefined
                       ? undefined
@@ -357,7 +369,8 @@ export default function ProgressScreen() {
               <Stat
                 label="Training"
                 color={theme.training}
-                figure={`${Math.round(all.minutes)} min`}
+                figure={String(Math.round(all.minutes))}
+                unit="min"
                 note={`across ${all.trainedDays} ${all.trainedDays === 1 ? 'day' : 'days'}`}
               />
             )}
@@ -385,7 +398,8 @@ export default function ProgressScreen() {
                 <Stat
                   label="Energy a day"
                   color={theme.energy}
-                  figure={formatEnergy(now.energyKj, unit)}
+                  figure={energyFigure(now.energyKj, unit)}
+                  unit={unit}
                   note={changeText(
                     energy(now.energyKj),
                     energy(before.energyKj),
@@ -395,13 +409,15 @@ export default function ProgressScreen() {
                 <Stat
                   label="Protein a day"
                   color={theme.protein}
-                  figure={`${Math.round(now.proteinG)} g`}
+                  figure={String(Math.round(now.proteinG))}
+                  unit="g"
                   note={changeText(now.proteinG, before.proteinG, 'g')}
                 />
                 <Stat
                   label="Training"
                   color={theme.training}
-                  figure={`${Math.round(now.minutes)} min`}
+                  figure={String(Math.round(now.minutes))}
+                  unit="min"
                   note={changeText(now.minutes, before.minutes, 'min')}
                 />
                 <Stat
@@ -605,5 +621,6 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: 2,
   },
+  statUnit: { fontSize: 17, fontWeight: 600 },
   weighIn: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.three },
 })
