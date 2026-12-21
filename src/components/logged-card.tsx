@@ -8,6 +8,7 @@ import {
   CardRow,
   ChatCard,
 } from '@/components/chat-card'
+import { dayFigure, FinerBars } from '@/components/finer-bars'
 import { TargetBar } from '@/components/target-bar'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
@@ -16,12 +17,14 @@ import { formatEnergy, inUnit, type EnergyUnit } from '@/convex/lib/energy'
 import { useDay } from '@/hooks/use-day'
 import { useRemoveEntry } from '@/hooks/use-log'
 import { usePlans } from '@/hooks/use-plans'
-import { useProfile } from '@/hooks/use-profile'
+import { useProfile, useTracking } from '@/hooks/use-profile'
 import { useTheme } from '@/hooks/use-theme'
 import { useToday } from '@/hooks/use-today'
+import type { Tracking } from '@/convex/lib/tracking'
 import { openMeals } from '@/lib/meals'
 import { planName } from '@/lib/standing'
 import { problemText } from '@/lib/problem'
+import { isGrams, togetherLine } from '@/lib/together'
 
 type LoggedEntry = {
   _id: Id<'entries'>
@@ -29,6 +32,10 @@ type LoggedEntry = {
   description: string
   energyKj: number
   proteinG: number
+  // Null for food logged before these were estimated. Absent while the
+  // server is older than this app.
+  fibreG?: number | null
+  satFatG?: number | null
   estimate: boolean
 }
 
@@ -56,6 +63,9 @@ export function LoggedCard({
   const theme = useTheme()
   const today = useToday()
   const unit = useProfile()?.energyUnit ?? 'kJ'
+  // Fibre and saturated fat show here only for those who track them on
+  // Today, so the chat and Today agree.
+  const tracking = useTracking()
   const removeEntry = useRemoveEntry()
   const [error, setError] = useState<string | null>(null)
 
@@ -94,6 +104,16 @@ export function LoggedCard({
                 <CardChip icon="protein" hue={theme.protein}>
                   {`${Math.round(entry.proteinG)} g protein`}
                 </CardChip>
+                {tracking?.fibre === true && isGrams(entry.fibreG) && (
+                  <CardChip icon="leaf" hue={theme.weighed}>
+                    {`${Math.round(entry.fibreG)} g fibre`}
+                  </CardChip>
+                )}
+                {tracking?.satFat === true && isGrams(entry.satFatG) && (
+                  <CardChip icon="heart" hue={theme.gold}>
+                    {`${Math.round(entry.satFatG)} g saturated fat`}
+                  </CardChip>
+                )}
               </>
             }
           >
@@ -113,12 +133,7 @@ export function LoggedCard({
       </CardList>
       {entries.length > 1 && (
         <ThemedText type="small" themeColor="textSecondary" numeric>
-          {`Together: ${entries.some((entry) => entry.estimate) ? 'about ' : ''}${formatEnergy(
-            entries.reduce((sum, entry) => sum + entry.energyKj, 0),
-            unit,
-          )} and ${Math.round(
-            entries.reduce((sum, entry) => sum + entry.proteinG, 0),
-          )} g protein`}
+          {togetherLine(entries, unit, tracking)}
         </ThemedText>
       )}
       {removed > 0 && (
@@ -133,14 +148,25 @@ export function LoggedCard({
         </ThemedText>
       )}
       {latest && entries.some((entry) => entry.day === today) && (
-        <DaySoFar today={today} unit={unit} />
+        <DaySoFar today={today} unit={unit} tracking={tracking} />
       )}
     </ChatCard>
   )
 }
 
-/** Today's energy and protein against the day's targets, in small. */
-function DaySoFar({ today, unit }: { today: string; unit: EnergyUnit }) {
+/**
+ * Today's energy and protein against the day's targets, in small, and
+ * fibre and saturated fat for those who track them, as on Today.
+ */
+function DaySoFar({
+  today,
+  unit,
+  tracking,
+}: {
+  today: string
+  unit: EnergyUnit
+  tracking: Tracking | undefined
+}) {
   const theme = useTheme()
   const day = useDay(today)
   const profile = useProfile()
@@ -189,6 +215,13 @@ function DaySoFar({ today, unit }: { today: string; unit: EnergyUnit }) {
         unit="g"
         color="protein"
       />
+      {tracking !== undefined && (
+        <FinerBars
+          tracking={tracking}
+          fibreG={dayFigure(day.fibreG, day.entries.length)}
+          satFatG={dayFigure(day.satFatG, day.entries.length)}
+        />
+      )}
     </View>
   )
 }

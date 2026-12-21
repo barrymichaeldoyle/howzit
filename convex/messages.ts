@@ -83,6 +83,9 @@ export const list = query({
                     description: entry.description,
                     energyKj: entry.energyKj,
                     proteinG: entry.proteinG,
+                    // Null for food logged before these were estimated.
+                    fibreG: entry.fibreG ?? null,
+                    satFatG: entry.satFatG ?? null,
                     estimate: entry.source === 'estimate',
                   })),
                   removed: entries.removed,
