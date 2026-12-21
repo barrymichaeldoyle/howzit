@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { TextLayoutEvent } from 'react-native'
+import { useWindowDimensions, type TextLayoutEvent } from 'react-native'
 import { balancedWidth, snugWidth } from '@/lib/snug'
 
 type Measured = {
@@ -23,11 +23,15 @@ const fresh = (key: string): Measured => ({
  * at full width with a ragged gap down one side. A single short part is
  * also balanced, so no word is left alone on the last line.
  *
- * `key` is the text. `count` is how many Text parts report in. Text that
+ * `text` is the words in the box. `count` is how many Text parts report in. Text that
  * is still being written is left alone with `on` false, or every word
  * would move the box.
  */
-export function useSnug(key: string, count: number, on = true) {
+export function useSnug(text: string, count: number, on = true) {
+  // A width measured at one text size squeezes the words at a larger one,
+  // so a change in Settings measures again.
+  const { fontScale } = useWindowDimensions()
+  const key = `${fontScale} ${text}`
   const [state, setState] = useState(() => fresh(key))
   // New text is measured from scratch.
   const now = state.key === key ? state : fresh(key)
