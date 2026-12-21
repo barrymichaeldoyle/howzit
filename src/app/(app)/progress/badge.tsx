@@ -60,7 +60,11 @@ export default function BadgeScreen() {
       </View>
       {badge.earned ? (
         badge.earnedOn !== null && (
-          <ThemedText type="label" themeColor="textSecondary">
+          <ThemedText
+            type="label"
+            themeColor="textSecondary"
+            style={styles.mid}
+          >
             Earned on {longDay(badge.earnedOn)}
           </ThemedText>
         )
@@ -81,7 +85,12 @@ export default function BadgeScreen() {
               ]}
             />
           </View>
-          <ThemedText type="label" themeColor="textSecondary" numeric>
+          <ThemedText
+            type="label"
+            themeColor="textSecondary"
+            numeric
+            style={styles.mid}
+          >
             {badge.have} of {badge.goal} {badge.goal === 1 ? one : many}
           </ThemedText>
         </View>
