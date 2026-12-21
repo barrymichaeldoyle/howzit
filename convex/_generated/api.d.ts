@@ -76,6 +76,7 @@ import type * as lib_release from "../lib/release.js";
 import type * as lib_rich from "../lib/rich.js";
 import type * as lib_secondPerson from "../lib/secondPerson.js";
 import type * as lib_sendMessage from "../lib/sendMessage.js";
+import type * as lib_sleep from "../lib/sleep.js";
 import type * as lib_spend from "../lib/spend.js";
 import type * as lib_stats from "../lib/stats.js";
 import type * as lib_strength from "../lib/strength.js";
@@ -182,6 +183,7 @@ declare const fullApi: ApiFromModules<{
   "lib/rich": typeof lib_rich;
   "lib/secondPerson": typeof lib_secondPerson;
   "lib/sendMessage": typeof lib_sendMessage;
+  "lib/sleep": typeof lib_sleep;
   "lib/spend": typeof lib_spend;
   "lib/stats": typeof lib_stats;
   "lib/strength": typeof lib_strength;
