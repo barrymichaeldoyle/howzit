@@ -583,6 +583,16 @@ a real phone through TestFlight.
 npx eas-cli build -p ios --profile testflight --non-interactive
 ```
 
+- When the EAS plan has no builds left, build on this Mac and upload the
+  result. The `production` submit profile in `eas.json` sends it to App
+  Store Connect for TestFlight:
+  ```sh
+  npx eas-cli build -p ios --profile production --local --output howzit.ipa
+  npx eas-cli submit -p ios --path howzit.ipa --profile production
+  ```
+  A local build signs with a temporary keychain, so run it from a normal
+  terminal. A sandboxed shell cannot reach the keychain and fails at
+  signing.
 - Signing is local. `credentials.json` and `credentials/` hold the
   distribution certificate and the App Store provisioning profile
   for your App ID. Both are gitignored. In a fresh clone, run

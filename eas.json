@@ -29,5 +29,12 @@
       "credentialsSource": "local",
       "channel": "testflight"
     }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "ascAppId": "6846522533"
+      }
+    }
   }
 }
