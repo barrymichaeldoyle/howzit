@@ -530,6 +530,9 @@ between them with a tap on the wrist when it ends. The rest also offers
 to change the set just done, for when it went heavier, lighter or short.
 A new weight carries to the sets after it not done yet that were at the
 old one, as on the phone.
+A held set such as a plank counts down when tapped and ticks itself
+when time is up. The list goes to the timer when it starts, wherever it
+was scrolled, and on to the next set when the rest ends.
 
 - The watch reaches the server through `/glance/gym` with the key the
   phone gave it, not a Clerk session. `convex/watchGym.ts` runs the same

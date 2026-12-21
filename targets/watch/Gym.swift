@@ -123,6 +123,15 @@ struct Rest: Equatable {
   let set: Int
 }
 
+/// A timed set being held, such as a plank. Ticked off when time is up,
+/// as on the phone.
+struct Hold: Equatable {
+  let endsAt: Date
+  let item: Int
+  let set: Int
+  let name: String
+}
+
 /// The gym session on the wrist. The server holds what is done. Sets not
 /// done yet, as changed here, are kept on the watch, so lowering the wrist
 /// between sets loses nothing.
@@ -134,6 +143,7 @@ final class GymStore: ObservableObject {
   @Published private(set) var loaded = false
   @Published var problem: String?
   @Published private(set) var rest: Rest?
+  @Published private(set) var hold: Hold?
   @Published private(set) var saving = false
   /// Set once the session is finished here, for the line that says so.
   @Published private(set) var finished: String?
@@ -142,9 +152,11 @@ final class GymStore: ObservableObject {
   /// does not count the wait.
   private var lastTickAt: Date?
   private var restTask: Task<Void, Never>?
+  private var holdTask: Task<Void, Never>?
   private var saves: Task<Void, Never>?
   private static let storeKey = "gymSession"
   private static let restNote = "gym-rest"
+  private static let holdNote = "gym-hold"
 
   private init() {
     if let data = UserDefaults.standard.data(forKey: Self.storeKey),
@@ -166,6 +178,10 @@ final class GymStore: ObservableObject {
   /// Reads the session again. Waits for saves still going out first, so
   /// a set just ticked is not shown undone for a moment.
   func refresh(afterSaves: Bool = true) async {
+    // A hold that ran out while the wrist was down was done.
+    if let hold, hold.endsAt <= .now {
+      finishHold()
+    }
     if afterSaves {
       await saves?.value
     }
@@ -220,6 +236,10 @@ final class GymStore: ObservableObject {
   func toggle(item index: Int, set at: Int) {
     guard var session, let sets = session.items[index].sets, at < sets.count else { return }
     let ticking = !sets[at].done
+    if let hold, hold.item == index, hold.set == at {
+      self.hold = nil
+      cancelHold()
+    }
     session.items[index].sets?[at].done = ticking
     self.session = session
     keep()
@@ -429,18 +449,69 @@ final class GymStore: ObservableObject {
       WKInterfaceDevice.current().play(.notification)
       self.rest = nil
     }
+    notify(Self.restNote, title: "Rest over", body: "Next: \(rest.next)", at: rest.endsAt)
+  }
+
+  /// A notification for when the wrist is down, replacing any of the same
+  /// kind. Only once the person has allowed them.
+  private func notify(_ id: String, title: String, body: String, at date: Date) {
     let center = UNUserNotificationCenter.current()
-    center.removePendingNotificationRequests(withIdentifiers: [Self.restNote])
+    center.removePendingNotificationRequests(withIdentifiers: [id])
     Task {
       let settings = await center.notificationSettings()
       guard settings.authorizationStatus == .authorized else { return }
       let content = UNMutableNotificationContent()
-      content.title = "Rest over"
-      content.body = "Next: \(rest.next)"
+      content.title = title
+      content.body = body
       content.sound = .default
-      let wait = max(1, rest.endsAt.timeIntervalSinceNow)
+      let wait = max(1, date.timeIntervalSinceNow)
       let trigger = UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)
-      try? await center.add(UNNotificationRequest(identifier: Self.restNote, content: content, trigger: trigger))
+      try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
+  }
+
+  // MARK: Holds
+
+  /// Starts timing a held set for its seconds. The rest before it stops.
+  func startHold(item index: Int, set at: Int) {
+    guard let session, let set = session.items[index].sets?[safe: at], !set.done else { return }
+    stopRest()
+    let name = session.items[index].name
+    let hold = Hold(
+      endsAt: .now.addingTimeInterval(Double(max(1, set.reps))), item: index, set: at, name: name)
+    self.hold = hold
+    WKInterfaceDevice.current().play(.start)
+    holdTask?.cancel()
+    holdTask = Task { [weak self] in
+      let wait = hold.endsAt.timeIntervalSinceNow
+      if wait > 0 {
+        try? await Task.sleep(for: .seconds(wait))
+      }
+      guard !Task.isCancelled, let self, self.hold == hold else { return }
+      self.finishHold()
+    }
+    notify(Self.holdNote, title: "Time", body: "\(name), set \(at + 1) done", at: hold.endsAt)
+  }
+
+  /// Ticks the held set off, early or on time, which starts the rest.
+  func finishHold() {
+    guard let hold else { return }
+    self.hold = nil
+    cancelHold()
+    if session?.items[safe: hold.item]?.sets?[safe: hold.set]?.done == false {
+      WKInterfaceDevice.current().play(.success)
+      toggle(item: hold.item, set: hold.set)
+    }
+  }
+
+  /// Stops timing without ticking the set.
+  func stopHold() {
+    hold = nil
+    cancelHold()
+  }
+
+  private func cancelHold() {
+    holdTask?.cancel()
+    UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.holdNote])
   }
 }

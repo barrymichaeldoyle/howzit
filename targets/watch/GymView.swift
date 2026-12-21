@@ -73,54 +73,75 @@ struct GymView: View {
 
   @ViewBuilder private var content: some View {
     if let session = store.session {
-      List {
-        if let rest = store.rest {
-          Section {
-            RestRow(rest: rest, done: doneText(rest, in: session)) {
-              editing = SetRef(item: rest.item, set: rest.set)
-            }
-          }
-        }
-        ForEach(Array(session.items.enumerated()), id: \.offset) { index, item in
-          Section {
-            if item.isCardio {
-              cardioRow(item, index: index, planned: session.planId != nil)
-            } else {
-              ForEach(Array((item.sets ?? []).enumerated()), id: \.offset) { at, set in
-                setRow(set, number: at + 1, item: item, index: index, at: at, unit: session.unit)
-              }
-              Button {
-                store.addSet(item: index)
-              } label: {
-                Label("Add a set", systemImage: "plus")
-                  .foregroundStyle(.secondary)
+      ScrollViewReader { scroller in
+        List {
+          if let hold = store.hold {
+            Section { HoldRow(hold: hold) }
+              .id(timerId)
+          } else if let rest = store.rest {
+            Section {
+              RestRow(rest: rest, done: doneText(rest, in: session)) {
+                editing = SetRef(item: rest.item, set: rest.set)
               }
             }
-          } header: {
-            Text(item.name)
-          } footer: {
-            if !item.plan.isEmpty {
-              Text(item.plan)
+            .id(timerId)
+          }
+          ForEach(Array(session.items.enumerated()), id: \.offset) { index, item in
+            Section {
+              if item.isCardio {
+                cardioRow(item, index: index, planned: session.planId != nil)
+              } else {
+                ForEach(Array((item.sets ?? []).enumerated()), id: \.offset) { at, set in
+                  setRow(set, number: at + 1, item: item, index: index, at: at, unit: session.unit)
+                    .id(setId(index, at))
+                }
+                Button {
+                  store.addSet(item: index)
+                } label: {
+                  Label("Add a set", systemImage: "plus")
+                    .foregroundStyle(.secondary)
+                }
+              }
+            } header: {
+              Text(item.name)
+            } footer: {
+              if !item.plan.isEmpty {
+                Text(item.plan)
+              }
+            }
+          }
+          if let problem = store.problem {
+            Text(problem)
+              .font(.footnote)
+              .foregroundStyle(.secondary)
+          }
+          if session.planId != nil {
+            Section {
+              Button("Finish") { confirming = true }
+                .tint(Color.accentColor)
+                .disabled(store.saving)
+            } footer: {
+              Text("Swipe a set to change it, or change it from the rest.")
+            }
+          } else {
+            Section {
+            } footer: {
+              Text("Swipe a set to change it, or change it from the rest. Finish the session on your iPhone.")
             }
           }
         }
-        if let problem = store.problem {
-          Text(problem)
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-        }
-        if session.planId != nil {
-          Section {
-            Button("Finish") { confirming = true }
-              .tint(Color.accentColor)
-              .disabled(store.saving)
-          } footer: {
-            Text("Swipe a set to change it, or change it from the rest.")
+        // The timer sits at the top, so a tick further down the list would
+        // start it out of sight. Go to it, and on to the next set after.
+        .onChange(of: store.rest) { old, new in
+          if new != nil, old == nil {
+            withAnimation { scroller.scrollTo(timerId, anchor: .top) }
+          } else if new == nil, let old, let next = nextSet(after: old.item, in: session) {
+            withAnimation { scroller.scrollTo(next, anchor: .center) }
           }
-        } else {
-          Section {
-          } footer: {
-            Text("Swipe a set to change it, or change it from the rest. Finish the session on your iPhone.")
+        }
+        .onChange(of: store.hold) { old, new in
+          if new != nil, old == nil {
+            withAnimation { scroller.scrollTo(timerId, anchor: .top) }
           }
         }
       }
@@ -162,11 +183,36 @@ struct GymView: View {
     return setText(set, timed: session.items[rest.item].timed == true, unit: session.unit)
   }
 
+  private let timerId = "timer"
+
+  private func setId(_ item: Int, _ set: Int) -> String { "set-\(item)-\(set)" }
+
+  /// The first set not done yet, from this exercise on.
+  private func nextSet(after item: Int, in session: GymSession) -> String? {
+    let order = Array(session.items.indices[item...]) + Array(session.items.indices[..<item])
+    for index in order {
+      if let at = session.items[index].sets?.firstIndex(where: { !$0.done }) {
+        return setId(index, at)
+      }
+    }
+    return nil
+  }
+
   private func setRow(
     _ set: GymSet, number: Int, item: GymItem, index: Int, at: Int, unit: String
   ) -> some View {
     Button {
-      store.toggle(item: index, set: at)
+      // A held set is timed first, as on the phone. Tapping it while it is
+      // timed ticks it straight away.
+      if item.timed == true, !set.done {
+        if let hold = store.hold, hold.item == index, hold.set == at {
+          store.finishHold()
+        } else {
+          store.startHold(item: index, set: at)
+        }
+      } else {
+        store.toggle(item: index, set: at)
+      }
     } label: {
       HStack {
         Text("\(number)")
@@ -178,11 +224,12 @@ struct GymView: View {
           .lineLimit(1)
           .minimumScaleFactor(0.7)
         Spacer(minLength: 4)
-        Image(systemName: set.done ? "checkmark.circle.fill" : "circle")
+        Image(systemName: rowIcon(set, timed: item.timed == true, index: index, at: at))
           .font(.title3)
           .foregroundStyle(set.done ? Color.accentColor : .secondary)
       }
     }
+    .accessibilityHint(item.timed == true && !set.done ? "Starts the timer" : "")
     .accessibilityLabel("Set \(number), \(setText(set, timed: item.timed == true, unit: unit))")
     .accessibilityValue(set.done ? "Done" : "Not done")
     .swipeActions(edge: .trailing) {
@@ -216,6 +263,47 @@ struct GymView: View {
       }
     }
     .disabled(!planned)
+  }
+}
+
+extension GymView {
+  /// A ring to tick, a tick when done, and a timer on a held set not done.
+  fileprivate func rowIcon(_ set: GymSet, timed: Bool, index: Int, at: Int) -> String {
+    if set.done {
+      return "checkmark.circle.fill"
+    }
+    if let hold = store.hold, hold.item == index, hold.set == at {
+      return "timer.circle.fill"
+    }
+    return timed ? "timer" : "circle"
+  }
+}
+
+/// A held set counting down, with ticking it early or stopping.
+private struct HoldRow: View {
+  @ObservedObject private var store = GymStore.shared
+  let hold: Hold
+
+  var body: some View {
+    VStack(spacing: 6) {
+      Text(timerInterval: Date.now...max(hold.endsAt, .now), countsDown: true)
+        .font(.system(.title, design: .rounded, weight: .bold).monospacedDigit())
+        .foregroundStyle(Color.accentColor)
+      Text("\(hold.name), set \(hold.set + 1)")
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+      // Bordered, so each is its own target and not the whole row.
+      HStack {
+        Button("Done") { store.finishHold() }
+        Button("Stop") { store.stopHold() }
+      }
+      .buttonStyle(.bordered)
+      .font(.footnote)
+    }
+    .frame(maxWidth: .infinity)
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel("Holding")
   }
 }
 
