@@ -289,12 +289,14 @@ function serverFor(
       if (!tool) {
         return toolError(`Unknown tool: ${name}`)
       }
-      await ctx.runMutation(internal.admin.record, {
-        ...caller,
-        tool: name,
-        args: auditArgs(tool, args),
-      })
       try {
+        // Inside the try so a failed write comes back as a tool error. The
+        // read still never runs without its audit row.
+        await ctx.runMutation(internal.admin.record, {
+          ...caller,
+          tool: name,
+          args: auditArgs(tool, args),
+        })
         return toolJson(await tool.run(ctx, args))
       } catch (error) {
         return toolError(errorMessage(error))

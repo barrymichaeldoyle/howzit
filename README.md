@@ -777,7 +777,7 @@ To connect Claude:
 
 ```sh
 npx convex env set ADMIN_USER_IDS user_...
-npx convex env set ADMIN_CLIENT_IDS <the connector's OAuth app id>
+npx convex env set ADMIN_CLIENT_IDS CONNECTOR_ID   # the id from step 2
 npx convex env set ADMIN_READS_CHATS on   # only once the policy allows it
 ```
 

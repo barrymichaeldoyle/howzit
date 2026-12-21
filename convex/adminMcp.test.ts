@@ -390,6 +390,50 @@ describe('admin MCP endpoint', () => {
     expect(JSON.stringify(read.value)).not.toContain(':80')
   })
 
+  it('says when a day’s log was cut, after leaving out imports', async () => {
+    vi.stubEnv('ADMIN_READS_CHATS', 'on')
+    const t = convexTest(schema, modules)
+    const barryId = await profileOf(t, barry)
+    await t.run(async (ctx) => {
+      const day = '2026-12-11'
+      for (let index = 0; index < 200; index += 1) {
+        await ctx.db.insert('workouts', {
+          profileId: barryId,
+          day,
+          description: 'Imported walk',
+          minutes: 1,
+          energyKj: 10,
+          fromGarmin: true,
+        })
+        await ctx.db.insert('entries', {
+          profileId: barryId,
+          day,
+          description: 'Almond',
+          energyKj: 30,
+          proteinG: 1,
+          source: 'estimate',
+        })
+      }
+      await ctx.db.insert('workouts', {
+        profileId: barryId,
+        day,
+        description: 'Gym',
+        minutes: 45,
+        energyKj: 900,
+      })
+    })
+    const read = await call(t, 'read_day', {
+      person: barryId,
+      day: '2026-12-11',
+    })
+    expect(read.value?.['workouts']).toEqual([
+      { description: 'Gym', minutes: 45, energyKj: 900 },
+    ])
+    expect(read.value?.['note']).toBe(
+      'Only the first 200 food entries were read.',
+    )
+  })
+
   it('records every call before it runs', async () => {
     const t = convexTest(schema, modules)
     await call(t, 'usage', { from: '2026-12-11' })
