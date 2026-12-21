@@ -114,10 +114,13 @@ enum Weight {
   }
 }
 
-/// A rest between sets, counting down to the next one.
+/// A rest between sets, counting down to the next one. Keeps which set
+/// was just done, so it can be changed from the rest.
 struct Rest: Equatable {
   let endsAt: Date
   let next: String
+  let item: Int
+  let set: Int
 }
 
 /// The gym session on the wrist. The server holds what is done. Sets not
@@ -223,19 +226,29 @@ final class GymStore: ObservableObject {
     if ticking {
       WKInterfaceDevice.current().play(.click)
       lastTickAt = .now
-      startRest(after: index, in: session)
+      startRest(after: index, set: at, in: session)
     } else {
       stopRest()
     }
     enqueue(index)
   }
 
-  /// A set's weight and reps changed. A done set is saved again.
+  /// A set's weight and reps changed. A done set is saved again. As on the
+  /// phone, the sets after it not done yet that were at the same weight
+  /// follow, since a change of dumbbells usually sticks.
   func change(item index: Int, set at: Int, weightKg: Double, reps: Int) {
     guard var session, let sets = session.items[index].sets, at < sets.count else { return }
     let before = sets[at]
-    session.items[index].sets?[at].weightKg = max(0, weightKg)
+    let weight = max(0, weightKg)
+    session.items[index].sets?[at].weightKg = weight
     session.items[index].sets?[at].reps = max(1, reps)
+    if weight != before.weightKg {
+      for later in sets.indices where later > at && !sets[later].done
+        && sets[later].weightKg == before.weightKg
+      {
+        session.items[index].sets?[later].weightKg = weight
+      }
+    }
     self.session = session
     keep()
     if before.done {
@@ -368,7 +381,7 @@ final class GymStore: ObservableObject {
 
   // MARK: Rest
 
-  private func startRest(after index: Int, in session: GymSession) {
+  private func startRest(after index: Int, set at: Int, in session: GymSession) {
     let items = session.items
     let order = Array(items[index...]) + Array(items[..<index])
     guard let next = order.first(where: \.left) else {
@@ -376,7 +389,8 @@ final class GymStore: ObservableObject {
       return
     }
     let seconds = items[index].restSeconds ?? 90
-    let rest = Rest(endsAt: .now.addingTimeInterval(seconds), next: next.name)
+    let rest = Rest(
+      endsAt: .now.addingTimeInterval(seconds), next: next.name, item: index, set: at)
     self.rest = rest
     schedule(rest)
   }
@@ -389,7 +403,9 @@ final class GymStore: ObservableObject {
 
   func addRest(_ seconds: Double) {
     guard let rest else { return }
-    let longer = Rest(endsAt: rest.endsAt.addingTimeInterval(seconds), next: rest.next)
+    let longer = Rest(
+      endsAt: rest.endsAt.addingTimeInterval(seconds), next: rest.next, item: rest.item,
+      set: rest.set)
     self.rest = longer
     schedule(longer)
   }

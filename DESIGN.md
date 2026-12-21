@@ -534,7 +534,8 @@ screen rather than a new tab.
   ticked). A tap ticks, a swipe offers Change and Remove, and "Add a set"
   ends each exercise. Change opens two numbers with minus and plus, and
   the Digital Crown turns the one selected. The rest timer sits at the
-  top of the list in the accent colour, with "+15 s" and "Skip".
+  top of the list in the accent colour, with "+15 s" and "Skip", and
+  under them "Change 8 × 60 kg" for the set just done.
 - **Drawings**: 25 exercises have Everkinetic start and finish drawings
   (CC BY-SA 3.0, via wger), bundled in `assets/exercises` so they work
   without signal. They cross-fade on a white card, or sit side by side

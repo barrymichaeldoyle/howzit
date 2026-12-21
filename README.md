@@ -526,7 +526,10 @@ Dumbbell weights are per dumbbell.
 The watch app (`targets/watch`) opens today's gym session from its Today
 screen. Sets are ticked off with a tap, changed with a swipe (the
 Digital Crown turns the weight or the reps), and a rest timer runs
-between them with a tap on the wrist when it ends.
+between them with a tap on the wrist when it ends. The rest also offers
+to change the set just done, for when it went heavier, lighter or short.
+A new weight carries to the sets after it not done yet that were at the
+old one, as on the phone.
 
 - The watch reaches the server through `/glance/gym` with the key the
   phone gave it, not a Clerk session. `convex/watchGym.ts` runs the same

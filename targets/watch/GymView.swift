@@ -75,7 +75,11 @@ struct GymView: View {
     if let session = store.session {
       List {
         if let rest = store.rest {
-          Section { RestRow(rest: rest) }
+          Section {
+            RestRow(rest: rest, done: doneText(rest, in: session)) {
+              editing = SetRef(item: rest.item, set: rest.set)
+            }
+          }
         }
         ForEach(Array(session.items.enumerated()), id: \.offset) { index, item in
           Section {
@@ -111,12 +115,12 @@ struct GymView: View {
               .tint(Color.accentColor)
               .disabled(store.saving)
           } footer: {
-            Text("Swipe a set to change it.")
+            Text("Swipe a set to change it, or change it from the rest.")
           }
         } else {
           Section {
           } footer: {
-            Text("Swipe a set to change it. Finish the session on your iPhone.")
+            Text("Swipe a set to change it, or change it from the rest. Finish the session on your iPhone.")
           }
         }
       }
@@ -148,6 +152,14 @@ struct GymView: View {
       }
       .padding()
     }
+  }
+
+  /// The set the rest follows, as "8 × 60 kg", while it is still there.
+  private func doneText(_ rest: Rest, in session: GymSession) -> String? {
+    guard rest.item < session.items.count,
+      let set = session.items[rest.item].sets?[safe: rest.set], set.done
+    else { return nil }
+    return setText(set, timed: session.items[rest.item].timed == true, unit: session.unit)
   }
 
   private func setRow(
@@ -215,10 +227,14 @@ func setText(_ set: GymSet, timed: Bool, unit: String) -> String {
   return set.weightKg > 0 ? "\(set.reps) × \(Weight.text(set.weightKg, unit))" : "\(set.reps) reps"
 }
 
-/// The rest between sets, with more time or skipping it.
+/// The rest between sets, with more time or skipping it, and a way to
+/// change the set just done, for when it went heavier, lighter or short.
 private struct RestRow: View {
   @ObservedObject private var store = GymStore.shared
   let rest: Rest
+  /// The set just done, as "8 × 60 kg". Nil once it is gone.
+  let done: String?
+  let change: () -> Void
 
   var body: some View {
     VStack(spacing: 6) {
@@ -236,6 +252,16 @@ private struct RestRow: View {
       }
       .buttonStyle(.bordered)
       .font(.footnote)
+      if let done {
+        Button(action: change) {
+          Label("Change \(done)", systemImage: "slider.horizontal.3")
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+        }
+        .buttonStyle(.bordered)
+        .font(.footnote)
+        .accessibilityLabel("Change the set just done, \(done)")
+      }
     }
     .frame(maxWidth: .infinity)
     .accessibilityElement(children: .contain)
