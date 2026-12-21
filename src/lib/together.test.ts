@@ -36,7 +36,8 @@ describe('togetherLine', () => {
   })
 
   it('leaves out a figure that one of the foods lacks', () => {
-    const older = { ...toast, fibreG: null, satFatG: undefined }
+    // One figure null, the other absent, as from an older server.
+    const older = { energyKj: 400, proteinG: 4, fibreG: null, estimate: false }
     expect(togetherLine([eggs, older], 'kJ', ALL)).toBe(
       'Together: about 1100 kJ and 16 g protein',
     )
