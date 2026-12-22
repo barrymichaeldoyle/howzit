@@ -11,6 +11,7 @@ const usage = {
 describe('costUsd', () => {
   it('prices fresh input and output by model', () => {
     expect(costUsd('claude-opus-5-5', usage)).toBeCloseTo(0.06)
+    expect(costUsd('claude-sonnet-5-6', usage)).toBeCloseTo(0.03)
     expect(costUsd('claude-sonnet-5-5', usage)).toBeCloseTo(0.03)
     expect(costUsd('claude-haiku-5-5', usage)).toBeCloseTo(0.0015)
   })

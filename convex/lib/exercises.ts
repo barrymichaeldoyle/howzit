@@ -61,6 +61,9 @@ export type Exercise = {
   // How it is measured when it is not sets of reps: minutes on a machine,
   // or seconds held. Absent for sets of reps.
   kind?: 'cardio' | 'hold'
+  // What it is usually loaded with, so a planned weight can be checked
+  // against a gym's equipment. Absent when it varies too much to say.
+  implement?: 'dumbbell' | 'barbell' | 'machine' | 'kettlebell'
 }
 
 // Listed loosely by body part. Order only breaks ties, so a pattern can be
@@ -68,6 +71,7 @@ export type Exercise = {
 export const EXERCISES: Exercise[] = [
   {
     id: 'bench-press',
+    implement: 'barbell',
     name: 'Bench press',
     pattern: /\b(barbell |flat )?bench( press)?\b/,
     primary: ['chest'],
@@ -80,6 +84,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'dumbbell-bench-press',
+    implement: 'dumbbell',
     name: 'Dumbbell bench press',
     pattern: /\b(dumbbell|db) (bench|chest press|press)\b/,
     primary: ['chest'],
@@ -116,6 +121,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'chest-press-machine',
+    implement: 'machine',
     name: 'Chest press machine',
     pattern: /\b(machine |seated )?chest press\b/,
     primary: ['chest'],
@@ -164,6 +170,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'deadlift',
+    implement: 'barbell',
     name: 'Deadlift',
     pattern: /\b(conventional |sumo |trap bar |hex bar |barbell )?deadlifts?\b/,
     primary: ['glutes', 'hamstrings', 'lowerBack'],
@@ -188,6 +195,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'good-morning',
+    implement: 'barbell',
     name: 'Good morning',
     pattern: /\bgood mornings?\b/,
     primary: ['hamstrings', 'lowerBack'],
@@ -212,6 +220,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'lat-pulldown',
+    implement: 'machine',
     name: 'Lat pulldown',
     // "Vertical traction" is what some gyms in Europe label the machine.
     pattern:
@@ -226,6 +235,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'barbell-row',
+    implement: 'barbell',
     name: 'Barbell row',
     pattern: /\b(barbell |bent[- ]over |pendlay |t[- ]?bar )rows?\b/,
     primary: ['upperBack', 'lats'],
@@ -238,6 +248,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'dumbbell-row',
+    implement: 'dumbbell',
     name: 'Dumbbell row',
     pattern: /\b(dumbbell|db|one[- ]arm|single[- ]arm|kroc) rows?\b/,
     primary: ['lats', 'upperBack'],
@@ -250,6 +261,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'seated-row',
+    implement: 'machine',
     name: 'Seated row',
     pattern: /\b(seated|cable|machine|low) (cable )?rows?\b/,
     primary: ['upperBack', 'lats'],
@@ -285,6 +297,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'face-pull',
+    implement: 'machine',
     name: 'Face pull',
     pattern: /\bface ?pulls?\b/,
     primary: ['rearDelts', 'upperBack'],
@@ -331,6 +344,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'arnold-press',
+    implement: 'dumbbell',
     name: 'Arnold press',
     pattern: /\barnold press\b/,
     primary: ['frontDelts', 'sideDelts'],
@@ -342,6 +356,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'lateral-raise',
+    implement: 'dumbbell',
     name: 'Lateral raise',
     pattern: /\b(lateral|side|cable lateral|lat) raises?\b|\blaterals\b/,
     primary: ['sideDelts'],
@@ -353,6 +368,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'front-raise',
+    implement: 'dumbbell',
     name: 'Front raise',
     pattern: /\bfront raises?\b/,
     primary: ['frontDelts'],
@@ -364,6 +380,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'rear-delt-fly',
+    implement: 'dumbbell',
     name: 'Rear delt fly',
     pattern:
       /\brear[- ]delts?( fly| flys| flies| raises?)?\b|\breverse (pec )?(fly|flys|flies|pec deck)\b|\bbent[- ]over raises?\b/,
@@ -376,6 +393,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'bicep-curl',
+    implement: 'dumbbell',
     name: 'Bicep curl',
     pattern:
       /\b(bicep|biceps|barbell|dumbbell|db|ez[- ]?bar|cable|spider) curls?\b|\bcurls?\b/,
@@ -389,6 +407,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'concentration-curl',
+    implement: 'dumbbell',
     name: 'Concentration curl',
     pattern: /\bconcentration curls?\b/,
     primary: ['biceps'],
@@ -414,6 +433,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'incline-curl',
+    implement: 'dumbbell',
     name: 'Incline dumbbell curl',
     pattern: /\bincline (dumbbell |db )?curls?\b/,
     primary: ['biceps'],
@@ -426,6 +446,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'hammer-curl',
+    implement: 'dumbbell',
     name: 'Hammer curl',
     pattern: /\bhammer curls?\b/,
     primary: ['biceps', 'forearms'],
@@ -445,6 +466,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'triceps-pushdown',
+    implement: 'machine',
     name: 'Triceps pushdown',
     pattern:
       /\b((tricep|triceps|rope|cable|straight[- ]bar) )?(push|press) ?downs?\b/,
@@ -469,6 +491,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'close-grip-bench',
+    implement: 'barbell',
     name: 'Close-grip bench press',
     pattern: /\bclose[- ]grip (bench|press|bench press)\b/,
     primary: ['triceps'],
@@ -480,6 +503,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'squat',
+    implement: 'barbell',
     name: 'Squat',
     pattern:
       /\b(back |barbell |box |high[- ]bar |low[- ]bar |bodyweight |air |smith )?squats?\b/,
@@ -493,6 +517,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'front-squat',
+    implement: 'barbell',
     name: 'Front squat',
     pattern: /\bfront squats?\b/,
     primary: ['quads'],
@@ -516,6 +541,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'hack-squat',
+    implement: 'machine',
     name: 'Hack squat',
     pattern: /\bhack squats?\b/,
     primary: ['quads'],
@@ -539,6 +565,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'leg-press',
+    implement: 'machine',
     name: 'Leg press',
     pattern: /\bleg press\b/,
     primary: ['quads', 'glutes'],
@@ -574,6 +601,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'leg-extension',
+    implement: 'machine',
     name: 'Leg extension',
     pattern: /\b(leg|quad) extensions?\b/,
     primary: ['quads'],
@@ -585,6 +613,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'leg-curl',
+    implement: 'machine',
     name: 'Leg curl',
     pattern:
       /\b(seated |lying |standing )?(leg|hamstring) curls?\b|\bnordic (curls?|hamstring)/,
@@ -620,6 +649,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'hip-adduction',
+    implement: 'machine',
     name: 'Hip adduction',
     pattern: /\b(hip )?adduct(or|ors|ion)\b|\bcopenhagen/,
     primary: ['adductors'],
@@ -630,6 +660,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'hip-abduction',
+    implement: 'machine',
     name: 'Hip abduction',
     pattern:
       /\b(hip )?abduct(or|ors|ion)\b|\bclam ?shells?\b|\bmonster walks?\b/,
@@ -639,6 +670,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'kettlebell-swing',
+    implement: 'kettlebell',
     name: 'Kettlebell swing',
     pattern: /\b(kettlebell |kb |russian )?swings?\b/,
     primary: ['glutes', 'hamstrings'],
@@ -662,6 +694,7 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'clean',
+    implement: 'barbell',
     name: 'Power clean',
     pattern: /\b(power |hang |squat )cleans?\b|\bclean and (press|jerk)\b/,
     primary: ['glutes', 'hamstrings', 'quads', 'traps'],

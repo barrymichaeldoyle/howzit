@@ -3,7 +3,7 @@ import type { Doc } from './_generated/dataModel'
 import { mutation, query, type MutationCtx } from './_generated/server'
 import { findProfile, requireProfile } from './lib/auth'
 import { isDay, shiftDay } from './lib/day'
-import { cleanHealth, healthFigures } from './lib/health'
+import { cleanHealth, cleanNight, healthFigures } from './lib/health'
 import {
   BACKFILL_DAYS,
   healthWeight,
@@ -127,7 +127,11 @@ async function store(
   }
 
   for (const { day, ...raw } of days) {
-    const figures = cleanHealth(raw)
+    const night = cleanNight(raw.night)
+    const figures = {
+      ...cleanHealth(raw),
+      ...(night === undefined ? {} : { night }),
+    }
     const existing = await ctx.db
       .query('healthDays')
       .withIndex('by_profile_and_day', (q) =>

@@ -54,7 +54,7 @@ const getContext: Tool = {
   name: 'get_context',
   title: 'Get today',
   description:
-    "Everything Howzit's coach knows right now: today's local date and time, the person's details and targets, what they have eaten and done today and yesterday, the week so far, their plan for the days ahead, routines, events, recent lifts and saved memories. Every id the other tools ask for comes from here. Energy is in kJ. Call this first, and again after a change if you need fresh totals.",
+    "Everything Howzit's coach knows right now: today's local date and time, the person's details and targets, what they have eaten and done today and yesterday, the week so far, their plan for the days ahead, routines, events, recent lifts, the equipment at their gyms and saved memories. Every id the other tools ask for comes from here. Energy is in kJ. Call this first, and again after a change if you need fresh totals.",
   inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   annotations: READ,
   run: async (ctx, profileId) => {

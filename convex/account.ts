@@ -69,6 +69,17 @@ async function purgeBatch(
     return true
   }
 
+  const gyms = await ctx.db
+    .query('gyms')
+    .withIndex('by_profile', (q) => q.eq('profileId', profileId))
+    .take(BATCH)
+  for (const gym of gyms) {
+    await ctx.db.delete(gym._id)
+  }
+  if (gyms.length > 0) {
+    return true
+  }
+
   const gaps = await ctx.db
     .query('gaps')
     .withIndex('by_profile', (q) => q.eq('profileId', profileId))

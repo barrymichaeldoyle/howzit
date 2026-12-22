@@ -8,7 +8,8 @@ export type HealthSource = 'Apple Health' | 'Garmin'
 /**
  * A day's figures from Apple Health and Garmin together, or null when
  * neither has any. Garmin's win where both have one, since the watch
- * measured them, and the sources say where the figures came from.
+ * measured them, and the sources say where the figures came from. Sleep
+ * is taken whole from one source, never field by field.
  */
 export async function healthOn(
   ctx: QueryCtx,
@@ -41,6 +42,21 @@ export async function healthOn(
     if (kept.length > 0) {
       Object.assign(figures, Object.fromEntries(kept))
       sources.push(source)
+    }
+  }
+  // The night travels with its total, both from one source, so a Garmin
+  // total never sits beside Apple Health's bed time or wake-ups.
+  const sleeper = [garmin, apple].find(
+    (row) => row?.sleepMinutes !== undefined || row?.night !== undefined,
+  )
+  if (sleeper !== undefined && sleeper !== null) {
+    delete figures.sleepMinutes
+    delete figures.night
+    if (sleeper.sleepMinutes !== undefined) {
+      figures.sleepMinutes = sleeper.sleepMinutes
+    }
+    if (sleeper.night !== undefined) {
+      figures.night = sleeper.night
     }
   }
   return sources.length === 0 ? null : { figures, sources }

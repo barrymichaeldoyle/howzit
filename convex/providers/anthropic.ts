@@ -1,5 +1,5 @@
 import Anthropic, { APIError } from '@anthropic-ai/sdk'
-import { anthropicUsage } from '../lib/cost'
+import { addUsage, anthropicUsage } from '../lib/cost'
 import type { ChatReply, ChatRequest, Part, ToolCall, Turn } from '../lib/llm'
 
 type MessageParam = Anthropic.Beta.BetaMessageParam
@@ -79,7 +79,31 @@ function message(turn: Turn): MessageParam {
   }
 }
 
+// From Sonnet 5.6, a strict tool call that cannot be made to fit its schema
+// ends the response here, with the call missing or cut short.
+const SCHEMA_FAILED = 'schema_enforcement_failed'
+
+/**
+ * Sends one request. A response that failed its schema is thrown away and
+ * asked for once more. Its words may say something was saved when the call
+ * that would have saved it never arrived, so a second failure is an error.
+ */
 export async function anthropicChat(request: ChatRequest): Promise<ChatReply> {
+  const first = await send(request)
+  if (first.reason !== SCHEMA_FAILED) {
+    return first
+  }
+  console.warn(`${first.model} failed a tool schema, asking again`)
+  const second = await send(request)
+  if (second.reason === SCHEMA_FAILED) {
+    throw new Error(`${second.model} failed a tool schema twice`)
+  }
+  // Both responses are billed.
+  addUsage(second.usage, first.usage)
+  return second
+}
+
+async function send(request: ChatRequest): Promise<ChatReply> {
   const last = request.system.length - 1
   const stream = client().beta.messages.stream({
     model: request.model,

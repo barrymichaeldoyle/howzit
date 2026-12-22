@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import { useEffect, useRef, useState } from 'react'
 import {
+  ActivityIndicator,
   type FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -13,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { Fade } from '@/components/fade'
 import { BackToToday } from '@/components/back-to-today'
 import { HideKeyboard } from '@/components/hide-keyboard'
+import { SearchButton } from '@/components/search-button'
 import { LoggedCard } from '@/components/logged-card'
 import { ActiveWorkout } from '@/components/active-workout'
 import { PlanCard, WeightCard, WorkoutCard } from '@/components/saved-cards'
@@ -82,18 +84,19 @@ function Welcome() {
 // Navigation calls the header items as plain functions, so this builds
 // them per render rather than defining components inline. The keyboard
 // covers the tab bar, so while it is up the header offers the way out of
-// the chat and the way to put the keyboard away.
-function keyboardButtons(keyboardVisible: boolean) {
+// the chat and the way to put the keyboard away. Otherwise it offers
+// search.
+function headerButtons(keyboardVisible: boolean) {
   return {
     headerLeft: () => (keyboardVisible ? <BackToToday /> : null),
-    headerRight: () => (keyboardVisible ? <HideKeyboard /> : null),
+    headerRight: () => (keyboardVisible ? <HideKeyboard /> : <SearchButton />),
   }
 }
 
 export default function CoachScreen() {
   const theme = useTheme()
   useCoachOnScreen()
-  const messages = useMessages()
+  const { messages, status, loadOlder } = useMessages()
   const sendMessage = useSendMessage()
   const online = useOnline()
   const clock = useClock()
@@ -142,6 +145,15 @@ export default function CoachScreen() {
     return true
   }
 
+  // A page can come back empty with more behind it, when every message on
+  // it was removed. Nothing is drawn to scroll to, so ask for the next.
+  const emptyPage = messages?.length === 0 && status === 'CanLoadMore'
+  useEffect(() => {
+    if (emptyPage) {
+      loadOlder()
+    }
+  }, [emptyPage, loadOlder])
+
   // Other screens open the coach with a question to ask straight away.
   const { ask } = useLocalSearchParams<{ ask?: string }>()
   const router = useRouter()
@@ -173,7 +185,7 @@ export default function CoachScreen() {
       edges={keyboardVisible ? [] : ['bottom']}
       style={[styles.screen, { backgroundColor: theme.background }]}
     >
-      <Stack.Screen options={keyboardButtons(keyboardVisible)} />
+      <Stack.Screen options={headerButtons(keyboardVisible)} />
       <KeyboardAvoidingView
         style={styles.screen}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -182,7 +194,7 @@ export default function CoachScreen() {
         keyboardVerticalOffset={headerHeight}
       >
         <View style={styles.screen}>
-          {messages?.length === 0 ? (
+          {messages?.length === 0 && status === 'Exhausted' ? (
             <Welcome />
           ) : (
             // Inverted, newest first: the list stays pinned to the latest
@@ -265,6 +277,26 @@ export default function CoachScreen() {
                   </Animated.View>
                 )
               }}
+              // Inverted, the end is the top: scrolling up to the oldest
+              // message shown fetches the page before it.
+              onEndReached={() => {
+                if (status === 'CanLoadMore') {
+                  loadOlder()
+                }
+              }}
+              onEndReachedThreshold={1}
+              // At the top when inverted, while an older page loads.
+              {...(status === 'LoadingMore'
+                ? {
+                    ListFooterComponent: (
+                      <ActivityIndicator
+                        color={theme.textSecondary}
+                        accessibilityLabel="Loading older messages"
+                        style={styles.older}
+                      />
+                    ),
+                  }
+                : {})}
               contentContainerStyle={styles.messages}
               keyboardDismissMode="interactive"
             />
@@ -320,5 +352,6 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
   },
   error: { paddingHorizontal: Spacing.three },
+  older: { paddingVertical: Spacing.three },
   workout: { paddingHorizontal: Spacing.three },
 })

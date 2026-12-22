@@ -5,6 +5,13 @@ import {
   type SessionLine,
 } from './exercises'
 import { exerciseHistories, exerciseKey } from './strength'
+import {
+  implementOf,
+  missingWeights,
+  snapLoad,
+  type Equipment,
+} from './equipment'
+import type { WeightUnit } from './weight'
 
 // What a planned line asks for: "4 x 8 at 60 kg, rest 90 s". Each part is
 // null when the line does not say.
@@ -71,6 +78,39 @@ export function prescription(text: string): Prescription {
   }
 }
 
+// What the coach is told to do about a planned weight the gym lacks.
+export const GYM_FIX = {
+  plan: 'Replace it with remove_plan and add_plan using weights the gym has, and tell them the options.',
+  routine:
+    'Replace it with remove_routine, with remove_upcoming true, and add_routine using weights the gym has, and tell them the options.',
+}
+
+/**
+ * The planned weights a gym does not have, as sentences for the coach to
+ * correct the plan by. The details stay as written, since the coach may
+ * have a reason. Empty when every weight is there.
+ */
+export function gymPlanNote(
+  details: string,
+  gym: (Equipment & { name: string; unit: WeightUnit }) | null,
+  fix: string,
+): string {
+  if (gym === null) {
+    return ''
+  }
+  const missing = missingWeights(
+    sessionLines(details).map((line) => ({
+      name: line.name,
+      weightKg: prescription(line.rest).weightKg,
+    })),
+    gym,
+    gym.unit,
+  )
+  return missing.length === 0
+    ? ''
+    : ` ${gym.name} does not have every weight in it. ${missing.join('. ')}. ${fix}`
+}
+
 // Sets are only ever added to the end, so a set's place when it is made
 // stays its id for the whole session.
 type GymSet = {
@@ -93,6 +133,9 @@ export type SetsItem = ItemBase & {
   // Each set is held for a number of seconds, such as a plank.
   timed: boolean
   sets: GymSet[]
+  // The plan's weight when the gym does not have it, so the sets start
+  // at the nearest it does and the screen can say so.
+  plannedKg?: number
 }
 
 // Something done in one go and measured in minutes, such as the rower.
@@ -143,8 +186,18 @@ export function startingItem(
   },
   last: SavedLift | undefined,
   saved?: SavedLift,
+  // The gym they are at, whose weights a planned one is moved to.
+  gym?: Equipment | null,
 ): GymItem {
   const planned = prescription(line.rest)
+  const snapped =
+    planned.weightKg === null
+      ? null
+      : snapLoad(planned.weightKg, gym, implementOf(line.name))
+  const adjusted =
+    snapped === null || snapped.exact || planned.weightKg === null
+      ? {}
+      : { plannedKg: planned.weightKg }
   const base = { name: line.name, plan: line.rest }
   const cardio =
     line.exercise?.kind === 'cardio' ||
@@ -168,7 +221,7 @@ export function startingItem(
   const plannedSets: GymSet[] = Array.from({ length: count }, (_, index) => ({
     id: index,
     weightKg:
-      planned.weightKg ??
+      snapped?.kg ??
       (last === undefined
         ? 0
         : setWeight(last, Math.min(index, last.reps.length - 1))),
@@ -180,7 +233,7 @@ export function startingItem(
     done: false,
   }))
   if (saved === undefined || saved.reps.length === 0) {
-    return { ...base, kind: 'sets', timed, sets: plannedSets }
+    return { ...base, kind: 'sets', timed, sets: plannedSets, ...adjusted }
   }
   const done: GymSet[] = saved.reps.map((reps, index) => ({
     id: index,
@@ -200,6 +253,7 @@ export function startingItem(
     kind: 'sets',
     timed: timed || saved.timed === true,
     sets: [...done, ...left],
+    ...adjusted,
   }
 }
 
@@ -478,7 +532,10 @@ export function workoutItems(input: {
   // For a planned session: lifts first saved before this are from an
   // earlier session today, so only those the plan names come in.
   since?: number
+  // The gym they are at. A planned weight it lacks starts at the nearest.
+  gym?: Equipment | null
 }): GymItem[] {
+  const gym = input.gym ?? null
   const last = new Map(
     exerciseHistories(input.lifts.filter((lift) => lift.day < input.today)).map(
       (found) => [found.key, found.sessions[0]],
@@ -504,7 +561,12 @@ export function workoutItems(input: {
     return found
   }
   const planned = sessionLines(input.details).map((line): GymItem => {
-    const item = startingItem(line, last.get(exerciseKey(line.name)))
+    const item = startingItem(
+      line,
+      last.get(exerciseKey(line.name)),
+      undefined,
+      gym,
+    )
     if (item.kind === 'cardio') {
       const done = input.cardioDone.find(
         (part) => itemKey(part.name) === itemKey(line.name),
@@ -517,7 +579,7 @@ export function workoutItems(input: {
     return today === undefined
       ? item
       : {
-          ...startingItem(line, last.get(exerciseKey(line.name)), today),
+          ...startingItem(line, last.get(exerciseKey(line.name)), today, gym),
           name: today.exercise,
         }
   })

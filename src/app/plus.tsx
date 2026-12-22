@@ -22,6 +22,7 @@ const INCLUDED = [
   'Plans, reviews and advice, with no weekly limit',
   'Training plans towards your events',
   'Meals logged from a photo',
+  'Search across your whole chat',
   `${MESSAGES_PER_DAY.plus} messages a day`,
 ]
 

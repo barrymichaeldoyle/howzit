@@ -1,10 +1,12 @@
-// US dollars per million tokens, from Anthropic's price list in November
+// US dollars per million tokens, from Anthropic's price list in December
 // 2026. Check them against the current list before relying on a figure.
 // A cache write is billed at 1.25 times the input price when it lasts five
 // minutes and twice it when it lasts an hour. Haiku's cache read price is
 // assumed to be a tenth of its input price.
 const PRICES = [
   { prefix: 'claude-opus-5-5', input: 4, output: 20, cacheRead: 0.2 },
+  { prefix: 'claude-sonnet-5-6', input: 2, output: 10, cacheRead: 0.1 },
+  // Still answers when the API retries a declined request on it.
   { prefix: 'claude-sonnet-5-5', input: 2, output: 10, cacheRead: 0.1 },
   { prefix: 'claude-haiku-5-5', input: 0.1, output: 0.5, cacheRead: 0.01 },
 ] as const

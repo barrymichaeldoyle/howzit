@@ -44,6 +44,10 @@ import { glassesOf, trackingOf } from './lib/tracking'
 import { addDrink, removeLastDrink, waterOn } from './lib/water'
 import { replyCounts } from './access'
 import { allowance, planOf } from './lib/access'
+import { equipmentFields, presentEquipment } from './lib/equipment'
+import { GYM_FIX, gymPlanNote } from './lib/gym'
+import { weightUnit } from './lib/weight'
+import { currentGym, gymsOf, gymText, putGym } from './gyms'
 
 // Everything here is called by the coach action on behalf of one profile.
 // The action receives the profile id from `messages.send`, which has already
@@ -266,6 +270,8 @@ export const context = internalQuery({
       .withIndex('by_profile', (q) => q.eq('profileId', profileId))
       .first()
 
+    const gyms = await gymsOf(ctx, profileId)
+
     const details = detailsOf(profile)
     const replies = await replyCounts(ctx, profileId, now)
     return {
@@ -311,6 +317,12 @@ export const context = internalQuery({
       }),
       energyUnit: profile.energyUnit,
       region: profile.region,
+      gyms: gyms.map((gym) => ({
+        name: gym.name,
+        unit: gym.unit,
+        ...presentEquipment(gym),
+        current: gym._id === profile.gymId,
+      })),
       weightUnit: profile.weightUnit,
       person:
         details === null
@@ -966,6 +978,21 @@ async function ownPlan(
   return plan === null || plan.profileId !== profileId ? null : plan
 }
 
+/** The planned weights the current gym lacks, for a workout's result. */
+async function gymNote(
+  ctx: QueryCtx,
+  profileId: Id<'profiles'>,
+  plan: { kind: Doc<'plans'>['kind']; details: string },
+  fix: string,
+): Promise<string> {
+  const profile = await ctx.db.get(profileId)
+  const gym =
+    profile === null || plan.kind !== 'workout'
+      ? null
+      : await currentGym(ctx, profile)
+  return gymPlanNote(plan.details, gym, fix)
+}
+
 export const addPlan = internalMutation({
   args: {
     profileId: v.id('profiles'),
@@ -995,7 +1022,8 @@ export const addPlan = internalMutation({
     await noteSaved(ctx, replyId, { field: 'plans', id })
     // A planned session changes the day's energy target.
     await refreshDay(ctx, args.profileId, args.day)
-    return `Planned for ${args.day}, id ${id}.`
+    const note = await gymNote(ctx, args.profileId, args, GYM_FIX.plan)
+    return `Planned for ${args.day}, id ${id}.${note}`
   },
 })
 
@@ -1243,6 +1271,69 @@ export const finish = internalMutation({
   },
 })
 
+export const saveGym = internalMutation({
+  args: {
+    profileId: v.id('profiles'),
+    name: v.string(),
+    unit: weightUnit,
+    ...equipmentFields,
+    makeCurrent: v.boolean(),
+  },
+  handler: async (ctx, { profileId, makeCurrent, ...input }) => {
+    const profile = await ctx.db.get(profileId)
+    if (profile === null) {
+      return GONE
+    }
+    const saved = await putGym(ctx, profile, input, { makeCurrent })
+    if ('problem' in saved) {
+      return saved.problem
+    }
+    const gym = await ctx.db.get(saved.id)
+    const now = await ctx.db.get(profileId)
+    return gym === null
+      ? 'Saved.'
+      : `Saved ${gymText(gym)}.${now?.gymId === gym._id ? ' It is the gym they train at now.' : ''} They can check it under Profile, Gym equipment.`
+  },
+})
+
+// A gym's name as said in passing: "the hotel" for "Hotel gym".
+function plain(text: string): string {
+  return text
+    .toLowerCase()
+    .replaceAll(/\b(?:the|my|gym)\b/g, ' ')
+    .replaceAll(/\s+/g, ' ')
+    .trim()
+}
+
+export const chooseGym = internalMutation({
+  args: { profileId: v.id('profiles'), name: v.string() },
+  handler: async (ctx, { profileId, name }) => {
+    if (await gone(ctx, profileId)) {
+      return GONE
+    }
+    const gyms = await gymsOf(ctx, profileId)
+    const wanted = plain(name)
+    const named = gyms.find((gym) => plain(gym.name) === wanted)
+    // "the hotel" finds "Hotel gym" when nothing else could be meant.
+    const loose = gyms.filter((gym) => {
+      const own = plain(gym.name)
+      return (
+        wanted !== '' &&
+        own !== '' &&
+        (own.includes(wanted) || wanted.includes(own))
+      )
+    })
+    const gym = named ?? (loose.length === 1 ? loose[0] : undefined)
+    if (gym === undefined) {
+      return gyms.length === 0
+        ? 'No gyms are saved yet. Save this one with save_gym once they say what it has.'
+        : `No gym called ${name}. Saved: ${gyms.map((one) => one.name).join(', ')}. Save a new one with save_gym.`
+    }
+    await ctx.db.patch(profileId, { gymId: gym._id })
+    return `Now at ${gymText(gym)}.`
+  },
+})
+
 export const addRoutine = internalMutation({
   args: {
     profileId: v.id('profiles'),
@@ -1284,7 +1375,8 @@ export const addRoutine = internalMutation({
       routine === null
         ? []
         : await fillRoutine(ctx, routine, shiftDay(today, MAX_DAYS_AHEAD))
-    return `Repeats every ${fields.weekday} from now on, id ${id}. In the plan on ${days.join(' and ')}.`
+    const note = await gymNote(ctx, fields.profileId, fields, GYM_FIX.routine)
+    return `Repeats every ${fields.weekday} from now on, id ${id}. In the plan on ${days.join(' and ')}.${note}`
   },
 })
 

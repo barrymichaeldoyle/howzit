@@ -21,7 +21,7 @@ import {
   pkceChallenge,
   randomToken,
 } from './lib/garmin'
-import { cleanHealth } from './lib/health'
+import { cleanHealth, cleanNight } from './lib/health'
 import { storeWeights, storeWorkouts } from './lib/healthStore'
 
 // Garmin Connect, once the person connects it. Garmin pushes their daily
@@ -482,7 +482,11 @@ export const ingest = internalMutation({
         if (!inRange(day)) {
           continue
         }
-        const clean = cleanHealth(figures)
+        const night = cleanNight(figures.night)
+        const clean = {
+          ...cleanHealth(figures),
+          ...(night === undefined ? {} : { night }),
+        }
         const existing = await ctx.db
           .query('garminDays')
           .withIndex('by_profile_and_day', (q) =>
@@ -490,7 +494,13 @@ export const ingest = internalMutation({
           )
           .unique()
         if (existing !== null) {
-          await ctx.db.patch(existing._id, clean)
+          await ctx.db.patch(existing._id, {
+            ...clean,
+            // A new total with no shape clears the old night's shape.
+            ...(clean.sleepMinutes !== undefined && night === undefined
+              ? { night: undefined }
+              : {}),
+          })
         } else if (Object.keys(clean).length > 0) {
           await ctx.db.insert('garminDays', { profileId, day, ...clean })
         }
