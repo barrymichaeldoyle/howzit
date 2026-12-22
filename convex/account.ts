@@ -47,6 +47,17 @@ async function purgeBatch(
     return true
   }
 
+  const saves = await ctx.db
+    .query('assistantSaves')
+    .withIndex('by_profile', (q) => q.eq('profileId', profileId))
+    .take(BATCH)
+  for (const row of saves) {
+    await ctx.db.delete(row._id)
+  }
+  if (saves.length > 0) {
+    return true
+  }
+
   const memories = await ctx.db
     .query('memories')
     .withIndex('by_profile', (q) => q.eq('profileId', profileId))

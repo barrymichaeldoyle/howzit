@@ -765,6 +765,20 @@ left out. Two tools are its own:
   seconds for the reply. It shows in the chat and counts towards the daily
   message limit.
 
+What an assistant saves shows in the chat, under "From Grok" (the name of
+its access token) or "From your AI assistant" (over OAuth, which gives no
+name). It has the same cards a coach reply has, and a line of text for what
+has no card, such as a deletion.
+
+- Saves up to five minutes apart share one record, unless something is said
+  in the chat between them.
+- The records are in `assistantSaves`, apart from `messages`, so they never
+  count towards the daily limit, hold up a reply or reach the coach as
+  history. The coach sees what was saved through the log. The app sets the
+  two lists together in `src/lib/chat-rows.ts`.
+- Howzit receives the tool calls only. What the person and the assistant
+  said to each other is not sent here, and the chat does not show it.
+
 There are two ways in:
 
 - **OAuth.** Clients that support MCP's OAuth flow, such as Claude's custom

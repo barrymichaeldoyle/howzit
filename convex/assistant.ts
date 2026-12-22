@@ -1,13 +1,62 @@
+import { paginationOptsValidator } from 'convex/server'
 import { v } from 'convex/values'
-import { internalMutation, internalQuery } from './_generated/server'
+import { internalMutation, internalQuery, query } from './_generated/server'
+import { findProfile } from './lib/auth'
+import { noteAssistant, readCards } from './lib/cards'
 import { sendMessage } from './lib/sendMessage'
-import { localClock } from './lib/assistant'
+import { countedNotes, localClock } from './lib/assistant'
 
 /*
  * The database side of `mcp.ts`, where an AI assistant acts for one
  * person. Kept apart because an HTTP action cannot read the database
- * itself.
+ * itself. `saves` is the exception: the app reads it, for the chat.
  */
+
+/**
+ * What AI assistants saved, newest first, a page at a time. The chat draws
+ * each beside the messages around it.
+ */
+export const saves = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const profile = await findProfile(ctx)
+    if (profile === null) {
+      // Signed out or purged: an empty, finished list.
+      return { page: [], isDone: true, continueCursor: '' }
+    }
+    const result = await ctx.db
+      .query('assistantSaves')
+      .withIndex('by_profile', (q) => q.eq('profileId', profile._id))
+      .order('desc')
+      .paginate(paginationOpts)
+    return {
+      ...result,
+      page: await Promise.all(
+        result.page.map(async (row) => ({
+          _id: row._id,
+          at: row._creationTime,
+          assistant: row.assistant ?? null,
+          notes: countedNotes(row.notes ?? []),
+          ...(await readCards(ctx, row)),
+        })),
+      ),
+    }
+  },
+})
+
+/** Records a save that has no card, such as a deletion, for the chat. */
+export const note = internalMutation({
+  args: {
+    profileId: v.id('profiles'),
+    assistant: v.object({ name: v.optional(v.string()) }),
+    note: v.string(),
+  },
+  handler: async (ctx, { profileId, assistant, note: words }) => {
+    if ((await ctx.db.get(profileId)) !== null) {
+      await noteAssistant(ctx, profileId, assistant, { note: words })
+    }
+  },
+})
 
 /** The profile behind a Clerk user, for an OAuth token. */
 export const profileOfUser = internalQuery({

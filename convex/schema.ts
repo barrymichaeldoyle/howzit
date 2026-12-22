@@ -413,6 +413,24 @@ export default defineSchema({
     .index('by_profile', ['profileId'])
     .index('by_hash', ['hash']),
 
+  // What an AI assistant saved, for the chat to show, see `lib/cards.ts`.
+  // Kept out of `messages`: those are what the coach answers, what the
+  // daily limit counts and what the coach reads back as history.
+  assistantSaves: defineTable({
+    profileId: v.id('profiles'),
+    // The name given to its access token. Unset over OAuth, which gives
+    // only an app id.
+    assistant: v.optional(v.string()),
+    // The last save in it. Saves close together share a row.
+    savedAt: v.number(),
+    logged: v.optional(v.array(v.id('entries'))),
+    workouts: v.optional(v.array(v.id('workouts'))),
+    plans: v.optional(v.array(v.id('plans'))),
+    weights: v.optional(v.array(v.id('weights'))),
+    // What has no card, in words: "Removed a workout".
+    notes: v.optional(v.array(v.string())),
+  }).index('by_profile', ['profileId']),
+
   // What people send from Profile's feedback form, see `feedback.ts`.
   feedback: defineTable({
     profileId: v.id('profiles'),

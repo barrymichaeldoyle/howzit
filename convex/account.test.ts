@@ -49,6 +49,11 @@ async function fill(t: ReturnType<typeof convexTest>, identity: typeof barry) {
     note: 'Seat on 4',
   })
   await t.run(async (ctx) => {
+    await ctx.db.insert('assistantSaves', {
+      profileId,
+      savedAt: Date.now(),
+      notes: ['Removed a workout'],
+    })
     await ctx.db.insert('messages', {
       profileId,
       day,
@@ -114,6 +119,7 @@ describe('account.deleteEverything', () => {
       messages: (await ctx.db.query('messages').collect()).length,
       exerciseNotes: (await ctx.db.query('exerciseNotes').collect()).length,
       gyms: (await ctx.db.query('gyms').collect()).length,
+      saves: (await ctx.db.query('assistantSaves').collect()).length,
     }))
     expect(counts).toEqual({
       profiles: 1,
@@ -125,6 +131,7 @@ describe('account.deleteEverything', () => {
       messages: 1,
       exerciseNotes: 1,
       gyms: 1,
+      saves: 1,
     })
     expect(await asBarry.query(api.profiles.me)).toBeNull()
     expect((await asDad.query(api.days.get, { day }))?.entries).toHaveLength(1)

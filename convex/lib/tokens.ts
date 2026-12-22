@@ -33,10 +33,13 @@ export function tokenHint(token: string): string {
   return token.slice(-4)
 }
 
+/** What a token is called when the person gives it no name. */
+export const UNNAMED = 'AI assistant'
+
 /** A token name as typed, trimmed, or a plain default. */
 export function cleanTokenName(name: string): string {
   const trimmed = name.trim().replace(/\s+/g, ' ').slice(0, 60)
-  return trimmed || 'AI assistant'
+  return trimmed || UNNAMED
 }
 
 /**

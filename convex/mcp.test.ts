@@ -186,6 +186,53 @@ describe('MCP endpoint', () => {
     expect(plans[0]?.plans).toEqual([])
   })
 
+  it('shows what an assistant saved in the chat, and not as messages', async () => {
+    const t = convexTest(schema, modules)
+    const { asBarry, token } = await tokenFor(t)
+    const page = async () =>
+      (
+        await asBarry.query(api.assistant.saves, {
+          paginationOpts: { numItems: 10, cursor: null },
+        })
+      ).page
+    const day = '2026-12-11'
+    // Twice on purpose: a second helping is not a repeat.
+    await call(t, token, 'log_food', { ...TOAST, day })
+    await call(t, token, 'log_food', { ...TOAST, day })
+    await call(t, token, 'log_water', { ml: 250, day })
+    // Nothing changed, so nothing is said.
+    await call(t, token, 'delete_workout', { workout_id: 'made up' })
+
+    const [first, ...rest] = await page()
+    expect(rest).toEqual([])
+    expect(first?.assistant).toBe('Grok')
+    expect(first?.logged?.entries).toHaveLength(2)
+    expect(first?.notes).toEqual(['Logged 250 ml of water'])
+    expect(await asBarry.query(api.messages.list, {})).toEqual([])
+
+    // Once something is said, the next save goes below it.
+    await asBarry.run(async (ctx) => {
+      const profile = await ctx.db.query('profiles').first()
+      if (profile !== null) {
+        await ctx.db.insert('messages', {
+          profileId: profile._id,
+          day,
+          role: 'user',
+          text: 'Hi',
+          status: 'done',
+        })
+      }
+    })
+    const id = first?.logged?.entries[0]?._id
+    await call(t, token, 'delete_entry', { entry_id: id })
+    const after = await page()
+    expect(after.map((save) => save.notes)).toEqual([
+      ['Removed a food entry'],
+      ['Logged 250 ml of water'],
+    ])
+    expect(after[1]?.logged).toMatchObject({ removed: 1 })
+  })
+
   it('stops a token once it is revoked', async () => {
     const t = convexTest(schema, modules)
     const { asBarry, token } = await tokenFor(t)

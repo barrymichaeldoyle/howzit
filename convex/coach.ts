@@ -50,6 +50,7 @@ import {
 } from './lib/coach'
 import { pleasantryReaction, reactionOf } from './lib/chat'
 import { sendPlan } from './garminWorkouts'
+import type { Assistant } from './lib/cards'
 import { parseGapInput } from './lib/gap'
 import { hideReplies, splitReplies } from './lib/rich'
 import { gate, heldBack, type Topic } from './lib/access'
@@ -82,9 +83,11 @@ const CHUNK = 0x8000
 export type Scope = {
   profileId: Id<'profiles'>
   day: string
-  // The reply being written, so what it logs can be shown under it. An
-  // assistant calling through `mcp.ts` has none.
+  // The reply being written, so what it logs can be shown under it.
   replyId?: Id<'messages'>
+  // Set instead when an AI assistant calls through `mcp.ts`, so what it
+  // logs shows in the chat on its own.
+  assistant?: Assistant
 }
 
 export function toBase64(bytes: Uint8Array): string {
@@ -136,17 +139,21 @@ export async function runTool(
 ): Promise<string> {
   const { profileId, day: today } = scope
   const reply = scope.replyId === undefined ? {} : { replyId: scope.replyId }
+  const by = {
+    ...reply,
+    ...(scope.assistant === undefined ? {} : { assistant: scope.assistant }),
+  }
   switch (name) {
     case 'log_food':
       return await ctx.runMutation(internal.coachData.logFood, {
         profileId,
-        ...reply,
+        ...by,
         ...parseEntryInput(input, today),
       })
     case 'update_entry':
       return await ctx.runMutation(internal.coachData.updateEntry, {
         profileId,
-        ...reply,
+        ...by,
         entryId: parseTextField(input, 'entry_id'),
         ...parseEntryInput(input, today),
       })
@@ -158,7 +165,7 @@ export async function runTool(
     case 'log_workout':
       return await ctx.runMutation(internal.coachData.logWorkout, {
         profileId,
-        ...reply,
+        ...by,
         ...parseWorkoutInput(input, today),
       })
     case 'update_workout':
@@ -195,7 +202,7 @@ export async function runTool(
     case 'log_weight':
       return await ctx.runMutation(internal.coachData.logWeight, {
         profileId,
-        ...reply,
+        ...by,
         ...parseWeightInput(input, today),
       })
     case 'set_targets':
@@ -245,7 +252,7 @@ export async function runTool(
     case 'add_plan':
       return await ctx.runMutation(internal.coachData.addPlan, {
         profileId,
-        ...reply,
+        ...by,
         ...parsePlanInput(input, today),
       })
     case 'remove_plan':
@@ -287,7 +294,7 @@ export async function runTool(
     case 'complete_plan':
       return await ctx.runMutation(internal.coachData.completePlan, {
         profileId,
-        ...reply,
+        ...by,
         planId: parseTextField(input, 'plan_id'),
         log: parseFlag(input, 'log'),
         today,

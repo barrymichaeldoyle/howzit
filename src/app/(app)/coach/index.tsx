@@ -15,9 +15,8 @@ import { Fade } from '@/components/fade'
 import { BackToToday } from '@/components/back-to-today'
 import { HideKeyboard } from '@/components/hide-keyboard'
 import { SearchButton } from '@/components/search-button'
-import { LoggedCard } from '@/components/logged-card'
+import { AssistantSaved, SavedCards } from '@/components/assistant-save'
 import { ActiveWorkout } from '@/components/active-workout'
-import { PlanCard, WeightCard, WorkoutCard } from '@/components/saved-cards'
 import { Composer } from '@/components/composer'
 import { MessageBubble } from '@/components/message-bubble'
 import { ThemedText } from '@/components/themed-text'
@@ -25,7 +24,7 @@ import { ARRIVE_MS, EASE_OUT } from '@/constants/motion'
 import { Spacing } from '@/constants/theme'
 import { MAX_WAITING, waitingBehind } from '@/convex/lib/chat'
 import {
-  useMessages,
+  useChat,
   useOnline,
   useSendMessage,
   type Photo,
@@ -34,6 +33,7 @@ import { useKeyboardVisible } from '@/hooks/use-keyboard-visible'
 import { useTheme } from '@/hooks/use-theme'
 import { useCoachOnScreen } from '@/hooks/use-reminders'
 import { useClock } from '@/hooks/use-today'
+import { onItsWay } from '@/lib/chat-rows'
 import { headingAbove, messageTime } from '@/lib/chat-time'
 import { problemText } from '@/lib/problem'
 
@@ -48,8 +48,15 @@ const MAKE_ROOM = LinearTransition.duration(ARRIVE_MS).easing(EASE_OUT)
  */
 function arriving(message: { _id: string; role: string; status: string }) {
   return message.role === 'user'
-    ? message._id.startsWith('waiting-') || message._id.startsWith('outgoing-')
+    ? onItsWay(message._id)
     : message.status === 'pending'
+}
+
+type Row = NonNullable<ReturnType<typeof useChat>['rows']>[number]
+
+/** The message or the save a row draws. */
+function contents(row: Row) {
+  return row.kind === 'save' ? row.save : row.message
 }
 
 /** The line that opens a new day in the chat. */
@@ -96,7 +103,7 @@ function headerButtons(keyboardVisible: boolean) {
 export default function CoachScreen() {
   const theme = useTheme()
   useCoachOnScreen()
-  const { messages, status, loadOlder } = useMessages()
+  const { messages, rows, status, loadOlder } = useChat()
   const sendMessage = useSendMessage()
   const online = useOnline()
   const clock = useClock()
@@ -113,10 +120,17 @@ export default function CoachScreen() {
       ? newest.replies
       : []
   // Newest first, for the inverted list.
-  const shown = messages?.toReversed() ?? []
-  const newestCard = messages?.findLast(
-    (message) => (message.logged?.entries.length ?? 0) > 0,
-  )?._id
+  const shown = rows?.toReversed() ?? []
+  const newestRow = shown.find(
+    (row) => (contents(row).logged?.entries.length ?? 0) > 0,
+  )
+  const newestCard = newestRow === undefined ? null : contents(newestRow)._id
+  const change = (description: string) => {
+    setDraft((before) => ({
+      text: `Change the ${description}: `,
+      id: (before?.id ?? 0) + 1,
+    }))
+  }
   // Native tabs draw over the screen, and the bottom safe area includes the
   // tab bar. The keyboard covers the bar, so that room is only needed while
   // the keyboard is down.
@@ -147,7 +161,7 @@ export default function CoachScreen() {
 
   // A page can come back empty with more behind it, when every message on
   // it was removed. Nothing is drawn to scroll to, so ask for the next.
-  const emptyPage = messages?.length === 0 && status === 'CanLoadMore'
+  const emptyPage = rows?.length === 0 && status === 'CanLoadMore'
   useEffect(() => {
     if (emptyPage) {
       loadOlder()
@@ -194,7 +208,7 @@ export default function CoachScreen() {
         keyboardVerticalOffset={headerHeight}
       >
         <View style={styles.screen}>
-          {messages?.length === 0 && status === 'Exhausted' ? (
+          {rows?.length === 0 && status === 'Exhausted' ? (
             <Welcome />
           ) : (
             // Inverted, newest first: the list stays pinned to the latest
@@ -209,16 +223,30 @@ export default function CoachScreen() {
               // Labels move on with the day and follow the phone's clock
               // settings.
               extraData={clock}
-              keyExtractor={(message) => message._id}
-              renderItem={({ item, index }) => {
+              keyExtractor={(row) => contents(row)._id}
+              renderItem={({ item: row, index }) => {
                 // The list is inverted, so the message said before this
                 // one comes next in the data. The heading is drawn inside
                 // the cell, above the bubble, so it moves with it.
                 const heading = headingAbove(
-                  item.at,
+                  row.at,
                   shown[index + 1]?.at,
                   clock.today,
                 )
+                if (row.kind === 'save') {
+                  return (
+                    <View style={styles.turn}>
+                      {heading !== null && <DayHeading label={heading} />}
+                      <AssistantSaved
+                        save={row.save}
+                        time={messageTime(row.at, clock.hour24)}
+                        latest={row.save._id === newestCard}
+                        onChange={change}
+                      />
+                    </View>
+                  )
+                }
+                const item = row.message
                 return (
                   <Animated.View
                     style={styles.turn}
@@ -252,27 +280,12 @@ export default function CoachScreen() {
                           Waiting for signal
                         </ThemedText>
                       )}
-                    {item.logged !== null && item.status === 'done' && (
-                      <LoggedCard
-                        entries={item.logged.entries}
-                        removed={item.logged.removed}
+                    {item.status === 'done' && (
+                      <SavedCards
+                        saved={item}
                         latest={item._id === newestCard}
-                        onChange={(description) =>
-                          setDraft((before) => ({
-                            text: `Change the ${description}: `,
-                            id: (before?.id ?? 0) + 1,
-                          }))
-                        }
+                        onChange={change}
                       />
-                    )}
-                    {item.status === 'done' && item.workouts.length > 0 && (
-                      <WorkoutCard workouts={item.workouts} />
-                    )}
-                    {item.status === 'done' && item.weights.length > 0 && (
-                      <WeightCard weights={item.weights} />
-                    )}
-                    {item.status === 'done' && item.plans.length > 0 && (
-                      <PlanCard plans={item.plans} />
                     )}
                   </Animated.View>
                 )

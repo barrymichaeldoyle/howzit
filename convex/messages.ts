@@ -3,8 +3,8 @@ import { v } from 'convex/values'
 import { mutation, query, type QueryCtx } from './_generated/server'
 import { canSearch, planOf } from './lib/access'
 import { findProfile, requireProfile } from './lib/auth'
+import { readCards } from './lib/cards'
 import { reactionOf } from './lib/chat'
-import { sessionLines } from './lib/exercises'
 import { plainText } from './lib/rich'
 import { sendMessage } from './lib/sendMessage'
 import type { Doc, Id } from './_generated/dataModel'
@@ -19,37 +19,6 @@ async function shown(
   message: Doc<'messages'>,
   rich: boolean | undefined,
 ) {
-  const read = async <Table extends 'entries' | 'workouts' | 'plans'>(
-    ids: Id<Table>[] | undefined,
-  ) => {
-    const found = await Promise.all((ids ?? []).map((id) => ctx.db.get(id)))
-    const kept = found.filter((row) => row !== null)
-    return { kept, removed: found.length - kept.length }
-  }
-  const entries = await read(message.logged)
-  const workouts = await read(message.workouts)
-  const plans = await read(message.plans)
-  const weights = await Promise.all(
-    (message.weights ?? []).map(async (id) => {
-      const weight = await ctx.db.get(id)
-      if (weight === null) {
-        return null
-      }
-      const before = await ctx.db
-        .query('weights')
-        .withIndex('by_profile_and_day', (q) =>
-          q.eq('profileId', message.profileId).lt('day', weight.day),
-        )
-        .order('desc')
-        .first()
-      return {
-        _id: weight._id,
-        day: weight.day,
-        kg: weight.kg,
-        before: before === null ? null : { day: before.day, kg: before.kg },
-      }
-    }),
-  )
   return {
     _id: message._id,
     day: message.day,
@@ -67,45 +36,7 @@ async function shown(
         ? null
         : await ctx.storage.getUrl(message.imageId),
     replies: message.replies ?? [],
-    logged:
-      message.logged === undefined
-        ? null
-        : {
-            entries: entries.kept.map((entry) => ({
-              _id: entry._id,
-              day: entry.day,
-              description: entry.description,
-              energyKj: entry.energyKj,
-              proteinG: entry.proteinG,
-              // Null for food logged before these were estimated.
-              fibreG: entry.fibreG ?? null,
-              satFatG: entry.satFatG ?? null,
-              estimate: entry.source === 'estimate',
-            })),
-            removed: entries.removed,
-          },
-    workouts: workouts.kept.map((workout) => ({
-      _id: workout._id,
-      day: workout.day,
-      description: workout.description,
-      minutes: workout.minutes,
-      energyKj: workout.energyKj,
-    })),
-    plans: plans.kept.map((plan) => ({
-      _id: plan._id,
-      day: plan.day,
-      kind: plan.kind,
-      title: plan.title,
-      minutes: plan.minutes,
-      energyKj: plan.energyKj,
-      proteinG: plan.proteinG,
-      done: plan.doneAt !== undefined,
-      // Whether the gym screen can lay out its sets, so the card can
-      // offer to log them.
-      loggable:
-        plan.kind === 'workout' && sessionLines(plan.details).length > 0,
-    })),
-    weights: weights.filter((weight) => weight !== null),
+    ...(await readCards(ctx, message)),
   }
 }
 

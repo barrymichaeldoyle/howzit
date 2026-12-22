@@ -37,6 +37,7 @@ import type * as lib_admin from "../lib/admin.js";
 import type * as lib_appIcon from "../lib/appIcon.js";
 import type * as lib_assistant from "../lib/assistant.js";
 import type * as lib_auth from "../lib/auth.js";
+import type * as lib_cards from "../lib/cards.js";
 import type * as lib_chat from "../lib/chat.js";
 import type * as lib_coach from "../lib/coach.js";
 import type * as lib_cost from "../lib/cost.js";
@@ -144,6 +145,7 @@ declare const fullApi: ApiFromModules<{
   "lib/appIcon": typeof lib_appIcon;
   "lib/assistant": typeof lib_assistant;
   "lib/auth": typeof lib_auth;
+  "lib/cards": typeof lib_cards;
   "lib/chat": typeof lib_chat;
   "lib/coach": typeof lib_coach;
   "lib/cost": typeof lib_cost;

@@ -4,7 +4,8 @@ import { internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
 import { contextText, runTool } from './coach'
 import { TOOLS as COACH_TOOLS } from './lib/coach'
-import { ASSISTANT_TOOLS, forAssistant } from './lib/assistant'
+import { ASSISTANT_TOOLS, assistantNote, forAssistant } from './lib/assistant'
+import type { Assistant } from './lib/cards'
 import {
   handleMessage,
   isRecord,
@@ -18,7 +19,12 @@ import {
   type ToolResult,
   toolError,
 } from './lib/mcp'
-import { bearerToken, hashAccessToken, isAccessToken } from './lib/tokens'
+import {
+  bearerToken,
+  hashAccessToken,
+  isAccessToken,
+  UNNAMED,
+} from './lib/tokens'
 import { verifyClerkOAuthToken } from './lib/oauth'
 
 /*
@@ -34,6 +40,7 @@ type Run = (
   ctx: ActionCtx,
   profileId: Id<'profiles'>,
   args: unknown,
+  assistant: Assistant,
 ) => Promise<string>
 type Tool = ToolDefinition & { run: Run }
 
@@ -145,9 +152,25 @@ const coachTools: Tool[] = COACH_TOOLS.flatMap((tool) => {
       description: forAssistant(tool.description ?? label.title),
       inputSchema,
       annotations: ANNOTATIONS[label.kind],
-      run: async (ctx, profileId, args) => {
+      run: async (ctx, profileId, args, assistant) => {
         const { day } = await clockOf(ctx, profileId)
-        return await runTool(ctx, { profileId, day }, tool.name, args)
+        const scope = { profileId, day, assistant }
+        const result = await runTool(ctx, scope, tool.name, args)
+        const note = assistantNote(tool.name, result)
+        if (note !== null) {
+          // The change is already saved. An error here would tell the
+          // assistant it was not, and it would do it again.
+          await ctx
+            .runMutation(internal.assistant.note, {
+              profileId,
+              assistant,
+              note,
+            })
+            .catch((error: unknown) => {
+              console.error(error)
+            })
+        }
+        return result
       },
     },
   ]
@@ -167,7 +190,10 @@ function text(value: string): ToolResult {
   return { content: [{ type: 'text', text: value }] }
 }
 
-function serverFor(ctx: ActionCtx, profileId: Id<'profiles'>): McpServer {
+function serverFor(
+  ctx: ActionCtx,
+  { profileId, assistant }: Caller,
+): McpServer {
   return {
     info: SERVER_INFO,
     instructions: INSTRUCTIONS,
@@ -178,7 +204,7 @@ function serverFor(ctx: ActionCtx, profileId: Id<'profiles'>): McpServer {
         return toolError(`Unknown tool: ${name}`)
       }
       try {
-        return text(await tool.run(ctx, profileId, args))
+        return text(await tool.run(ctx, profileId, args, assistant))
       } catch (error) {
         return toolError(errorMessage(error))
       }
@@ -195,23 +221,32 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+/** Who a request acts for, and which assistant sent it. */
+type Caller = { profileId: Id<'profiles'>; assistant: Assistant }
+
 /**
- * The profile a request acts for, or null. A Howzit personal access token
+ * The person and assistant behind a request, or null. A Howzit personal access token
  * is looked up by its hash. Anything else is offered to Clerk as an OAuth
  * access token.
  */
 async function authenticate(
   ctx: ActionCtx,
   request: Request,
-): Promise<Id<'profiles'> | null> {
+): Promise<Caller | null> {
   const token = bearerToken(request.headers.get('Authorization'))
   if (!token) {
     return null
   }
   if (isAccessToken(token)) {
-    return await ctx.runMutation(internal.accessTokens.authenticate, {
+    const found = await ctx.runMutation(internal.accessTokens.authenticate, {
       hash: await hashAccessToken(token),
     })
+    return found === null
+      ? null
+      : {
+          profileId: found.profileId,
+          assistant: found.name === UNNAMED ? {} : { name: found.name },
+        }
   }
   const secretKey = process.env.CLERK_SECRET_KEY
   if (!secretKey) {
@@ -221,7 +256,10 @@ async function authenticate(
   if (userId === null) {
     return null
   }
-  return await ctx.runQuery(internal.assistant.profileOfUser, { userId })
+  const profileId = await ctx.runQuery(internal.assistant.profileOfUser, {
+    userId,
+  })
+  return profileId === null ? null : { profileId, assistant: {} }
 }
 
 /*
@@ -249,8 +287,8 @@ function resourceUrl(request: Request): string {
 }
 
 export const handlePost = httpAction(async (ctx, request) => {
-  const profileId = await authenticate(ctx, request)
-  if (!profileId) {
+  const caller = await authenticate(ctx, request)
+  if (caller === null) {
     // The pointer to the discovery document is what starts an OAuth
     // client's sign-in. A client holding a token just sees the 401.
     const metadata = protectedResourceMetadataUrl(resourceUrl(request))
@@ -281,7 +319,7 @@ export const handlePost = httpAction(async (ctx, request) => {
     )
   }
 
-  const response = await handleMessage(message, serverFor(ctx, profileId))
+  const response = await handleMessage(message, serverFor(ctx, caller))
   if (response === null) {
     return new Response(null, { status: 202, headers: CORS })
   }

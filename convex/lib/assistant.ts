@@ -58,3 +58,70 @@ export const ASSISTANT_TOOLS = {
 export function forAssistant(description: string): string {
   return description.replaceAll('<context>', 'get_context')
 }
+
+// What the chat says for a save with no card, by how the tool's answer
+// opens. A tool that changed nothing answers in other words ("No workout
+// with id ..."), and then the chat says nothing.
+const NOTES: Partial<
+  Record<keyof typeof ASSISTANT_TOOLS, { done: RegExp; note: string }>
+> = {
+  delete_entry: { done: /^Deleted\./, note: 'Removed a food entry' },
+  update_workout: { done: /^Workout updated\./, note: 'Corrected a workout' },
+  delete_workout: { done: /^Workout deleted\./, note: 'Removed a workout' },
+  log_lift: {
+    done: /^(?:Saved: |Replaced\. )(.+?)(?:,| now reads)/,
+    note: 'Recorded $1',
+  },
+  delete_lift: { done: /^Exercise removed\./, note: 'Removed an exercise' },
+  log_water: { done: /^Logged (\d+) ml/, note: 'Logged $1 ml of water' },
+  remove_water: { done: /^Removed\./, note: 'Took off a drink of water' },
+  set_targets: {
+    done: /^Daily targets are now/,
+    note: 'Changed your daily targets',
+  },
+  set_goal: { done: /^Goal changed\./, note: 'Changed your goal' },
+  remember: { done: /^Remembered/, note: 'Saved a note about you' },
+  forget: { done: /^Forgotten\./, note: 'Removed a note about you' },
+  save_food: { done: /^Saved\./, note: 'Saved a food' },
+  forget_food: { done: /^Removed\./, note: 'Removed a saved food' },
+  remove_plan: {
+    done: /^Removed from the plan\./,
+    note: 'Took something out of your plan',
+  },
+  // Ticking off with a log shows the workout or meal it logged instead.
+  complete_plan: {
+    done: /^Ticked off\./,
+    note: 'Ticked something off your plan',
+  },
+  add_routine: { done: /^Repeats every/, note: 'Added a weekly routine' },
+  remove_routine: {
+    done: /^It no longer repeats/,
+    note: 'Stopped a weekly routine',
+  },
+  add_event: { done: /^(?:Event|Already) saved/, note: 'Saved an event' },
+  remove_event: { done: /^Event removed\./, note: 'Removed an event' },
+  send_to_garmin: {
+    done: /is (?:on|in) their Garmin/,
+    note: 'Sent a workout to Garmin',
+  },
+}
+
+/** The chat's line for a tool that ran, or null when it needs none. */
+export function assistantNote(name: string, result: string): string | null {
+  const entry = NOTES[name as keyof typeof NOTES]
+  const match = entry?.done.exec(result) ?? null
+  return entry === undefined || match === null
+    ? null
+    : entry.note.replace('$1', () => match[1] ?? '')
+}
+
+/** Notes with repeats counted: "Removed a workout (3)". */
+export function countedNotes(notes: string[]): string[] {
+  const counts = new Map<string, number>()
+  for (const note of notes) {
+    counts.set(note, (counts.get(note) ?? 0) + 1)
+  }
+  return [...counts].map(([note, count]) =>
+    count === 1 ? note : `${note} (${count})`,
+  )
+}

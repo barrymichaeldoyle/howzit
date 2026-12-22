@@ -100,7 +100,7 @@ export const revoke = mutation({
 })
 
 /**
- * Whose a token is, or null if it is unknown, revoked, or its account is
+ * Whose a token is and what they called it, or null if it is unknown, revoked, or its account is
  * gone. The MCP endpoint hashes what it was sent and asks this.
  */
 export const authenticate = internalMutation({
@@ -124,6 +124,6 @@ export const authenticate = internalMutation({
     ) {
       await ctx.db.patch(row._id, { lastUsedAt: now })
     }
-    return row.profileId
+    return { profileId: row.profileId, name: row.name }
   },
 })

@@ -11,6 +11,7 @@ import { Alert } from 'react-native'
 import { api } from '@/convex/_generated/api'
 import type { Id } from '@/convex/_generated/dataModel'
 import { localDay, localTime } from '@/convex/lib/day'
+import { chatRows, reach } from '@/lib/chat-rows'
 import { addOutgoing, settleOutgoing, useOutgoing } from '@/lib/outgoing'
 import { problemText } from '@/lib/problem'
 
@@ -33,7 +34,7 @@ const PAGE_SIZE = 30
  * fetches the page before the oldest one shown, back to the very first
  * message.
  */
-export function useMessages() {
+function useMessages() {
   const { results, status, loadMore } = usePaginatedQuery(
     api.messages.page,
     { rich: true },
@@ -52,6 +53,55 @@ export function useMessages() {
     loadOlder,
   }
 }
+
+/**
+ * The whole chat, oldest first: the messages, and what AI assistants saved
+ * set among them. `rows` is what to draw, and `undefined` until both have
+ * loaded, so a save does not push in above the messages. `messages` is
+ * every message loaded.
+ */
+export function useChat() {
+  const { messages, status, loadOlder } = useMessages()
+  const saves = usePaginatedQuery(
+    api.assistant.saves,
+    {},
+    { initialNumItems: PAGE_SIZE },
+  )
+  if (messages === undefined || saves.status === 'LoadingFirstPage') {
+    return {
+      messages: undefined,
+      rows: undefined,
+      status: 'LoadingFirstPage' as const,
+      loadOlder,
+    }
+  }
+  const said = { items: messages, done: status === 'Exhausted' }
+  const saved = {
+    items: saves.results.toReversed(),
+    done: saves.status === 'Exhausted',
+  }
+  return {
+    messages,
+    rows: chatRows(said, saved),
+    status:
+      status === 'LoadingMore' || saves.status === 'LoadingMore'
+        ? ('LoadingMore' as const)
+        : said.done && saved.done
+          ? ('Exhausted' as const)
+          : ('CanLoadMore' as const),
+    // Only the list that stops short needs its next page.
+    loadOlder: () => {
+      if (!said.done && reach(said) >= reach(saved)) {
+        loadOlder()
+      } else {
+        saves.loadMore(PAGE_SIZE)
+      }
+    },
+  }
+}
+
+/** One record of what an AI assistant saved. */
+export type AssistantSave = PaginatedQueryItem<typeof api.assistant.saves>
 
 /**
  * The newest few messages, oldest first and without their cards. Enough
