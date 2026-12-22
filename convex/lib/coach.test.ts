@@ -1096,7 +1096,11 @@ describe('styleProblems', () => {
 
   it('passes a plain reply', () => {
     expect(
-      styleProblems('Logged your yoghurt. **62 g protein** to go.', glutenFree, ''),
+      styleProblems(
+        'Logged your yoghurt. **62 g protein** to go.',
+        glutenFree,
+        '',
+      ),
     ).toEqual([])
   })
 
