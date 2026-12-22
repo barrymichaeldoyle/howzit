@@ -19,7 +19,8 @@ import { LogList } from '@/components/log-list'
 import { ActiveWorkout } from '@/components/active-workout'
 import { PlanList, type PlanItem } from '@/components/plan-list'
 import { openMeals } from '@/lib/meals'
-import { FIBRE_AIM_G, SAT_FAT_LIMIT_G } from '@/lib/nutrients'
+import { FIBRE_AIM_G } from '@/lib/nutrients'
+import { dayFigure, FinerBars } from '@/components/finer-bars'
 import { GLASS_ML, WATER_TARGET_ML, type Tracking } from '@/convex/lib/tracking'
 import { useAddWater, useRemoveLastWater } from '@/hooks/use-water'
 import { planName } from '@/lib/standing'
@@ -206,37 +207,16 @@ function Extras({
   today: string | null
 }) {
   const theme = useTheme()
-  const estimated = (grams: number | null) =>
-    grams ?? (day.entries.length === 0 ? 0 : null)
-  const fibre = tracking.fibre ? estimated(day.fibreG) : null
-  const satFat = tracking.satFat ? estimated(day.satFatG) : null
-  if (fibre === null && satFat === null && !tracking.water) {
+  const fibre = dayFigure(day.fibreG, day.entries.length)
+  const satFat = dayFigure(day.satFatG, day.entries.length)
+  const shown =
+    (tracking.fibre && fibre !== null) || (tracking.satFat && satFat !== null)
+  if (!shown && !tracking.water) {
     return null
   }
   return (
     <View style={[styles.extras, { borderTopColor: theme.separator }]}>
-      {fibre !== null && (
-        <TargetBar
-          compact
-          label="Fibre"
-          goal="floor"
-          eaten={fibre}
-          target={FIBRE_AIM_G}
-          unit="g"
-          color="weighed"
-        />
-      )}
-      {satFat !== null && (
-        <TargetBar
-          compact
-          label="Saturated fat"
-          goal="ceiling"
-          eaten={satFat}
-          target={SAT_FAT_LIMIT_G}
-          unit="g"
-          color="gold"
-        />
-      )}
+      <FinerBars tracking={tracking} fibreG={fibre} satFatG={satFat} />
       {tracking.water && <Water ml={day.waterMl ?? 0} today={today} />}
     </View>
   )

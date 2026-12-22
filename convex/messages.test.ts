@@ -776,6 +776,8 @@ describe('what a reply logged', () => {
     await t.mutation(internal.coachData.logFood, {
       ...food,
       description: 'Toast, 1 slice',
+      fibreG: 2,
+      satFatG: 0.5,
     })
 
     const logged = async () =>
@@ -787,6 +789,13 @@ describe('what a reply logged', () => {
       'Toast, 1 slice',
     ])
     expect(reply?.removed).toBe(0)
+    // The finer figures come along, and food logged without them says so.
+    expect(
+      reply?.entries.map(({ fibreG, satFatG }) => ({ fibreG, satFatG })),
+    ).toEqual([
+      { fibreG: null, satFatG: null },
+      { fibreG: 2, satFatG: 0.5 },
+    ])
 
     const toast = reply?.entries[1]
     if (toast === undefined) {
