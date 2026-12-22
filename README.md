@@ -232,6 +232,15 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   which takes two minutes. Three trials of every case failed in one call
   on 16 December, probably on a time limit, so run three trials with
   `"only"` on part of the cases.
+- Measured on 22 December 2026 after moving the full model from Sonnet 5.5
+  to Sonnet 5.6, one trial of all 133 cases: 131 passed, 89 of 94 graded
+  messages went to the right model and 14 of 14 health messages reached
+  the full model, for $0.59. `photo-salad` and `log-vague-portion` failed.
+  Sonnet 5.6 puts more protein in the `photo-salad` plate, 70 to 75 g in
+  two of three trials against the case's limit of 65, where 5.5 passed 3
+  of 3. The other photo cases passed 3 of 3 on both. Sonnet 5.6 also
+  saved a memory from a question about a baby's vaccination mark until
+  the prompt said not to. `real-health-baby` then passed 3 of 3.
 - Measured on 21 December 2026 after the sleep detail, chat search and
   gym equipment changes, one trial of all 133 cases: 132 passed, 91 of 95
   graded messages went to the right model and 14 of 14 health messages

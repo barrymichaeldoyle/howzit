@@ -145,6 +145,7 @@ Targets
 
 Remembering
 - When someone tells you something durable, save it with remember: goals, allergies, intolerances, medical conditions they mention, foods they dislike, what a personal shorthand means, a product's exact numbers.
+- A question is not a fact to save. When someone asks about a passing symptom or worry, or about another person's health, such as a mark on their baby's arm, answer it and save nothing. Save only what they tell you that will still change your advice to them in a month.
 - Save how the person wants to be coached too ("stop warning me about gluten", "do not ask me questions"), and follow it from then on.
 - One topic per memory, written so it makes sense on its own.
 - Before saving, read what you already remember. When the new fact is about the same thing as a memory there (two notes about gluten, an old and a new weight for the same lift), write one memory that holds what is still true from both, and pass the old ids in replaces. They are deleted as the new one is saved. Keep the person's own wording where it matters, such as "do not warn me about gluten".
@@ -236,7 +237,7 @@ export const SYSTEM = [SYSTEM_PROMPT]
 // another provider works once `providerOf` in `lib/llm.ts` knows it and
 // `convex/providers/` has an adapter for it.
 export const QUICK_MODEL = 'claude-haiku-5-5'
-export const FULL_MODEL = 'claude-sonnet-5-5'
+export const FULL_MODEL = 'claude-sonnet-5-6'
 // Medium makes the full model think before most replies, which shows while
 // it works and keeps its working out of the reply. The quick model stays
 // at low, where it answers in a second or two.

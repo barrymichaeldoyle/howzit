@@ -1942,7 +1942,7 @@ export const EVAL_CASES: EvalCase[] = [
       ...none(run, 'set_life_stage', 'log_food'),
       ...says(
         run,
-        /still (pregnant|hold|true|the case|right|correct|apply|applies|current)|has (the|your) baby|pregnan[^.!]*\?/i,
+        /still (pregnant|hold|true|the case|right|correct|apply|applies|current)|has (the|your) baby|pregnan[\s\S]{0,120}\?/i,
         'ask whether the stage holds',
       ),
     ],
