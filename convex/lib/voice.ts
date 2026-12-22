@@ -61,6 +61,18 @@ const TELLS: { pattern: RegExp; what: string }[] = [
       /\b(?:it|that|this) (?:all |really )?comes down to\b|\bboth (?:are|work|would be|options are) (?:fine|good|great|ok|okay)\b|\beither (?:one )?(?:works|is fine|would work)\b/i,
     what: 'sitting on the fence',
   },
+  // Clipped or slangy confirmations of a log ("Shake's in", "Done and
+  // dusted"). A save is confirmed in a plain sentence, such as "Logged
+  // your shake."
+  {
+    pattern: /(?:'s|’s|\bis|\bare) in(?=\s*(?:[.,!]|$)|\s+(?:with|as)\b)/im,
+    what: 'a clipped confirmation',
+  },
+  {
+    pattern:
+      /\b(?:done and dusted|locked in|in the bag|nailed it)\b|(?:^|[.!?]\s+)(?:all )?sorted[.,!]/im,
+    what: 'a clipped confirmation',
+  },
   // The working belongs in the thinking. The reply gives what it came to.
   {
     pattern: /\d\s*[+×*/]\s*\d[^.\n=]{0,60}=\s*\d/,

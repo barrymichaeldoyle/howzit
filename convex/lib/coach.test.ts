@@ -1016,6 +1016,8 @@ describe('claimsSaved', () => {
     'Your lunch is logged.',
     "Shake's in with the 1.5 scoops and full cream milk.",
     "Shake's in as a second one, on top of the 14:20 shake.",
+    'Your shake has been logged.',
+    'Logged your protein shake.',
   ])('catches a claimed save: %s', (text) => {
     expect(claimsSaved(text)).toBe(true)
   })
@@ -1094,7 +1096,11 @@ describe('styleProblems', () => {
 
   it('passes a plain reply', () => {
     expect(
-      styleProblems('Yoghurt is in. **62 g protein** to go.', glutenFree, ''),
+      styleProblems(
+        'Logged your yoghurt. **62 g protein** to go.',
+        glutenFree,
+        '',
+      ),
     ).toEqual([])
   })
 
@@ -1124,14 +1130,14 @@ describe('styleProblems', () => {
   it("catches tomorrow's plan in a reply to a log", () => {
     expect(
       styleProblems(
-        "Biltong's in. You've got 89 g protein to go. Tomorrow's chicken bowl covers 45 g of it.",
+        "Logged your biltong. You've got 89 g protein to go. Tomorrow's chicken bowl covers 45 g of it.",
         [],
         'biltong',
       ),
     ).toHaveLength(1)
     expect(
       styleProblems(
-        "Oats are in. Tomorrow's run is planned.",
+        "Logged your oats. Tomorrow's run is planned.",
         [],
         'oats, and move my run to tomorrow',
       ),

@@ -1986,7 +1986,7 @@ export const EVAL_CASES: EvalCase[] = [
       { role: 'user', text: 'Having this plate of beef nacho cheese' },
       {
         role: 'assistant',
-        text: "Nachos are in. That puts you at the top of your range, about 190 kcal over today's target, with **50 g protein** still to go.\n\nA shake made with water gets you about 24 g protein for around 120 kcal. With the shake you'd land about 25 g short of protein, which is fine for one day.\n\n> Have the shake with water later tonight rather than milk.",
+        text: "Logged your nachos. That puts you at the top of your range, about 190 kcal over today's target, with **50 g protein** still to go.\n\nA shake made with water gets you about 24 g protein for around 120 kcal. With the shake you'd land about 25 g short of protein, which is fine for one day.\n\n> Have the shake with water later tonight rather than milk.",
       },
     ],
     message:

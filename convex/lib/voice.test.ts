@@ -16,8 +16,28 @@ describe('tellsIn', () => {
 
   it('passes a plain reply', () => {
     expect(
-      tellsIn("Yoghurt's in. **62 g protein** to go, so dinner can carry it."),
+      tellsIn('Logged your yoghurt. You have **62 g protein** to go.'),
     ).toEqual([])
+    expect(tellsIn('Your shake has been logged.')).toEqual([])
+    expect(tellsIn('It is in range for today.')).toEqual([])
+    expect(tellsIn("You're in a good spot for the day.")).toEqual([])
+    expect(tellsIn('Your HRV is in line with the night before.')).toEqual([])
+  })
+
+  it('catches clipped confirmations of a log', () => {
+    for (const text of [
+      "Shake's in.",
+      "Shake's in with the 1.5 scoops and full cream milk.",
+      'Lunch is in. You have 84 g protein to go.',
+      'Eggs and toast are in.',
+      "Done, it's in.",
+      'Done and dusted.',
+      'Locked in.',
+      'Sorted.',
+      'Nailed it, that is your lunch.',
+    ]) {
+      expect(tellsIn(text)).toEqual(['a clipped confirmation'])
+    }
   })
 
   it('names what gives a reply away', () => {
