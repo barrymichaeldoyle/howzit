@@ -12,6 +12,7 @@ import {
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Fade } from '@/components/fade'
+import { BackToToday } from '@/components/back-to-today'
 import { HideKeyboard } from '@/components/hide-keyboard'
 import { SearchButton } from '@/components/search-button'
 import { LoggedCard } from '@/components/logged-card'
@@ -80,11 +81,16 @@ function Welcome() {
   )
 }
 
-// Navigation calls headerRight as a plain function, so this builds one per
-// render rather than defining a component inline. While the keyboard is
-// up the bar offers to put it away, and otherwise to search.
-function headerButton(keyboardVisible: boolean) {
-  return () => (keyboardVisible ? <HideKeyboard /> : <SearchButton />)
+// Navigation calls the header items as plain functions, so this builds
+// them per render rather than defining components inline. The keyboard
+// covers the tab bar, so while it is up the header offers the way out of
+// the chat and the way to put the keyboard away. Otherwise it offers
+// search.
+function headerButtons(keyboardVisible: boolean) {
+  return {
+    headerLeft: () => (keyboardVisible ? <BackToToday /> : null),
+    headerRight: () => (keyboardVisible ? <HideKeyboard /> : <SearchButton />),
+  }
 }
 
 export default function CoachScreen() {
@@ -179,11 +185,7 @@ export default function CoachScreen() {
       edges={keyboardVisible ? [] : ['bottom']}
       style={[styles.screen, { backgroundColor: theme.background }]}
     >
-      <Stack.Screen
-        options={{
-          headerRight: headerButton(keyboardVisible),
-        }}
-      />
+      <Stack.Screen options={headerButtons(keyboardVisible)} />
       <KeyboardAvoidingView
         style={styles.screen}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
