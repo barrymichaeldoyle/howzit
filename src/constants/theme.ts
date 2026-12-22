@@ -16,6 +16,12 @@ export const Colors = {
     onAccent: '#FFFFFF',
     energy: '#FF5A0A',
     protein: '#1E9E3A',
+    // The two ends of the sweep along an energy or protein bar. Light mode
+    // runs from deeper to the flat hue, so the pale end still clears 3:1.
+    energyFrom: '#E03C00',
+    energyTo: '#FF5A0A',
+    proteinFrom: '#13802F',
+    proteinTo: '#1FA63C',
     // The same hues dark enough for body text, for figures in the coach's
     // words: energy, protein, and fibre and saturated fat in the hues of
     // their bars on Today (`weighed` and `gold`). They clear 4.5:1 on every
@@ -69,6 +75,10 @@ export const Colors = {
     onAccent: '#1A0A00',
     energy: '#FF6A1A',
     protein: '#A8F000',
+    energyFrom: '#FF4000',
+    energyTo: '#FF9500',
+    proteinFrom: '#59E600',
+    proteinTo: '#C6FF00',
     energyInk: '#FF6A1A',
     proteinInk: '#A8F000',
     fibreInk: '#3DD6C4',

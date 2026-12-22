@@ -10,6 +10,10 @@ module.exports = (config) => ({
     $accent: '#FF7A2E',
     energy: '#FF6A1A',
     protein: '#A8F000',
+    energyFrom: '#FF4000',
+    energyTo: '#FF9500',
+    proteinFrom: '#59E600',
+    proteinTo: '#C6FF00',
   },
   entitlements: {
     // WidgetKit push reloads. Export switches this to production.

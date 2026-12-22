@@ -60,7 +60,7 @@ struct ComplicationView: View {
         switch family {
         case .accessoryRectangular:
           AccessoryLines(
-            glance: glance, energy: Color("energy"), protein: Color("protein"),
+            glance: glance,
             planned: Color("planned"))
         case .accessoryInline:
           Text(glance.energyLine)
@@ -78,11 +78,11 @@ struct ComplicationView: View {
               } maximumValueLabel: {
                 Text(glance.energyFigure)
               }
-              .tint(Color("energy"))
+              .tint(Gradient(colors: [Sweep.energy.from, Sweep.energy.to]))
             }
         default:
           AccessoryRings(
-            glance: glance, energy: Color("energy"), protein: Color("protein"),
+            glance: glance,
             planned: Color("planned"))
         }
       } else {

@@ -16,8 +16,6 @@ private func plannedTint(_ mode: WidgetRenderingMode, _ planned: Color) -> Color
 struct AccessoryRings: View {
   @Environment(\.widgetRenderingMode) private var mode
   let glance: Glance
-  let energy: Color
-  let protein: Color
   let planned: Color
 
   var body: some View {
@@ -27,13 +25,13 @@ struct AccessoryRings: View {
       let gap = side * 0.025
       ZStack {
         ProgressRing(
-          progress: glance.energyProgress, color: energy, width: width,
+          progress: glance.energyProgress, sweep: .energy, width: width,
           reach: glance.energyReach, reachColor: plannedTint(mode, planned)
         )
         .widgetAccentable()
         if glance.targetProteinG != nil {
           ProgressRing(
-            progress: glance.proteinProgress, color: protein, width: width,
+            progress: glance.proteinProgress, sweep: .protein, width: width,
             reach: glance.proteinReach, reachColor: plannedTint(mode, planned)
           )
           .padding(width + gap)
@@ -52,21 +50,19 @@ struct AccessoryRings: View {
 struct AccessoryLines: View {
   @Environment(\.widgetRenderingMode) private var mode
   let glance: Glance
-  let energy: Color
-  let protein: Color
   let planned: Color
 
   var body: some View {
     VStack(alignment: .leading, spacing: 3) {
       line(
         symbol: "flame.fill", text: glance.energyLine, progress: glance.energyProgress,
-        reach: glance.energyReach, color: energy
+        reach: glance.energyReach, sweep: .energy
       )
       .widgetAccentable()
       if let left = glance.proteinLine {
         line(
           symbol: "fish.fill", text: left, progress: glance.proteinProgress,
-          reach: glance.proteinReach, color: protein
+          reach: glance.proteinReach, sweep: .protein
         )
       }
     }
@@ -74,7 +70,7 @@ struct AccessoryLines: View {
   }
 
   private func line(
-    symbol: String, text: String, progress: Double, reach: Double, color: Color
+    symbol: String, text: String, progress: Double, reach: Double, sweep: Sweep
   ) -> some View {
     VStack(alignment: .leading, spacing: 2) {
       Label {
@@ -88,7 +84,7 @@ struct AccessoryLines: View {
           .frame(width: 14)
       }
       Bar(
-        progress: progress, reach: reach, color: color,
+        progress: progress, reach: reach, sweep: sweep,
         reachColor: plannedTint(mode, planned)
       )
     }
@@ -100,20 +96,20 @@ struct AccessoryLines: View {
 struct Bar: View {
   let progress: Double
   var reach: Double = 0
-  let color: Color
+  let sweep: Sweep
   var reachColor: Color? = nil
 
   var body: some View {
     GeometryReader { space in
       ZStack(alignment: .leading) {
-        Capsule().fill(color.opacity(0.25))
+        Capsule().fill(sweep.flat.opacity(0.3))
         if reach > progress {
           Capsule()
-            .fill(reachColor ?? color.opacity(0.55))
+            .fill(reachColor ?? sweep.flat.opacity(0.55))
             .frame(width: max(space.size.height, space.size.width * min(reach, 1)))
         }
         Capsule()
-          .fill(color)
+          .fill(LinearGradient(colors: [sweep.from, sweep.to], startPoint: .leading, endPoint: .trailing))
           .frame(width: max(space.size.height, space.size.width * min(max(progress, 0), 1)))
       }
     }

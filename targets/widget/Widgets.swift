@@ -113,7 +113,7 @@ struct CircularView: View {
   var body: some View {
     if let glance = entry.glance {
       AccessoryRings(
-        glance: glance, energy: Color("energy"), protein: Color("protein"),
+        glance: glance,
         planned: Color("planned"))
     } else {
       ZStack {
@@ -130,7 +130,7 @@ struct RectangularView: View {
   var body: some View {
     if let glance = entry.glance {
       AccessoryLines(
-        glance: glance, energy: Color("energy"), protein: Color("protein"),
+        glance: glance,
         planned: Color("planned"))
     } else {
       Text(entry.signedIn ? "Open Howzit" : "Sign in to Howzit")

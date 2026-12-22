@@ -12,6 +12,10 @@ colors:
   on-accent-dark: '#1A0A00'
   energy-dark: '#FF6A1A'
   protein-dark: '#A8F000'
+  energy-from-dark: '#FF4000'
+  energy-to-dark: '#FF9500'
+  protein-from-dark: '#59E600'
+  protein-to-dark: '#C6FF00'
   track-dark: '#2C2C2E'
   gold-dark: '#FFD60A'
   gold-soft-dark: '#332B00'
@@ -30,6 +34,10 @@ colors:
   on-accent-light: '#FFFFFF'
   energy-light: '#FF5A0A'
   protein-light: '#1E9E3A'
+  energy-from-light: '#E03C00'
+  energy-to-light: '#FF5A0A'
+  protein-from-light: '#13802F'
+  protein-to-light: '#1FA63C'
   track-light: '#E5E5EA'
   gold-light: '#946000'
   gold-soft-light: '#FFF1CC'
@@ -241,6 +249,15 @@ meaning.
   ring and protein bars. A graphic colour. As with energy, the only text in
   it is the large figure under its ring.
 
+### Sweeps
+
+Energy and protein rings and bars run as a gradient from their start to
+their tip (`energyFrom` to `energyTo`, `proteinFrom` to `proteinTo`). Dark
+mode sweeps to a brighter tip (orange to amber, green to lime), kept short
+of medal yellow. Light mode
+runs from a deeper shade to the flat hue, so the pale end still shows on
+white. Symbols, figures and tracks stay the flat colour.
+
 ### Tertiary
 
 - **Medal Yellow** (`medal`, #FFD60A dark, #FFCC00 light): fills earned
@@ -361,8 +378,9 @@ bars and chart bars are 4pt, the onboarding track 3pt. Photo thumbnails are
 10pt and sent photos 12pt.
 
 Rings are 132pt with a 14pt stroke and round caps. The track is the ring's
-own colour at 15% opacity, and the fill starts at twelve o'clock. Meals
-still planned for the day extend the fill as an arc at 50% opacity.
+own colour (30% opacity on widgets and the watch), and the fill starts at
+twelve o'clock. Meals still planned for the day extend the fill as an arc at
+50% opacity.
 
 ## Components
 

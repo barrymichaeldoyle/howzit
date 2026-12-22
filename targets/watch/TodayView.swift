@@ -55,7 +55,7 @@ struct TodayView: View {
   private func figures(_ glance: Glance) -> some View {
     VStack(spacing: 6) {
       NestedRings(
-        glance: glance, energy: Color("energy"), protein: Color("protein"),
+        glance: glance,
         planned: Color("planned"), width: 11,
         figure: .system(.title2, design: .rounded, weight: .bold)
       )

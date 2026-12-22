@@ -51,6 +51,7 @@ struct TargetBar: View {
   let planned: Double
   let target: Double
   let color: Color
+  let sweep: Sweep
   let plannedColor: Color
   // The range that counts as on target, shaded so a fill just past the
   // line still reads as fine. Energy only.
@@ -80,7 +81,12 @@ struct TargetBar: View {
             .frame(width: max(reachWidth, height))
         }
         if eaten > 0 {
-          Capsule().fill(color).frame(width: max(eatenWidth, height))
+          Capsule()
+            .fill(
+              LinearGradient(
+                colors: [sweep.from, sweep.to], startPoint: .leading, endPoint: .trailing)
+            )
+            .frame(width: max(eatenWidth, height))
         }
         RoundedRectangle(cornerRadius: 1)
           .fill(.primary)
@@ -142,6 +148,7 @@ struct KindRow: View {
   let target: Double?
   var band: ClosedRange<Double>? = nil
   let color: Color
+  let sweep: Sweep
   let plannedColor: Color
   var size: CGFloat = 34
 
@@ -159,7 +166,7 @@ struct KindRow: View {
       if let target {
         TargetBar(
           eaten: eaten, planned: planned, target: target, color: color,
-          plannedColor: plannedColor, band: band, height: size > 28 ? 8 : 6)
+          sweep: sweep, plannedColor: plannedColor, band: band, height: size > 28 ? 8 : 6)
       }
     }
   }
@@ -171,7 +178,7 @@ extension Glance {
       label: "Energy", symbol: "flame.fill", standing: energyStanding,
       eaten: eatenKj, planned: plannedEnergy, target: target?.energyKj,
       band: target.map { $0.minKj...$0.maxKj },
-      color: palette.energy, plannedColor: palette.planned, size: size)
+      color: palette.energy, sweep: .energy, plannedColor: palette.planned, size: size)
   }
 
   func proteinRow(_ palette: Palette, size: CGFloat) -> KindRow? {
@@ -179,7 +186,7 @@ extension Glance {
     return KindRow(
       label: "Protein", symbol: "fish.fill", standing: standing,
       eaten: proteinG, planned: plannedProtein, target: targetProteinG,
-      color: palette.protein, plannedColor: palette.planned, size: size)
+      color: palette.protein, sweep: .protein, plannedColor: palette.planned, size: size)
   }
 }
 
