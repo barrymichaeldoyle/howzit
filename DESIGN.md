@@ -30,7 +30,7 @@ colors:
   separator-light: '#D1D1D6'
   text-light: '#000000'
   text-secondary-light: '#5E5E63'
-  accent-light: '#C73E06'
+  accent-light: '#C23A05'
   on-accent-light: '#FFFFFF'
   energy-light: '#FF5A0A'
   protein-light: '#1E9E3A'
@@ -234,7 +234,7 @@ meaning.
 
 ### Primary
 
-- **Ember Orange** (`accent`, #FF7A2E dark, #C73E06 light): buttons, links,
+- **Ember Orange** (`accent`, #FF7A2E dark, #C23A05 light): buttons, links,
   quiet buttons, the selected tab, selected segments and chips, the user's
   own message bubbles, the switch track and the coach's name. Text on it
   uses `onAccent` (#1A0A00 dark, #FFFFFF light). The light value is darker
@@ -257,6 +257,12 @@ mode sweeps to a brighter tip (orange to amber, green to lime), kept short
 of medal yellow. Light mode
 runs from a deeper shade to the flat hue, so the pale end still shows on
 white. Symbols, figures and tracks stay the flat colour.
+
+### Colour range
+
+On iOS every hex value is read as Display P3, in the app
+(`plugins/with-wide-colour.js`), the widgets and the watch. Android and
+`react-native-svg` gradients read the same values as sRGB, a little duller.
 
 ### Tertiary
 

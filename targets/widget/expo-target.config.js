@@ -6,7 +6,7 @@ module.exports = (config) => ({
   bundleIdentifier: '.widget',
   deploymentTarget: '17.0',
   colors: {
-    $accent: { light: '#C73E06', dark: '#FF7A2E' },
+    $accent: { light: '#C23A05', dark: '#FF7A2E' },
     $widgetBackground: { light: '#FFFFFF', dark: '#1C1C1E' },
     energy: { light: '#FF5A0A', dark: '#FF6A1A' },
     protein: { light: '#1E9E3A', dark: '#A8F000' },

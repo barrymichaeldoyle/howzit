@@ -1,6 +1,6 @@
 {
   "colors": {
-    "primary": "#C73E06",
+    "primary": "#C23A05",
     "primaryForeground": "#FFFFFF",
     "background": "#F2F2F7",
     "input": "#FFFFFF",
@@ -8,7 +8,7 @@
     "foreground": "#000000",
     "mutedForeground": "#5E5E63",
     "border": "#D1D1D6",
-    "ring": "#C73E06",
+    "ring": "#C23A05",
     "secondaryButtonBackground": "#FFFFFF",
     "secondaryButtonForeground": "#000000",
     "danger": "#D70015",

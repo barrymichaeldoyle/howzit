@@ -1,4 +1,4 @@
-import { useEffect, useId } from 'react'
+import { useEffect } from 'react'
 import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import Animated, {
   Easing,
@@ -6,7 +6,6 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing, type ThemeColor } from '@/constants/theme'
 import { useTheme } from '@/hooks/use-theme'
@@ -189,15 +188,15 @@ export function TargetBar({
             style={[
               styles.segment,
               styles.round,
-              styles.clip,
               { backgroundColor: theme[color] },
+              // React Native's own gradient, since react-native-svg draws
+              // its gradients in sRGB and the bar would come out duller.
+              (color === 'energy' || color === 'protein') && {
+                experimental_backgroundImage: `linear-gradient(to right, ${theme[`${color}From`]}, ${theme[`${color}To`]})`,
+              },
               eatenStyle,
             ]}
-          >
-            {(color === 'energy' || color === 'protein') && (
-              <Sweep from={theme[`${color}From`]} to={theme[`${color}To`]} />
-            )}
-          </Animated.View>
+          />
           <View
             style={[
               styles.mark,
@@ -229,22 +228,6 @@ export function TargetBar({
   )
 }
 
-/** A gradient from the start of the eaten part to its tip. */
-function Sweep({ from, to }: { from: string; to: string }) {
-  const id = useId()
-  return (
-    <Svg width="100%" height="100%">
-      <Defs>
-        <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0">
-          <Stop offset="0" stopColor={from} />
-          <Stop offset="1" stopColor={to} />
-        </LinearGradient>
-      </Defs>
-      <Rect width="100%" height="100%" fill={`url(#${id})`} />
-    </Svg>
-  )
-}
-
 const TRACK_OPACITY = 0.18
 // Between the track and the fill, so the range reads without competing.
 const BAND_OPACITY = 0.4
@@ -270,7 +253,6 @@ const styles = StyleSheet.create({
   figureRowStacked: { justifyContent: 'flex-start' },
   bar: { position: 'relative' },
   round: { borderRadius: 999 },
-  clip: { overflow: 'hidden' },
   segment: { position: 'absolute', left: 0, top: 0, bottom: 0 },
   band: { position: 'absolute', top: 0, bottom: 0, borderRadius: 2 },
   mark: { position: 'absolute', width: 2, marginLeft: -1, borderRadius: 1 },

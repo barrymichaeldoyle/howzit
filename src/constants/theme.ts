@@ -12,7 +12,7 @@ export const Colors = {
     raised: '#E9E9EE',
     separator: '#D1D1D6',
     // Tint for buttons, links and the coach's name.
-    accent: '#C73E06',
+    accent: '#C23A05',
     onAccent: '#FFFFFF',
     energy: '#FF5A0A',
     protein: '#1E9E3A',
