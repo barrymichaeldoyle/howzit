@@ -43,7 +43,11 @@ import { isEvening } from '@/convex/lib/greeting'
 import { liftText } from '@/convex/lib/coach'
 import { bodyWeightText, unitOf } from '@/convex/lib/weight'
 import { formatEnergy, inUnit, type EnergyUnit } from '@/convex/lib/energy'
-import { useMessages, useSendMessage, type Photo } from '@/hooks/use-coach'
+import {
+  useRecentMessages,
+  useSendMessage,
+  type Photo,
+} from '@/hooks/use-coach'
 import { useDay } from '@/hooks/use-day'
 import { useEvents, useRemoveEvent } from '@/hooks/use-events'
 import { useGame } from '@/hooks/use-game'
@@ -120,7 +124,7 @@ function HomeComposer({
   fibreShort: boolean
 }) {
   const router = useRouter()
-  const messages = useMessages()
+  const messages = useRecentMessages()
   const sendMessage = useSendMessage()
   const keyboardVisible = useKeyboardVisible()
   const [error, setError] = useState<string | null>(null)

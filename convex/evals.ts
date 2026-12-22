@@ -5,10 +5,12 @@ import { v } from 'convex/values'
 import { internalAction } from './_generated/server'
 import {
   type ContextInput,
+  type GymLine,
   buildContext,
   parseEntryInput,
   parseEventInput,
   parseFoodInput,
+  parseGymInput,
   parseFlag,
   parseGoal,
   parseLifeStage,
@@ -61,6 +63,7 @@ import {
 import { targetsProblem } from './lib/targets'
 import { leftText } from './lib/dayTarget'
 import { formatEnergy } from './lib/energy'
+import { GYM_FIX, gymPlanNote } from './lib/gym'
 
 // Compares models on a fixed set of messages, to decide which one a kind
 // of message can be sent to. Nothing is written to the database: each tool
@@ -100,6 +103,8 @@ function standIn(
   newId: string,
   // The person's name, which the app takes out of a report.
   personName: string | undefined,
+  // The gym they train at now, which a planned workout is checked against.
+  gym: GymLine | null,
 ): { call: EvalCall; result: string } {
   const done = (args: Record<string, unknown>, result: string) => ({
     call: { name, args },
@@ -198,7 +203,11 @@ function standIn(
       )
     case 'add_plan': {
       const plan = parsePlanInput(input, EVAL_DAY)
-      return done({ ...plan }, `Planned for ${plan.day}.`)
+      const note =
+        plan.kind === 'workout'
+          ? gymPlanNote(plan.details, gym, GYM_FIX.plan)
+          : ''
+      return done({ ...plan }, `Planned for ${plan.day}.${note}`)
     }
     case 'send_to_garmin':
       return done(
@@ -210,11 +219,14 @@ function standIn(
         { planId: parseTextField(input, 'plan_id') },
         'Removed from the plan.',
       )
-    case 'add_routine':
-      return done(
-        { ...parseRoutineInput(input) },
-        'Repeats every week from now on.',
-      )
+    case 'add_routine': {
+      const routine = parseRoutineInput(input)
+      const note =
+        routine.kind === 'workout'
+          ? gymPlanNote(routine.details, gym, GYM_FIX.routine)
+          : ''
+      return done({ ...routine }, `Repeats every week from now on.${note}`)
+    }
     case 'remove_routine':
       return done(
         {
@@ -239,6 +251,14 @@ function standIn(
         { eventId: parseTextField(input, 'event_id') },
         'Event removed.',
       )
+    case 'save_gym': {
+      const saved = parseGymInput(input)
+      return done({ ...saved }, `Saved ${saved.name}.`)
+    }
+    case 'use_gym': {
+      const gymName = parseTextField(input, 'name')
+      return done({ name: gymName }, `Now at ${gymName}.`)
+    }
     default:
       throw new Error(`Unknown tool ${name}`)
   }
@@ -488,6 +508,7 @@ async function attempt(
           call.input,
           `new-${calls.length}`,
           context.person?.name,
+          context.gyms?.find((one) => one.current) ?? null,
         )
         calls.push(checked.call)
         results.push({

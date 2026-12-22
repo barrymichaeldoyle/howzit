@@ -8,7 +8,7 @@ import { Spacing } from '@/constants/theme'
 import { reactionOf } from '@/convex/lib/chat'
 import { greeting } from '@/convex/lib/greeting'
 import type { SleepKind } from '@/convex/lib/person'
-import { useMessages } from '@/hooks/use-coach'
+import { useRecentMessages } from '@/hooks/use-coach'
 import { useTheme } from '@/hooks/use-theme'
 import { sentenceLines } from '@/lib/format'
 import { keyedByContent } from '@/lib/keys'
@@ -44,7 +44,7 @@ export function CoachNote({
 }: CoachNoteProps) {
   const router = useRouter()
   const theme = useTheme()
-  const messages = useMessages()
+  const messages = useRecentMessages()
   if (messages === undefined) {
     return null
   }

@@ -10,6 +10,7 @@ type Figures = {
   activeKj: number | null
   steps: number | null
   sleepMinutes: number | null
+  night: { bedTime: string; wakeTime: string } | null
   restingHr: number | null
   hrvMs: number | null
   usual: { restingHr?: number; hrvMs?: number } | null
@@ -36,6 +37,8 @@ export function HealthTiles({
     hue: ThemeColor
     value: string
     label: string
+    // Under the label, such as when the night started and ended.
+    detail?: string
   }[] = [
     ...(health.sleepMinutes === null
       ? []
@@ -45,6 +48,11 @@ export function HealthTiles({
             hue: 'planned' as const,
             value: sleepText(health.sleepMinutes),
             label: lastNight ? 'Slept last night' : 'Slept the night before',
+            ...(health.night === null
+              ? {}
+              : {
+                  detail: `${health.night.bedTime} to ${health.night.wakeTime}`,
+                }),
           },
         ]),
     ...(health.steps === null
@@ -80,12 +88,12 @@ export function HealthTiles({
       </ThemedText>
       {tiles.length > 0 && (
         <View style={styles.row}>
-          {tiles.map(({ icon, hue, value, label }) => (
+          {tiles.map(({ icon, hue, value, label, detail }) => (
             <View
               key={label}
               style={[styles.tile, { backgroundColor: `${theme[hue]}24` }]}
               accessible
-              accessibilityLabel={`${label}: ${value}`}
+              accessibilityLabel={`${label}: ${value}${detail === undefined ? '' : `, ${detail}`}`}
             >
               <View
                 style={[styles.icon, { backgroundColor: `${theme[hue]}33` }]}
@@ -104,6 +112,11 @@ export function HealthTiles({
               <ThemedText type="small" themeColor="textSecondary">
                 {label}
               </ThemedText>
+              {detail !== undefined && (
+                <ThemedText type="small" numeric themeColor="textSecondary">
+                  {detail}
+                </ThemedText>
+              )}
             </View>
           ))}
         </View>

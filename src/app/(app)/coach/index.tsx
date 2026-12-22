@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import { useEffect, useRef, useState } from 'react'
 import {
+  ActivityIndicator,
   type FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -12,6 +13,7 @@ import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Fade } from '@/components/fade'
 import { HideKeyboard } from '@/components/hide-keyboard'
+import { SearchButton } from '@/components/search-button'
 import { LoggedCard } from '@/components/logged-card'
 import { ActiveWorkout } from '@/components/active-workout'
 import { PlanCard, WeightCard, WorkoutCard } from '@/components/saved-cards'
@@ -79,15 +81,16 @@ function Welcome() {
 }
 
 // Navigation calls headerRight as a plain function, so this builds one per
-// render rather than defining a component inline.
-function hideKeyboardButton(keyboardVisible: boolean) {
-  return () => (keyboardVisible ? <HideKeyboard /> : null)
+// render rather than defining a component inline. While the keyboard is
+// up the bar offers to put it away, and otherwise to search.
+function headerButton(keyboardVisible: boolean) {
+  return () => (keyboardVisible ? <HideKeyboard /> : <SearchButton />)
 }
 
 export default function CoachScreen() {
   const theme = useTheme()
   useCoachOnScreen()
-  const messages = useMessages()
+  const { messages, status, loadOlder } = useMessages()
   const sendMessage = useSendMessage()
   const online = useOnline()
   const clock = useClock()
@@ -136,6 +139,15 @@ export default function CoachScreen() {
     return true
   }
 
+  // A page can come back empty with more behind it, when every message on
+  // it was removed. Nothing is drawn to scroll to, so ask for the next.
+  const emptyPage = messages?.length === 0 && status === 'CanLoadMore'
+  useEffect(() => {
+    if (emptyPage) {
+      loadOlder()
+    }
+  }, [emptyPage, loadOlder])
+
   // Other screens open the coach with a question to ask straight away.
   const { ask } = useLocalSearchParams<{ ask?: string }>()
   const router = useRouter()
@@ -169,7 +181,7 @@ export default function CoachScreen() {
     >
       <Stack.Screen
         options={{
-          headerRight: hideKeyboardButton(keyboardVisible),
+          headerRight: headerButton(keyboardVisible),
         }}
       />
       <KeyboardAvoidingView
@@ -180,7 +192,7 @@ export default function CoachScreen() {
         keyboardVerticalOffset={headerHeight}
       >
         <View style={styles.screen}>
-          {messages?.length === 0 ? (
+          {messages?.length === 0 && status === 'Exhausted' ? (
             <Welcome />
           ) : (
             // Inverted, newest first: the list stays pinned to the latest
@@ -263,6 +275,26 @@ export default function CoachScreen() {
                   </Animated.View>
                 )
               }}
+              // Inverted, the end is the top: scrolling up to the oldest
+              // message shown fetches the page before it.
+              onEndReached={() => {
+                if (status === 'CanLoadMore') {
+                  loadOlder()
+                }
+              }}
+              onEndReachedThreshold={1}
+              // At the top when inverted, while an older page loads.
+              {...(status === 'LoadingMore'
+                ? {
+                    ListFooterComponent: (
+                      <ActivityIndicator
+                        color={theme.textSecondary}
+                        accessibilityLabel="Loading older messages"
+                        style={styles.older}
+                      />
+                    ),
+                  }
+                : {})}
               contentContainerStyle={styles.messages}
               keyboardDismissMode="interactive"
             />
@@ -318,5 +350,6 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
   },
   error: { paddingHorizontal: Spacing.three },
+  older: { paddingVertical: Spacing.three },
   workout: { paddingHorizontal: Spacing.three },
 })

@@ -28,6 +28,8 @@ const LABELS: Record<string, string> = {
   add_event: 'Updating your events',
   remove_event: 'Updating your events',
   send_to_garmin: 'Sending to Garmin',
+  save_gym: 'Saving your gym',
+  use_gym: 'Switching gyms',
   hand_over: 'Thinking it through',
   report_gap: 'Making a note',
 }

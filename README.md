@@ -129,6 +129,7 @@ calling tools:
 | `add_plan`, `remove_plan`, `complete_plan`        | keep the plan, up to 14 days ahead   |
 | `add_routine`, `remove_routine`                   | make a plan repeat every week        |
 | `add_event`, `remove_event`                       | keep the events being trained for    |
+| `save_gym`, `use_gym`                             | keep each gym's weights, pick one    |
 
 The prompt and tool definitions are in `convex/lib/coach.ts`.
 
@@ -144,8 +145,8 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   care, such as cholesterol. Entries logged before 13 December 2026, and
   planned meals ticked off, have no figures and count as unknown.
 - The API limits how large the strict tool schemas may be together, and
-  the coach's tools are past it. Tools that take only an id, and
-  `log_lift`, are not strict. `parse*` in `convex/lib/coach.ts` checks
+  the coach's tools are past it. Tools that take only an id, `log_lift`,
+  `save_food`, `update_entry`, `save_gym` and `use_gym` are not strict. `parse*` in `convex/lib/coach.ts` checks
   every call either way.
 - The quick model can hand over only on its first request, before it has
   saved anything. After that the full model would log the same food twice.
@@ -158,6 +159,17 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   messages a day and gets 5 full-coach replies in any 7 days, photos
   included. Training plans are Plus only. Trial and Plus get 100 messages
   a day and no weekly limit.
+- Everyone, on any plan, can scroll back through the whole chat. The app
+  reads it 30 messages at a time through `messages.page` and fetches the
+  next page as the top comes into view. There is no time window: messages
+  do not record what they were about, so a window would also hide old
+  answers about health. `messages.list` still gives the newest 100 for
+  app versions from before scrollback.
+- Search across the chat is part of Plus and the trial. `canSearch` in
+  `convex/lib/access.ts` decides it and `messages.search` enforces it.
+  Results come best match first, as plain text, without emoji reactions.
+  A result shows its day and words but does not open the chat at that
+  point.
 - The quick model says what a handed-over message is about. A message
   about health always reaches the full model and is never counted,
   whatever the plan. When the full coach is held back, the reply says so
@@ -211,7 +223,7 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   both models. Run `npx convex run account:usage` for tokens and cost per
   person per day. The prices are in `convex/lib/cost.ts` and need checking
   against Anthropic's list.
-- `npx convex run evals:run '{"trials":1}'` plays 126 fixed messages
+- `npx convex run evals:run '{"trials":1}'` plays 133 fixed messages
   (`convex/lib/evalCases.ts`), six of them photos, routed the way the app
   routes them. It reports what passed, how many went to the right model,
   the cost and the time taken. Add `"model"` to run every case on one
@@ -220,7 +232,24 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   which takes two minutes. Three trials of every case failed in one call
   on 16 December, probably on a time limit, so run three trials with
   `"only"` on part of the cases.
-- Measured on 21 December 2026 after the watch rule and `update_workout`,
+- Measured on 22 December 2026 after moving the full model from Sonnet 5.5
+  to Sonnet 5.6, one trial of all 133 cases: 131 passed, 89 of 94 graded
+  messages went to the right model and 14 of 14 health messages reached
+  the full model, for $0.59. `photo-salad` and `log-vague-portion` failed.
+  Sonnet 5.6 puts more protein in the `photo-salad` plate, 70 to 75 g in
+  two of three trials against the case's limit of 65, where 5.5 passed 3
+  of 3. The other photo cases passed 3 of 3 on both. Sonnet 5.6 also
+  saved a memory from a question about a baby's vaccination mark until
+  the prompt said not to. `real-health-baby` then passed 3 of 3.
+- Measured on 21 December 2026 after the sleep detail, chat search and
+  gym equipment changes, one trial of all 133 cases: 132 passed, 91 of 95
+  graded messages went to the right model and 14 of 14 health messages
+  reached the full model, for $0.74. `gap-barcode` failed and passed three
+  of three on a rerun. Over three trials, the `gym-` and `health-sleep`
+  cases passed 3 of 3. `real-treat` and `real-shake-dessert` pass but
+  stay with the quick model, which their cases want handed over.
+- Measured earlier on 21 December 2026 after the watch rule and
+  `update_workout`,
   one trial of all 126 cases: 124 passed, 89 of 91 graded messages went
   to the right model and 13 of 13 health messages reached the full model,
   for $0.79. `life-drinks-no-lecture` and `second-shake-is-new` failed
@@ -413,6 +442,17 @@ opens and on each return to the foreground.
 - Daily figures: active energy, steps, sleep, resting heart rate and HRV.
   The coach sees them in `<context>`, and Today shows sleep, steps and
   active energy as tiles.
+- Each night also gets a shape where the data allows: bed time, wake
+  time, time awake and wake-ups (`night` in `convex/lib/health.ts`), so
+  seven hours in four pieces does not read as a good night. `nightShape`
+  in `convex/lib/sleep.ts` takes the longest stretch of sleep, so an
+  evening nap is not bed time, and counts a wake-up only at 5 minutes or
+  more. Where a watch wrote sleep stages, only the watch's samples shape
+  the night, since a phone's spans fill the gaps. Times are worked out on
+  the phone as "HH:MM". Garmin gives time awake but no count, so a Garmin
+  night has a count only when it sends the awake periods. The total and
+  the shape always come from one source (`healthOn`). The count is an
+  estimate and the prompt tells the coach so.
 - Workouts and weigh-ins join the person's own log. `healthImports`
   remembers each workout's Apple Health id, so it is brought in once.
 - A session the person already told the coach about is not added again.
@@ -472,7 +512,7 @@ opens and on each return to the foreground.
 
 A reply that saves something gets a card under it. The reply keeps the ids
 of what it saved (`messages.logged`, `workouts`, `plans`, `weights`) and
-`messages.list` reads those rows fresh, so a card shows what is there now
+`messages.page` reads those rows fresh, so a card shows what is there now
 and cannot disagree with the log. The coach's words are not parsed for it.
 
 - Food: each entry with "Change", which starts a message about it in the
@@ -495,7 +535,8 @@ while that reply is the last message. A tap sends the answer.
 Bold and lists: the coach may wrap a figure in double asterisks and open
 list items with "- ". `replyParagraphs` in `src/lib/reply.ts` draws both.
 App versions from before this get the text with the asterisks removed,
-since `messages.list` only leaves them in when asked with `rich`.
+since `messages.page` and `messages.list` only leave them in when asked
+with `rich`.
 
 ## Emoji reactions
 
@@ -520,6 +561,37 @@ set. Logging the same exercise again that day replaces it. The coach sees
 today's exercises and the last earlier session of each one from the past
 six weeks, so it can say how today compares and what weight to start at.
 Dumbbell weights are per dumbbell.
+
+## Gym equipment
+
+A person can save the gyms they train at and the weights each has, so the
+coach only suggests weights they can pick up. The coach saves them from
+chat with `save_gym` ("my gym has dumbbells 2.5 to 30 kg") and switches
+with `use_gym` ("at the hotel gym today"). Profile, Gym equipment shows
+and edits them.
+
+- A gym (`gyms` table) has a name, the unit its weights are labelled in,
+  and any of: dumbbell weights, a bar, plate sizes (taken to come in
+  pairs), the machines' stack step and kettlebell weights. Weights are
+  kilograms, unrounded, so a 25 lb dumbbell reads back as 25 lb.
+  `profiles.gymId` is the one they train at now. There is one at a time.
+- `save_gym` takes its weights in the gym's own unit, the one tool that
+  does not take kilograms.
+- The pure logic is in `convex/lib/equipment.ts`: what an exercise is
+  loaded with (`implementOf`, from the words in its name and then
+  `implement` in the exercise library), the loads a gym has (`loadsFor`)
+  and the nearest one to a target (`snapLoad`). Equipment that is not
+  saved changes nothing.
+- The coach's context lists every gym in one line each, and each "Last
+  time" line ends with the weights for next time at the current gym, such
+  as "Next at Home: 5 or 7.5 kg". Code works these out, not the model.
+- `add_plan` and `add_routine` keep the details as written. When a weight
+  in them is one the current gym lacks, the tool's answer names it and
+  the options either side, so the coach corrects the plan itself.
+- Gym mode starts a planned weight the gym lacks at the nearest one it
+  has, on the phone and the watch, and the phone says so on the exercise.
+- Left for later: a gym per session, gyms by location, plates per side,
+  and the watch's weight steps following the gym's weights.
 
 ## The gym session on the watch
 

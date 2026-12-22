@@ -9,6 +9,9 @@ import {
   randomToken,
 } from './garmin'
 
+const figures = (record: Record<string, unknown>) =>
+  parsePush({ sleeps: [record] }).updates[0]?.days[0]?.figures
+
 describe('parsePush', () => {
   it('reads dailies, sleep and HRV into day figures', () => {
     const push = parsePush({
@@ -42,6 +45,61 @@ describe('parsePush', () => {
         weights: [],
       },
     ])
+  })
+
+  describe('sleeps', () => {
+    // 21:10 UTC on the 13th is 23:10 on the device at UTC+2.
+    const bed = Date.UTC(2026, 11, 13, 21, 10) / 1000
+    const sleep = {
+      userId: 'u1',
+      calendarDate: '2026-12-14',
+      startTimeInSeconds: bed,
+      startTimeOffsetInSeconds: 7200,
+      durationInSeconds: 6 * 3600 + 10 * 60,
+      awakeDurationInSeconds: 20 * 60,
+    }
+    const minutes = (from: number, to: number) => ({
+      startTimeInSeconds: bed + from * 60,
+      endTimeInSeconds: bed + to * 60,
+    })
+
+    it('gives bed and wake time on the device clock', () => {
+      expect(figures(sleep)).toEqual({
+        sleepMinutes: 370,
+        // Bed time plus time asleep plus time awake.
+        night: { bedTime: '23:10', wakeTime: '05:40', awakeMinutes: 20 },
+      })
+    })
+
+    it('counts wake-ups of 5 minutes or more, but not getting up', () => {
+      expect(
+        figures({
+          ...sleep,
+          sleepLevelsMap: {
+            light: [minutes(0, 100), minutes(108, 200), minutes(203, 380)],
+            deep: [minutes(200, 203)],
+            awake: [minutes(100, 108), minutes(380, 385), minutes(203, 205)],
+          },
+        })?.night,
+      ).toEqual({
+        bedTime: '23:10',
+        wakeTime: '05:40',
+        awakeMinutes: 20,
+        wakeCount: 1,
+      })
+    })
+
+    it('leaves the count out when Garmin sends no awake periods', () => {
+      expect(
+        figures({ ...sleep, sleepLevelsMap: { light: [minutes(0, 370)] } })
+          ?.night,
+      ).toEqual({ bedTime: '23:10', wakeTime: '05:40', awakeMinutes: 20 })
+    })
+
+    it('keeps the total alone without a start or time awake', () => {
+      const { awakeDurationInSeconds: _awake, ...noAwake } = sleep
+      expect(figures(noAwake)).toEqual({ sleepMinutes: 370 })
+    })
   })
 
   it('reads activities on the device day, with Garmin ids kept apart', () => {
