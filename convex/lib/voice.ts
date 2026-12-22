@@ -63,14 +63,16 @@ const TELLS: { pattern: RegExp; what: string }[] = [
   },
   // Clipped or slangy confirmations of a log ("Shake's in", "Done and
   // dusted"). A save is confirmed in a plain sentence, such as "Logged
-  // your shake."
+  // your shake." A condition before it makes it advice, as in "If the
+  // chicken is in too, cook it for longer."
   {
-    pattern: /(?:'s|’s|\bis|\bare) in(?=\s*(?:[.,!]|$)|\s+(?:with|as)\b)/im,
+    pattern:
+      /(?<!\b(?:if|when|once|until|while)\b[^.!?\n]*)(?:'s|’s|\bis|\bare) in(?=\s*(?:[.,!]|$)|\s+(?:with|as|now|too|also|alongside)\b)/im,
     what: 'a clipped confirmation',
   },
   {
     pattern:
-      /\b(?:done and dusted|locked in|in the bag|nailed it)\b|(?:^|[.!?]\s+)(?:all )?sorted[.,!]/im,
+      /\b(?:done and dusted|locked in|nailed it)\b|(?:^|[.!?]\s+)(?:(?:all )?sorted(?!\s+by\b)|in the bag)(?=[.,!]|\s*$)/im,
     what: 'a clipped confirmation',
   },
   // The working belongs in the thinking. The reply gives what it came to.
