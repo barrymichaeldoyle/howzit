@@ -65,12 +65,13 @@ const TELLS: { pattern: RegExp; what: string }[] = [
   // dusted"). A save is confirmed in a plain sentence, such as "Logged
   // your shake."
   {
-    pattern: /(?:'s|’s|\bis|\bare) in(?=\s*(?:[.,!]|$)|\s+(?:with|as)\b)/im,
+    pattern:
+      /(?:'s|’s|\bis|\bare) in(?=\s*(?:[.,!]|$)|\s+(?:with|as|now|too|also|alongside)\b)/im,
     what: 'a clipped confirmation',
   },
   {
     pattern:
-      /\b(?:done and dusted|locked in|in the bag|nailed it)\b|(?:^|[.!?]\s+)(?:all )?sorted[.,!]/im,
+      /\b(?:done and dusted|locked in|nailed it)\b|(?:^|[.!?]\s+)(?:all )?sorted(?=[.,!]|\s*$)/im,
     what: 'a clipped confirmation',
   },
   // The working belongs in the thinking. The reply gives what it came to.

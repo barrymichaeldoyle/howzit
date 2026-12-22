@@ -22,6 +22,10 @@ describe('tellsIn', () => {
     expect(tellsIn('It is in range for today.')).toEqual([])
     expect(tellsIn("You're in a good spot for the day.")).toEqual([])
     expect(tellsIn('Your HRV is in line with the night before.')).toEqual([])
+    expect(
+      tellsIn('Put an ice pack in the bag to keep your lunch cold.'),
+    ).toEqual([])
+    expect(tellsIn('Sorted by day, here is your week:')).toEqual([])
   })
 
   it('catches clipped confirmations of a log', () => {
@@ -34,6 +38,10 @@ describe('tellsIn', () => {
       'Done and dusted.',
       'Locked in.',
       'Sorted.',
+      'Sorted',
+      'All sorted',
+      "Shake's in too.",
+      'Lunch is in now.',
       'Nailed it, that is your lunch.',
     ]) {
       expect(tellsIn(text)).toEqual(['a clipped confirmation'])
