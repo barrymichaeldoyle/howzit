@@ -503,6 +503,7 @@ export default function ProfileScreen() {
       <TrackingGroup />
 
       <RemindersGroup
+        replyPreview={profile.replyPreview === true}
         {...(profile.reminders === undefined
           ? {}
           : { reminders: profile.reminders })}

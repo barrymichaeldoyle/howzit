@@ -1,3 +1,5 @@
+import { undash } from './voice'
+
 // When to send a push to someone who has stopped opening the app. Reminders
 // scheduled on the phone run out a week after the app was last open, so
 // this picks up from there, and only a handful of times.
@@ -74,4 +76,26 @@ export function daysAway(input: NudgeInput): number {
     localDayNumber(input.now, input.utcOffsetMinutes) -
     localDayNumber(input.seenAt, input.utcOffsetMinutes)
   )
+}
+
+// A phone shows about four lines before cutting a notification off, and
+// Apple and Google refuse one over 4 KB.
+const PREVIEW_LENGTH = 240
+
+/**
+ * A coach reply as a notification shows it: no bold or tip markers, no
+ * blank lines, and cut at a word when it is long.
+ */
+export function replyPreview(text: string): string {
+  const plain = undash(text)
+    .replaceAll(/\*\*(?=\S)([^*\n]+?)\*\*/g, '$1')
+    .replaceAll(/^>\s*/gm, '')
+    .replaceAll(/\n\s*\n/g, '\n')
+    .trim()
+  if (plain.length <= PREVIEW_LENGTH) {
+    return plain
+  }
+  const cut = plain.slice(0, PREVIEW_LENGTH)
+  const end = cut.search(/\s\S*$/)
+  return `${(end > 0 ? cut.slice(0, end) : cut).trimEnd()}…`
 }

@@ -19,6 +19,7 @@ import { AssistantSaved, SavedCards } from '@/components/assistant-save'
 import { ActiveWorkout } from '@/components/active-workout'
 import { Composer } from '@/components/composer'
 import { MessageBubble } from '@/components/message-bubble'
+import { ReplyPreviewNote } from '@/components/reply-preview-note'
 import { ThemedText } from '@/components/themed-text'
 import { ARRIVE_MS, EASE_OUT } from '@/constants/motion'
 import { Spacing } from '@/constants/theme'
@@ -324,6 +325,13 @@ export default function CoachScreen() {
           <View style={styles.workout}>
             <ActiveWorkout />
           </View>
+          <ReplyPreviewNote
+            visible={
+              newest?.role === 'assistant' &&
+              newest.status === 'done' &&
+              !keyboardVisible
+            }
+          />
           {error !== null && (
             <ThemedText
               type="label"

@@ -1,6 +1,12 @@
 import { ConvexError, v } from 'convex/values'
 import { internal } from './_generated/api'
-import { internalAction, internalMutation, mutation } from './_generated/server'
+import {
+  type ActionCtx,
+  internalAction,
+  internalMutation,
+  internalQuery,
+  mutation,
+} from './_generated/server'
 import { findProfile } from './lib/auth'
 import {
   daysAway,
@@ -8,6 +14,7 @@ import {
   isUtcOffset,
   nudgeCopy,
   nudgeDue,
+  replyPreview,
 } from './lib/push'
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send'
@@ -141,6 +148,43 @@ export const drop = internalMutation({
   },
 })
 
+type Push = {
+  token: string
+  title: string
+  body: string
+  // The tab a tap opens, read by `useNotificationTaps`. Only `coach` is
+  // pushed for now. The app also knows `today`, `progress` and `profile`.
+  open?: 'coach' | undefined
+}
+
+async function deliver(
+  ctx: ActionCtx,
+  { token, title, body, open }: Push,
+): Promise<string> {
+  const response = await fetch(EXPO_PUSH_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      to: token,
+      title,
+      body,
+      sound: 'default',
+      channelId: 'reminders',
+      ...(open === undefined ? {} : { data: { open } }),
+    }),
+  })
+  const text = await response.text()
+  if (!response.ok) {
+    throw new Error(`Expo push failed with ${response.status}: ${text}`)
+  }
+  // A phone that uninstalled the app keeps failing, so forget it.
+  if (text.includes('DeviceNotRegistered')) {
+    await ctx.runMutation(internal.push.drop, { token })
+    return 'Dropped: the phone no longer has the app.'
+  }
+  return text
+}
+
 /**
  * Sends one push through Expo. The text passes through Expo and Apple or
  * Google, so it must never hold anything from the log. To try it by hand:
@@ -151,32 +195,44 @@ export const send = internalAction({
     token: v.string(),
     title: v.string(),
     body: v.string(),
-    // The tab a tap opens, read by `useNotificationTaps`. Only `coach` is
-    // pushed for now. The app also knows `today`, `progress` and `profile`.
     open: v.optional(v.literal('coach')),
   },
-  handler: async (ctx, { token, title, body, open }) => {
-    const response = await fetch(EXPO_PUSH_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        to: token,
-        title,
-        body,
-        sound: 'default',
-        channelId: 'reminders',
-        ...(open === undefined ? {} : { data: { open } }),
-      }),
+  handler: async (ctx, push) => await deliver(ctx, push),
+})
+
+/**
+ * What the push about a reply says. It holds the coach's words only for
+ * someone who has been told that it does, and has not turned it off. Null when the reply is gone, as after
+ * deleting an account.
+ */
+export const replyBody = internalQuery({
+  args: { replyId: v.id('messages') },
+  returns: v.union(v.string(), v.null()),
+  handler: async (ctx, { replyId }) => {
+    const reply = await ctx.db.get(replyId)
+    const profile = reply === null ? null : await ctx.db.get(reply.profileId)
+    if (reply === null || profile === null) {
+      return null
+    }
+    const words = profile.replyPreview === true ? replyPreview(reply.text) : ''
+    return words === '' ? 'The coach has replied.' : words
+  },
+})
+
+/**
+ * Tells one phone the coach has answered. It is given the reply's id and
+ * not its words, so they are never kept in the queue of scheduled jobs.
+ */
+export const sendReply = internalAction({
+  args: { token: v.string(), replyId: v.id('messages') },
+  returns: v.null(),
+  handler: async (ctx, { token, replyId }) => {
+    const body: string | null = await ctx.runQuery(internal.push.replyBody, {
+      replyId,
     })
-    const text = await response.text()
-    if (!response.ok) {
-      throw new Error(`Expo push failed with ${response.status}: ${text}`)
+    if (body !== null) {
+      await deliver(ctx, { token, title: 'Howzit', body, open: 'coach' })
     }
-    // A phone that uninstalled the app keeps failing, so forget it.
-    if (text.includes('DeviceNotRegistered')) {
-      await ctx.runMutation(internal.push.drop, { token })
-      return 'Dropped: the phone no longer has the app.'
-    }
-    return text
+    return null
   },
 })

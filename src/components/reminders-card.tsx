@@ -13,6 +13,7 @@ import {
   sendTestReminder,
   useLateReminders,
   useSetReminders,
+  useSetReplyPreview,
 } from '@/hooks/use-reminders'
 import { useTheme } from '@/hooks/use-theme'
 
@@ -56,9 +57,16 @@ async function sendTest() {
 }
 
 /** Which nudges the phone sends, and when the evening one arrives. */
-export function RemindersGroup({ reminders }: { reminders?: Reminders }) {
+export function RemindersGroup({
+  reminders,
+  replyPreview,
+}: {
+  reminders?: Reminders
+  replyPreview: boolean
+}) {
   const theme = useTheme()
   const setReminders = useSetReminders()
+  const setReplyPreview = useSetReplyPreview()
   const { late, allowExact } = useLateReminders()
   const current = reminders ?? NO_REMINDERS
 
@@ -72,6 +80,14 @@ export function RemindersGroup({ reminders }: { reminders?: Reminders }) {
       return
     }
     await setReminders({ reminders: next })
+  }
+
+  const changePreview = async (show: boolean) => {
+    if (show && !(await allowNotifications())) {
+      explainBlocked()
+      return
+    }
+    await setReplyPreview({ show })
   }
 
   return (
@@ -134,6 +150,19 @@ export function RemindersGroup({ reminders }: { reminders?: Reminders }) {
           </View>
         </SettingsBlock>
       )}
+      <SettingsRow
+        icon="chat"
+        label="Show coach replies"
+        detail="What the coach said, in the notification. It can show on your lock screen, and passes through Expo and Apple or Google."
+        accessory={
+          <Switch
+            accessibilityLabel="Show coach replies in notifications"
+            value={replyPreview}
+            onValueChange={(value) => void changePreview(value)}
+            trackColor={{ true: theme.accent }}
+          />
+        }
+      />
       {late && (
         <SettingsRow
           icon="target"

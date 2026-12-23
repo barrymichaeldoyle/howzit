@@ -73,6 +73,10 @@ export default defineSchema({
     // Which nudges the phone should schedule. Unset until the person has
     // been asked.
     reminders: v.optional(reminders),
+    // Whether a "coach replied" push shows what the coach said. The app
+    // sets it to true as it tells the person so. Left out until then, which
+    // counts as no.
+    replyPreview: v.optional(v.boolean()),
     // See `lib/access.ts`. The trial ends 14 days after onboarding unless
     // this says otherwise. `plusUntil` is when the paid time runs out.
     trialEndsAt: v.optional(v.number()),

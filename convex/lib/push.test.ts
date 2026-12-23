@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { isPushToken, isUtcOffset, localHour, nudgeDue } from './push'
+import {
+  isPushToken,
+  isUtcOffset,
+  localHour,
+  nudgeDue,
+  replyPreview,
+} from './push'
 
 const SAST = 120
 const at = (iso: string) => new Date(iso).getTime()
@@ -58,5 +64,22 @@ describe('nudgeDue', () => {
 
   it('does not fire twice on one day', () => {
     expect(due('2026-12-11T16:30:00Z', '2026-12-11T16:00:00Z')).toBe(false)
+  })
+})
+
+describe('replyPreview', () => {
+  it('takes out what only the chat can draw', () => {
+    expect(
+      replyPreview(
+        "Logged your yoghurt.\n\nYou've got **62 g protein** to go.\n> Have eggs",
+      ),
+    ).toBe("Logged your yoghurt.\nYou've got 62 g protein to go.\nHave eggs")
+    expect(replyPreview('👍')).toBe('👍')
+  })
+
+  it('cuts a long reply at a word', () => {
+    const said = replyPreview('protein '.repeat(100))
+    expect(said.length).toBeLessThanOrEqual(241)
+    expect(said.endsWith('protein…')).toBe(true)
   })
 })

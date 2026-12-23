@@ -568,6 +568,17 @@ export const setReminders = mutation({
   },
 })
 
+/** Saves whether a notification may show what the coach said. */
+export const setReplyPreview = mutation({
+  args: { show: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { show }) => {
+    const profile = await requireProfile(ctx)
+    await ctx.db.patch(profile._id, { replyPreview: show })
+    return null
+  },
+})
+
 /**
  * Works out every profile's targets again, leaving hand-set ones alone.
  * Run once after a change to how targets are rounded:

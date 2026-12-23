@@ -1169,23 +1169,20 @@ export const rethink = internalMutation({
 
 /**
  * Tells the person's phones the coach has answered. The app hides it while
- * the chat is on screen. The words pass through Expo and Apple, so they say
- * nothing about the reply itself.
+ * the chat is on screen. `push.sendReply` decides what it may say.
  */
-async function notifyReply(ctx: MutationCtx, profileId: Id<'profiles'>) {
+async function notifyReply(ctx: MutationCtx, reply: Doc<'messages'>) {
   const phones = await ctx.db
     .query('pushTokens')
-    .withIndex('by_profile', (q) => q.eq('profileId', profileId))
+    .withIndex('by_profile', (q) => q.eq('profileId', reply.profileId))
     .take(5)
   for (const phone of phones) {
     if (phone.replies !== true) {
       continue
     }
-    await ctx.scheduler.runAfter(0, internal.push.send, {
+    await ctx.scheduler.runAfter(0, internal.push.sendReply, {
       token: phone.token,
-      title: 'Howzit',
-      body: 'The coach has replied.',
-      open: 'coach',
+      replyId: reply._id,
     })
   }
 }
@@ -1247,7 +1244,7 @@ export const finish = internalMutation({
       .first()
     if (sentSince === null || sentSince.role !== 'user') {
       if (fields.status === 'done') {
-        await notifyReply(ctx, reply.profileId)
+        await notifyReply(ctx, reply)
       }
       return
     }

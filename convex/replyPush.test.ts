@@ -63,11 +63,26 @@ describe('coach reply push', () => {
     })
     const sent = await pushes()
     expect(sent).toHaveLength(1)
-    expect(sent[0]?.args[0]).toMatchObject({
-      body: 'The coach has replied.',
-      open: 'coach',
+    expect(sent[0]?.args[0]).toEqual({
+      token: 'ExponentPushToken[abc]',
+      replyId: reply._id,
     })
-    expect(JSON.stringify(sent[0]?.args)).not.toContain('eggs')
+    const body = () => t.query(internal.push.replyBody, { replyId: reply._id })
+    expect(await body()).toBe('The coach has replied.')
+
+    const asBarry = t.withIdentity(barry)
+    await asBarry.mutation(api.profiles.setReplyPreview, { show: true })
+    expect(await body()).toBe('Logged two eggs, 600 kJ.')
+    await asBarry.mutation(api.profiles.setReplyPreview, { show: false })
+    expect(await body()).toBe('The coach has replied.')
+  })
+
+  it('sends nothing for a reply that has been deleted', async () => {
+    const { t, reply } = await setUp()
+    await t.run((ctx) => ctx.db.delete(reply._id))
+    expect(
+      await t.query(internal.push.replyBody, { replyId: reply._id }),
+    ).toBeNull()
   })
 
   it('skips app versions that would show it over the chat', async () => {

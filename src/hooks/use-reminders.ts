@@ -139,6 +139,10 @@ export function useSetReminders() {
   return useMutation(api.profiles.setReminders)
 }
 
+export function useSetReplyPreview() {
+  return useMutation(api.profiles.setReplyPreview)
+}
+
 let rebuilding: Promise<void> = Promise.resolve()
 
 // What the queue was last built from, so it can be built again when the
@@ -317,10 +321,12 @@ export function usePushRegistration() {
       if (day === registeredFor) {
         return
       }
-      registeredFor = day
       void (async () => {
         const token = await pushToken()
+        // With no token yet, the next return to the app tries again, as
+        // right after they allow notifications.
         if (token !== null) {
+          registeredFor = day
           await register({
             token,
             utcOffsetMinutes: -new Date().getTimezoneOffset(),
