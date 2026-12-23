@@ -11,7 +11,7 @@ if [ $# -lt 1 ] || [ -z "$1" ]; then
 fi
 
 EAS_NO_VCS=1 npx --yes eas-cli@latest update \
-  --channel production --environment production --platform ios \
+  --channel production --environment production --platform all \
   --non-interactive --message "$1" </dev/null
 
 # A token in the environment wins. Otherwise use the Sentry CLI's login.

@@ -12,7 +12,6 @@ import {
 import {
   KeyboardAvoidingView,
   Linking,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -1247,11 +1246,15 @@ function Questions({
             )}
           </Card>
           <ThemedText type="small" themeColor="textSecondary">
-            Connect either, both or neither. If Apple Health already knows your
-            age, height and weight, I will not ask for them.
+            {offersHealth
+              ? 'Connect either, both or neither. If Apple Health already knows your age, height and weight, I will not ask for them.'
+              : 'Connect it now, or skip this and add it later in Profile.'}
           </ThemedText>
           <Card style={styles.reads}>
-            {HEALTH_READS.map(({ icon, label, detail }) => (
+            {(offersHealth
+              ? HEALTH_READS
+              : HEALTH_READS.filter(({ icon }) => icon !== 'pulse')
+            ).map(({ icon, label, detail }) => (
               <View key={label} style={styles.read}>
                 <Icon name={icon} color={theme.accent} />
                 <View style={styles.answerText}>
@@ -1265,10 +1268,10 @@ function Questions({
           </Card>
           <ThemedText type="small" themeColor="textSecondary">
             These figures are sent to our server and to Anthropic’s Claude, the
-            AI model that writes the coach’s replies. Howzit never writes to
-            Apple Health, and writes to Garmin only when you send a planned
-            workout to your watch. You can disconnect either in Profile at any
-            time.
+            AI model that writes the coach’s replies.{' '}
+            {offersHealth
+              ? 'Howzit never writes to Apple Health, and writes to Garmin only when you send a planned workout to your watch. You can disconnect either in Profile at any time.'
+              : 'Howzit writes to Garmin only when you send a planned workout to your watch. You can disconnect it in Profile at any time.'}
           </ThemedText>
         </>
       )
@@ -1868,10 +1871,7 @@ function Questions({
     <SafeAreaView
       style={[styles.screen, { backgroundColor: theme.background }]}
     >
-      <KeyboardAvoidingView
-        style={styles.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <KeyboardAvoidingView style={styles.screen} behavior="padding">
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"

@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router'
 import type { ReactNode } from 'react'
+import { Platform } from 'react-native'
 import { useTheme } from '@/hooks/use-theme'
 
 /**
@@ -9,6 +10,9 @@ import { useTheme } from '@/hooks/use-theme'
  */
 export function TabStack({ title, large = true, children }: TabStackProps) {
   const theme = useTheme()
+  // Android has no blur and does not inset the page under a clear bar, so
+  // the page would show through the title.
+  const clear = large && Platform.OS === 'ios'
   return (
     <Stack
       screenOptions={{
@@ -16,8 +20,8 @@ export function TabStack({ title, large = true, children }: TabStackProps) {
         headerLargeTitle: large,
         // A plain bar for a pinned screen. Its list is upside down, so
         // the system cannot tell which edge to blur.
-        headerTransparent: large,
-        headerStyle: large ? {} : { backgroundColor: theme.background },
+        headerTransparent: clear,
+        headerStyle: clear ? {} : { backgroundColor: theme.background },
         headerShadowVisible: false,
         headerLargeTitleShadowVisible: false,
         headerTintColor: theme.accent,

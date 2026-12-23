@@ -681,6 +681,31 @@ npx eas-cli build -p ios --profile testflight --non-interactive
   `xcrun simctl install`.
 - Set `SENTRY_AUTH_TOKEN` in EAS for source map uploads.
 
+### Android
+
+The `production` profile builds an app bundle for Google Play that talks to
+the production backend:
+
+```sh
+npx eas-cli build -p android --profile production
+```
+
+- `credentials/howzit-upload.jks` signs the bundle, and `credentials.json`
+  holds its password. Keep a copy of both outside this machine. Google
+  re-signs the app with a key of its own, so what a phone runs carries a
+  different fingerprint.
+- Upload the bundle to the internal testing track in Play Console. Up to
+  100 people on its email list can install the app from Play, and there is
+  no review to wait for.
+- `eas submit -p android --profile production` does the upload once EAS has
+  a Google service account key. It leaves a draft to roll out in Play
+  Console.
+- Clerk needs the Android app under Native applications, with the package
+  name and the SHA-256 fingerprint of Google's app signing key. Play
+  Console shows that key once the first bundle is up.
+- Apple Health, the widgets and buying Plus are iOS only. Push needs a
+  Firebase project, which is not set up.
+
 ## Over-the-air updates
 
 Store builds on the `production` profile listen on the `production`

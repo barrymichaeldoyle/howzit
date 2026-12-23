@@ -196,13 +196,14 @@ export default function CoachScreen() {
 
   return (
     <SafeAreaView
-      edges={keyboardVisible ? [] : ['bottom']}
+      // Android's tab bar takes its own room, so an inset would double it.
+      edges={keyboardVisible || Platform.OS === 'android' ? [] : ['bottom']}
       style={[styles.screen, { backgroundColor: theme.background }]}
     >
       <Stack.Screen options={headerButtons(keyboardVisible)} />
       <KeyboardAvoidingView
         style={styles.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
         // The header sits above this view, so the keyboard's overlap is
         // measured from below it.
         keyboardVerticalOffset={headerHeight}

@@ -9,7 +9,7 @@ import {
   ThemeProvider,
   type NativeStackNavigationOptions,
 } from 'expo-router'
-import { useColorScheme } from 'react-native'
+import { Platform, StatusBar, useColorScheme } from 'react-native'
 import { UpdateGate } from '@/components/update-gate'
 import { startCrashReports, withCrashReports } from '@/lib/sentry'
 
@@ -48,12 +48,16 @@ const SHEET: NativeStackNavigationOptions = {
 
 function RootLayout() {
   const scheme = useColorScheme()
+  // iOS follows the theme by itself. Android draws white icons unless told,
+  // which vanish on the light background.
+  const statusIcons = scheme === 'dark' ? 'light-content' : 'dark-content'
   return (
     <ClerkProvider publishableKey={clerkKey} {...cache}>
       {/* The provider takes the hook itself and calls it internally. */}
       {/* oxlint-disable-next-line react-hooks/hooks */}
       <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
         <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
+          {Platform.OS === 'android' && <StatusBar barStyle={statusIcons} />}
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="plus" options={{ presentation: 'modal' }} />
             <Stack.Screen name="session" options={SHEET} />

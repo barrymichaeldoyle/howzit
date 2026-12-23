@@ -1,4 +1,5 @@
-import type { ComponentRef, ReactNode, RefObject } from 'react'
+import { HeaderHeightContext } from 'expo-router/react-navigation'
+import { type ComponentRef, type ReactNode, type RefObject, use } from 'react'
 import {
   KeyboardAvoidingView,
   Platform,
@@ -32,6 +33,12 @@ export function Screen({
   const theme = useTheme()
   const keyboardVisible = useKeyboardVisible()
   const docked = footer !== undefined
+  const android = Platform.OS === 'android'
+  // Android's header is solid and sits above this view, so the keyboard's
+  // overlap is measured from below it. On iOS the page runs under it.
+  const headerHeight = use(HeaderHeightContext) ?? 0
+  // Android's tab bar takes its own room, so an inset would double it.
+  const insetBottom = !(docked && keyboardVisible) && !(android && titled)
   return (
     <SafeAreaView
       // Native tabs draw over the screen. The bottom safe area includes the
@@ -39,14 +46,17 @@ export function Screen({
       // bar, so a docked footer only needs that room while it is down.
       edges={[
         ...(titled ? [] : (['top'] as const)),
-        ...(docked && keyboardVisible ? [] : (['bottom'] as const)),
+        ...(insetBottom ? (['bottom'] as const) : []),
       ]}
       style={[styles.safeArea, { backgroundColor: theme.background }]}
     >
       <KeyboardAvoidingView
         style={styles.safeArea}
-        enabled={docked}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        // Android draws edge to edge, so the window no longer shrinks for
+        // the keyboard, and the inset the scroll view asks for is iOS only.
+        enabled={docked || android}
+        behavior="padding"
+        keyboardVerticalOffset={android && titled ? headerHeight : 0}
       >
         <View style={styles.safeArea}>
           <ScrollView
