@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "450215540927",
+    "project_id": "howzit-517610",
+    "storage_bucket": "howzit-517610.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:450215540927:android:68e4141544fcd3885b2e0a",
+        "android_client_info": {
+          "package_name": "health.howzit.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "450215540927-dv1r412ekjbvnrdo1k5g338vf0fn0lsl.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQUHoR7I7a4OBL3A0CQfnLEvM8z3wQ_LQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "450215540927-dv1r412ekjbvnrdo1k5g338vf0fn0lsl.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

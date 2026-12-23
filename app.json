@@ -27,6 +27,7 @@
     },
     "android": {
       "package": "health.howzit.app",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#C2410C",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

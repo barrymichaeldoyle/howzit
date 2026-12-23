@@ -1,12 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Platform } from 'react-native'
-import Purchases, { type PurchasesPackage } from 'react-native-purchases'
+import Purchases, {
+  PURCHASES_ERROR_CODE,
+  type PurchasesPackage,
+} from 'react-native-purchases'
+import { SUBSCRIPTIONS_URL } from '@/lib/store'
 
 // Metro inlines EXPO_PUBLIC_ values only when read by their full name.
-const KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY ?? ''
+const IOS_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY ?? ''
+const ANDROID_KEY = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY ?? ''
+const KEY = Platform.OS === 'android' ? ANDROID_KEY : IOS_KEY
 
-/** Off until the key is set, and on Android until it has a store listing. */
-const purchasesOn = Platform.OS === 'ios' && KEY !== ''
+/** Off on a platform until its key is set. */
+const purchasesOn = KEY !== ''
 
 let signedInAs: string | null = null
 
@@ -110,6 +116,35 @@ export async function buy(offer: Offer): Promise<boolean> {
       return false
     }
     throw error
+  }
+}
+
+/**
+ * Whether a purchase waits on something outside the app: a parent's
+ * approval, or a slow payment method on Google Play. It may still go through.
+ */
+export function isPending(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR
+  )
+}
+
+/**
+ * Where the subscription is managed. The store that sold it may not be the
+ * one on this phone, so ask before falling back to this phone's store.
+ */
+export async function manageUrl(): Promise<string> {
+  if (!purchasesOn) {
+    return SUBSCRIPTIONS_URL
+  }
+  try {
+    const { managementURL } = await Purchases.getCustomerInfo()
+    return managementURL ?? SUBSCRIPTIONS_URL
+  } catch {
+    return SUBSCRIPTIONS_URL
   }
 }
 

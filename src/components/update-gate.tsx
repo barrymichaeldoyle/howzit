@@ -1,12 +1,19 @@
 import * as Updates from 'expo-updates'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native'
+import {
+  ActivityIndicator,
+  Linking,
+  Platform,
+  StyleSheet,
+  View,
+} from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Button } from '@/components/button'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
 import { useRelease } from '@/hooks/use-release'
 import { useTheme } from '@/hooks/use-theme'
+import { STORE_NAME } from '@/lib/store'
 
 /** Downloads the newest JavaScript. False when there is none to get. */
 async function fetchLatest(): Promise<boolean> {
@@ -82,7 +89,7 @@ export function UpdateGate() {
             <ThemedText type="title">Time to update</ThemedText>
             <ThemedText themeColor="textSecondary">
               {storeUrl === null
-                ? 'This version of Howzit no longer works. Update it from the App Store or TestFlight.'
+                ? `This version of Howzit no longer works. Update it from ${STORE_NAME}${Platform.OS === 'ios' ? ' or TestFlight' : ''}.`
                 : 'This version of Howzit no longer works. Update to carry on.'}
             </ThemedText>
             {storeUrl !== null && (

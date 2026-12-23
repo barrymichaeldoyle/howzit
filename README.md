@@ -182,8 +182,11 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
 - `react-native-purchases` stays on version 11. Version 12 installs only
   through Swift Package Manager, and the other native parts here still
   need CocoaPods.
-- Buying is off until `EXPO_PUBLIC_REVENUECAT_IOS_KEY` is set. Without it
-  the Plus screen (`src/app/plus.tsx`) shows the prices from
+- Buying is off on a platform until its key is set:
+  `EXPO_PUBLIC_REVENUECAT_IOS_KEY` or
+  `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`. The Android key is not set yet,
+  because Google Play has no subscriptions to sell. Without a key the
+  Plus screen (`src/app/plus.tsx`) shows the prices from
   `convex/lib/access.ts` with its button off. With it, prices come from
   the store in the person's own currency.
 - `REVENUECAT_WEBHOOK_SECRET` on the Convex deployment must match the
@@ -424,10 +427,20 @@ local time on days 7, 10, 14, 21 and 30 after the app was last open, then
 stops. It follows the evening nudge setting. The timing rules are in
 `convex/lib/push.ts`.
 
-- Push text goes through Expo and Apple or Google, so it never holds
-  anything from the log.
-- iOS push requires an APNs key assigned to the project in EAS. A send has not been tried on a real phone yet. Android needs a
-  Firebase project and is not set up.
+- Push text goes through Expo and Apple or Google, so it holds nothing
+  from the log, with one exception. A "coach replied" push shows the
+  reply. The chat says so once, which is what switches it on
+  (`replyPreview`), and Profile, Reminders turns it off. For anyone not
+  told yet, or who turned it off, it says "The coach has replied."
+- `push.sendReply` is given the reply's id and reads the words as it
+  sends, so they are not kept in the queue of scheduled jobs.
+- iOS push requires an APNs key assigned to the project in EAS. A
+  send has not been tried on a real phone yet.
+- Android push goes through the Firebase project `howzit-517610`, with
+  Google Analytics off. `google-services.json` holds its public
+  identifiers and is committed. The private key is held by EAS (Android
+  credentials, FCM V1) and stays out of the repo. Builds up to version
+  code 4 do not include Firebase and cannot receive push.
 - `eas.json` holds the build profiles. See Store builds below.
 - Sandbox purchases do not work in the simulator: Apple rejects the
   sandbox sign-in there. Use a real phone, or swap in the Test Store key
@@ -719,8 +732,7 @@ npx eas-cli build -p android --profile production
   `SCHEDULE_EXACT_ALARM`, which Android 14 and later denies by default.
   Profile, Reminders shows "Arrive on time" until it is allowed, which
   opens Android's setting.
-- Apple Health, the widgets and buying Plus are iOS only. Push needs a
-  Firebase project, which is not set up.
+- Apple Health, the widgets and buying Plus are iOS only for now.
 
 ## Over-the-air updates
 
@@ -747,6 +759,8 @@ pnpm ship:update "Fix the summary line for kcal users"
   `eas.json` counted, and adding Android submit settings to it cut iOS
   build 31 off from updates. iOS builds up to 31 and Android version 3
   get no updates published after that day.
+- The root `.gitignore` counts towards the fingerprint. Change it only
+  alongside a native change, or installed builds stop getting updates.
 - `platforms` is set in `app.json` because Expo otherwise works it out
   from the packages it can find. Run through `npx`, `expo-updates` found
   `react-native-web`, added a web target and gave a fingerprint that

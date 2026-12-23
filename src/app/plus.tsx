@@ -11,11 +11,14 @@ import { MESSAGES_PER_DAY } from '@/convex/lib/access'
 import { usePlan } from '@/hooks/use-plan'
 import {
   buy,
+  isPending,
+  manageUrl,
   purchasesAvailable,
   restore,
   useOffers,
 } from '@/hooks/use-purchases'
 import { PRIVACY_URL, TERMS_URL } from '@/lib/links'
+import { STORE_ACCOUNT, STORE_NAME } from '@/lib/store'
 import { useTheme } from '@/hooks/use-theme'
 
 const INCLUDED = [
@@ -54,8 +57,6 @@ function standing(status: ReturnType<typeof usePlan>): string | null {
   }
   return `You have ${status.coachLeft ?? 0} of ${status.coachPerWeek} free coach replies left this week.`
 }
-
-const MANAGE_URL = 'https://apps.apple.com/account/subscriptions'
 
 export default function PlusScreen() {
   const router = useRouter()
@@ -96,8 +97,12 @@ export default function PlusScreen() {
       } else {
         setProblem(nothing)
       }
-    } catch {
-      setProblem('That did not go through. You have not been charged.')
+    } catch (error) {
+      setProblem(
+        isPending(error)
+          ? `Your payment is waiting for approval. Plus starts once ${STORE_NAME} confirms it.`
+          : 'That did not go through. You have not been charged.',
+      )
     } finally {
       setBusy(false)
     }
@@ -107,7 +112,7 @@ export default function PlusScreen() {
     <View style={styles.footer}>
       <Button
         label="Manage subscription"
-        onPress={() => void Linking.openURL(MANAGE_URL)}
+        onPress={() => void manageUrl().then((url) => Linking.openURL(url))}
       />
     </View>
   ) : live && chosen !== undefined ? (
@@ -123,7 +128,7 @@ export default function PlusScreen() {
         onPress={() => void run(() => buy(chosen), null)}
       />
       <ThemedText type="small" themeColor="textSecondary">
-        Renews until you cancel. Cancel any time in your App Store settings.
+        Renews until you cancel. Cancel any time in {STORE_NAME}.
       </ThemedText>
       <View style={styles.links}>
         <Button
@@ -133,7 +138,7 @@ export default function PlusScreen() {
           onPress={() =>
             void run(
               restore,
-              'No earlier purchase was found for this Apple ID.',
+              `No earlier purchase was found for this ${STORE_ACCOUNT}.`,
             )
           }
         />
@@ -153,7 +158,7 @@ export default function PlusScreen() {
     <View style={styles.footer}>
       <Button label="Start Plus" disabled />
       <ThemedText type="small" themeColor="textSecondary">
-        Plus is only on iPhone for now.
+        Plus cannot be bought on this phone yet.
       </ThemedText>
     </View>
   ) : offers === undefined ? (
@@ -164,7 +169,7 @@ export default function PlusScreen() {
     <View style={styles.footer}>
       <ThemedText type="label" themeColor="accent" accessibilityRole="alert">
         {problem ??
-          'Could not reach the App Store. Check your connection and try again.'}
+          `Could not reach ${STORE_NAME}. Check your connection and try again.`}
       </ThemedText>
       <Button label="Try again" onPress={retry} />
       <View style={styles.links}>
@@ -175,7 +180,7 @@ export default function PlusScreen() {
           onPress={() =>
             void run(
               restore,
-              'No earlier purchase was found for this Apple ID.',
+              `No earlier purchase was found for this ${STORE_ACCOUNT}.`,
             )
           }
         />
