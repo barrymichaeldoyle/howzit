@@ -6,8 +6,9 @@
 
 ios
 
-Android is built from the same code and must keep working, but it is not
-being set up or polished yet. Do not remove Android-specific code.
+Android is built from the same code and is in internal testing on Google
+Play. It must keep working, but iOS comes first for polish. Do not remove
+Android-specific code.
 
 ## Users
 

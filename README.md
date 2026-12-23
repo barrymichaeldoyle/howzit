@@ -58,9 +58,9 @@ What works today, on iOS:
   capability in the provisioning profile. They do not work in a
   development build, which talks to the dev Clerk instance.
 
-What it does not do: read Garmin data or look food up in a database. Every number is the model's estimate unless
-you show it a label. The Android build has not
-been tested since reminders and photo resizing were added.
+What it does not do: look food up in a database. Every number is the
+model's estimate unless you show it a label. On Android, dictation and
+signing in with Google or Apple have not been tested yet.
 
 ## Stack
 
@@ -223,7 +223,7 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   both models. Run `npx convex run account:usage` for tokens and cost per
   person per day. The prices are in `convex/lib/cost.ts` and need checking
   against Anthropic's list.
-- `npx convex run evals:run '{"trials":1}'` plays 133 fixed messages
+- `npx convex run evals:run '{"trials":1}'` plays 134 fixed messages
   (`convex/lib/evalCases.ts`), six of them photos, routed the way the app
   routes them. It reports what passed, how many went to the right model,
   the cost and the time taken. Add `"model"` to run every case on one
@@ -232,6 +232,13 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   which takes two minutes. Three trials of every case failed in one call
   on 16 December, probably on a time limit, so run three trials with
   `"only"` on part of the cases.
+- Measured on 23 December 2026 after `save_gym` learned to keep what it is
+  not sent, in groups: 121 of the 122 cases outside `gym-` and `photo-`
+  passed, and all 14 health messages reached the full model.
+  `water-not-tracked` failed by reporting a gap and passed five of five
+  on a rerun. Over three trials the `gym-` and `photo-` cases passed
+  every time. The `photo-salad` limit went from 65 to 85 g of protein:
+  the plate holds about 75 g, so Sonnet 5.6's 70 to 75 g was right.
 - Measured on 22 December 2026 after moving the full model from Sonnet 5.5
   to Sonnet 5.6, one trial of all 133 cases: 131 passed, 89 of 94 graded
   messages went to the right model and 14 of 14 health messages reached
@@ -499,9 +506,8 @@ opens and on each return to the foreground.
   treat it as the whole day's burn.
 - Each place that offers to connect says the figures go to our server and
   to the AI model before Apple's sheet shows. App Review asks for that.
-- `NSHealthShareUsageDescription` in `app.json` still names only the
-  first five figures. Changing it changes the fingerprint, so it waits
-  for the next native build.
+- `NSHealthShareUsageDescription` is in `app.json` twice, once for the
+  HealthKit plugin. Keep the two the same. Changing it needs a new build.
 - Checked in the simulator on 14 December 2026 with a run and a weigh-in
   added in the Health app: both reached the log, the run as "Run, 3.3 km".
   Sleep, heart rate and HRV have not been checked against real data from
@@ -576,7 +582,9 @@ and edits them.
   kilograms, unrounded, so a 25 lb dumbbell reads back as 25 lb.
   `profiles.gymId` is the one they train at now. There is one at a time.
 - `save_gym` takes its weights in the gym's own unit, the one tool that
-  does not take kilograms.
+  does not take kilograms. For a gym already saved it changes only the
+  kinds of equipment it was sent, and keeps the rest and the notes. The
+  form shows every field, so there an empty one is cleared.
 - The pure logic is in `convex/lib/equipment.ts`: what an exercise is
   loaded with (`implementOf`, from the words in its name and then
   `implement` in the exercise library), the loads a gym has (`loadsFor`)
@@ -642,8 +650,8 @@ development and whenever `EXPO_PUBLIC_SENTRY_DSN` is unset.
   with `SENTRY_AUTH_TOKEN`, which is set on EAS (see Store builds).
 - A local native build has no token, so run it with
   `SENTRY_DISABLE_AUTO_UPLOAD=true npx expo run:ios`.
-- Not yet proven end to end: no release build exists, so no crash has
-  been sent from a device.
+- Not yet proven end to end: no crash from a release build has been
+  checked in Sentry.
 
 ## Store builds
 
@@ -703,6 +711,14 @@ npx eas-cli build -p android --profile production
 - Clerk needs the Android app under Native applications, with the package
   name and the SHA-256 fingerprint of Google's app signing key. Play
   Console shows that key once the first bundle is up.
+- Checked on an emulator on 23 December 2026 against the dev backend:
+  taking a photo and sending it, a test reminder arriving, and the week's
+  reminders being queued.
+- Android can deliver a reminder, or the end of a rest in gym mode, up to
+  an hour late unless the app holds
+  `SCHEDULE_EXACT_ALARM`, which Android 14 and later denies by default.
+  Profile, Reminders shows "Arrive on time" until it is allowed, which
+  opens Android's setting.
 - Apple Health, the widgets and buying Plus are iOS only. Push needs a
   Firebase project, which is not set up.
 
@@ -726,6 +742,15 @@ pnpm ship:update "Fix the summary line for kcal users"
   After a native change (a new native package, a plugin, an entitlement,
   an Expo SDK upgrade) the update reaches nobody until a new build is in
   testers' hands.
+- `fingerprint.config.js` leaves out what does not reach the native app:
+  scripts in `package.json`, and `eas.json`. Until 23 December 2026
+  `eas.json` counted, and adding Android submit settings to it cut iOS
+  build 31 off from updates. iOS builds up to 31 and Android version 3
+  get no updates published after that day.
+- `platforms` is set in `app.json` because Expo otherwise works it out
+  from the packages it can find. Run through `npx`, `expo-updates` found
+  `react-native-web`, added a web target and gave a fingerprint that
+  matched no build.
 - An update is the app only. Deploy Convex first when the change needs
   new backend functions, and keep the backend compatible with the
   builds people still have.

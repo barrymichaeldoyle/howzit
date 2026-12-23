@@ -11,6 +11,7 @@ import {
   allowNotifications,
   NO_REMINDERS,
   sendTestReminder,
+  useLateReminders,
   useSetReminders,
 } from '@/hooks/use-reminders'
 import { useTheme } from '@/hooks/use-theme'
@@ -58,6 +59,7 @@ async function sendTest() {
 export function RemindersGroup({ reminders }: { reminders?: Reminders }) {
   const theme = useTheme()
   const setReminders = useSetReminders()
+  const { late, allowExact } = useLateReminders()
   const current = reminders ?? NO_REMINDERS
 
   const change = async (next: Reminders) => {
@@ -131,6 +133,14 @@ export function RemindersGroup({ reminders }: { reminders?: Reminders }) {
             })}
           </View>
         </SettingsBlock>
+      )}
+      {late && (
+        <SettingsRow
+          icon="target"
+          label="Arrive on time"
+          detail="Android can hold reminders and rest timers back by up to an hour. Allow alarms for Howzit to stop that."
+          onPress={() => void allowExact().catch(() => {})}
+        />
       )}
       <SettingsRow
         icon="bell"

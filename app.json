@@ -3,6 +3,7 @@
     "name": "Howzit",
     "slug": "howzit",
     "version": "1.0.0",
+    "platforms": ["ios", "android"],
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "howzit",
@@ -18,7 +19,7 @@
         "NSHealthUpdateUsageDescription": "Howzit only reads from Apple Health. It does not save anything to it.",
         "NSSpeechRecognitionUsageDescription": "Howzit turns what you say into a message for the coach.",
         "NSMicrophoneUsageDescription": "Howzit uses the microphone so you can talk to the coach instead of typing.",
-        "NSHealthShareUsageDescription": "Howzit reads your active energy, steps, sleep and heart rate so the coach can take them into account."
+        "NSHealthShareUsageDescription": "Howzit reads your active energy, steps, sleep, heart rate, workouts and weight so the coach can take them into account, and your height, date of birth and sex to fill in your details."
       },
       "entitlements": {
         "com.apple.security.application-groups": ["group.health.howzit.app"]
@@ -33,7 +34,10 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "permissions": ["android.permission.RECORD_AUDIO"]
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ]
     },
     "updates": {
       "url": "https://u.expo.dev/6fec771b-beb1-4e51-b9ae-4c2b3597c8d6",
@@ -80,7 +84,8 @@
       [
         "expo-notifications",
         {
-          "color": "#C2410C"
+          "color": "#C2410C",
+          "icon": "./assets/images/notification-icon.png"
         }
       ],
       [
@@ -94,7 +99,7 @@
       [
         "@kingstinct/react-native-healthkit",
         {
-          "NSHealthShareUsageDescription": "Howzit reads your active energy, steps, sleep and heart rate so the coach can take them into account.",
+          "NSHealthShareUsageDescription": "Howzit reads your active energy, steps, sleep, heart rate, workouts and weight so the coach can take them into account, and your height, date of birth and sex to fill in your details.",
           "NSHealthUpdateUsageDescription": "Howzit only reads from Apple Health. It does not save anything to it.",
           "background": false
         }

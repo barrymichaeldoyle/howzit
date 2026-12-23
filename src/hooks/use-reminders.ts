@@ -2,7 +2,7 @@ import { useMutation } from 'convex/react'
 import Constants from 'expo-constants'
 import * as Notifications from 'expo-notifications'
 import { useFocusEffect, useRouter } from 'expo-router'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { AppState, Platform } from 'react-native'
 import { api } from '@/convex/_generated/api'
 import { localDay, mondayOf } from '@/convex/lib/day'
@@ -141,6 +141,25 @@ export function useSetReminders() {
 
 let rebuilding: Promise<void> = Promise.resolve()
 
+// What the queue was last built from, so it can be built again when the
+// phone starts allowing exact times.
+let latest: Omit<ReminderInput, 'now'> | null = null
+
+function rebuild() {
+  // One rebuild at a time. Two overlapping ones would both cancel and
+  // then both schedule, leaving every reminder on the phone twice.
+  rebuilding = rebuilding
+    .then(async () => {
+      if (latest !== null) {
+        await reschedule(planReminders({ ...latest, now: new Date() }))
+      }
+      return undefined
+    })
+    .catch(() => {
+      // A phone that refuses to schedule is not worth an error screen.
+    })
+}
+
 async function reschedule(queue: ReturnType<typeof planReminders>) {
   if (!(await Notifications.getPermissionsAsync()).granted) {
     return
@@ -207,15 +226,51 @@ export function useReminderSchedule() {
     if (inputs === null) {
       return
     }
-    const parsed: Omit<ReminderInput, 'now'> = JSON.parse(inputs)
-    // One rebuild at a time. Two overlapping ones would both cancel and
-    // then both schedule, leaving every reminder on the phone twice.
-    rebuilding = rebuilding
-      .then(() => reschedule(planReminders({ ...parsed, now: new Date() })))
-      .catch(() => {
-        // A phone that refuses to schedule is not worth an error screen.
-      })
+    latest = JSON.parse(inputs)
+    rebuild()
   }, [inputs])
+}
+
+/**
+ * Whether Android is holding reminders to a rough time, and a way to ask
+ * for exact ones. Without the permission a reminder, or the end of a rest
+ * in gym mode, can come up to an hour late. It is always false on iOS, and in a build that cannot ask.
+ */
+export function useLateReminders(): {
+  late: boolean
+  allowExact: () => Promise<void>
+} {
+  const [late, setLate] = useState(false)
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') {
+      return
+    }
+    const check = () => {
+      Notifications.getExactAlarmPermissionsAsync()
+        .then(({ granted, canAskAgain }) => setLate(!granted && canAskAgain))
+        .catch(() => {
+          // A phone that cannot say is left as it is.
+        })
+    }
+    check()
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        check()
+      }
+    })
+    return () => subscription.remove()
+  }, [])
+
+  const allowExact = async () => {
+    const { granted } = await Notifications.requestExactAlarmPermissionsAsync()
+    setLate(!granted)
+    if (granted) {
+      rebuild()
+    }
+  }
+
+  return { late, allowExact }
 }
 
 /** This phone's push token, or null when it cannot have one right now. */
