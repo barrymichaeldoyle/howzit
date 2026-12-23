@@ -1280,7 +1280,10 @@ export const saveGym = internalMutation({
     if (profile === null) {
       return GONE
     }
-    const saved = await putGym(ctx, profile, input, { makeCurrent })
+    const saved = await putGym(ctx, profile, input, {
+      makeCurrent,
+      keepRest: true,
+    })
     if ('problem' in saved) {
       return saved.problem
     }

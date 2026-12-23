@@ -66,6 +66,45 @@ describe('gyms', () => {
     expect(gyms.map((gym) => gym.dumbbellsKg)).toEqual([[5, 7.5, 10]])
   })
 
+  it('keeps what chat leaves out, and clears what the form empties', async () => {
+    const { t, asBarry, profileId } = await setUp()
+    const gymId = await asBarry.mutation(api.gyms.save, {
+      name: 'Home',
+      unit: 'kg',
+      dumbbellsKg: [5, 7.5],
+      barKg: 20,
+      notes: 'Bench folds away',
+      makeCurrent: true,
+    })
+    await t.mutation(internal.coachData.saveGym, {
+      profileId,
+      name: 'home',
+      unit: 'kg',
+      dumbbellsKg: [5, 7.5, 10],
+      kettlebellsKg: [16],
+      makeCurrent: false,
+    })
+    const after = await asBarry.query(api.gyms.list, {})
+    expect(after.gyms).toHaveLength(1)
+    expect(after.gyms[0]).toMatchObject({
+      _id: gymId,
+      dumbbellsKg: [5, 7.5, 10],
+      barKg: 20,
+      kettlebellsKg: [16],
+      notes: 'Bench folds away',
+    })
+    await asBarry.mutation(api.gyms.save, {
+      gymId,
+      name: 'Home',
+      unit: 'kg',
+      dumbbellsKg: [5],
+      makeCurrent: true,
+    })
+    const cleared = (await asBarry.query(api.gyms.list, {})).gyms[0]
+    expect(cleared?.barKg).toBeUndefined()
+    expect(cleared?.notes).toBeUndefined()
+  })
+
   it('switches gyms by name, loosely', async () => {
     const { t, asBarry, profileId } = await setUp()
     for (const name of ['Home', 'Hotel gym']) {

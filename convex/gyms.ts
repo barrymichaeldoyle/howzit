@@ -61,7 +61,7 @@ export async function putGym(
   ctx: MutationCtx,
   profile: Doc<'profiles'>,
   input: GymInput,
-  options: { gymId?: Id<'gyms'>; makeCurrent: boolean },
+  options: { gymId?: Id<'gyms'>; makeCurrent: boolean; keepRest?: boolean },
 ): Promise<{ id: Id<'gyms'> } | { problem: string }> {
   const name = input.name.trim()
   if (name === '' || name.length > MAX_GYM_NAME) {
@@ -87,11 +87,16 @@ export async function putGym(
     return { problem: 'That gym is not one of yours.' }
   }
   const notes = input.notes?.trim() ?? ''
+  // The form shows every field, so one left empty was cleared. The coach
+  // sends only what it heard, so there an empty one is not known.
+  const kept = options.keepRest === true ? existing : undefined
   const row = {
     profileId: profile._id,
     name,
     unit: input.unit,
+    ...(kept === undefined ? {} : presentEquipment(kept)),
     ...equipment,
+    ...(kept?.notes === undefined ? {} : { notes: kept.notes }),
     ...(notes === '' ? {} : { notes }),
   }
   let id: Id<'gyms'>

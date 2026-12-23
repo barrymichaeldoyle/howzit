@@ -1136,7 +1136,9 @@ export const EVAL_CASES: EvalCase[] = [
     message: '',
     imageUrl:
       'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Chicken_Cobb_Salad_-_PINSTACK_Plano_%282015-04-10_19.42.14_by_Nan_Palmero%29.jpg/1280px-Chicken_Cobb_Salad_-_PINSTACK_Plano_%282015-04-10_19.42.14_by_Nan_Palmero%29.jpg',
-    check: (run) => food(run, [1600, 3200], [40, 65], [1, 4]),
+    // About 160 g of chicken (45 g protein), two eggs (12 g), bacon and
+    // blue cheese (18 g) come to about 75 g.
+    check: (run) => food(run, [1600, 3200], [40, 85], [1, 4]),
   },
   {
     id: 'photo-label',
@@ -1482,6 +1484,29 @@ export const EVAL_CASES: EvalCase[] = [
           ? []
           : [`dumbbells were ${JSON.stringify(saved?.args['dumbbellsKg'])}`]),
         ...none(run, 'log_lift', 'remember'),
+      ]
+    },
+  },
+  {
+    id: 'gym-add-kettlebells',
+    message: 'I got 8 and 16 kg kettlebells for my home gym',
+    context: { gyms: [HOME_GYM] },
+    check: (run) => {
+      const saved = of(run, 'save_gym')[0]
+      const dumbbells = JSON.stringify(saved?.args['dumbbellsKg'] ?? null)
+      return [
+        ...count(run, 'save_gym', 1),
+        ...arg(run, 'save_gym', 'name', 'Home'),
+        ...(JSON.stringify(saved?.args['kettlebellsKg']) === '[8,16]'
+          ? []
+          : [
+              `kettlebells were ${JSON.stringify(saved?.args['kettlebellsKg'])}`,
+            ]),
+        // Left out, or sent again in full. Anything else loses some.
+        ...(dumbbells === 'null' ||
+        dumbbells === JSON.stringify(HOME_GYM.dumbbellsKg)
+          ? []
+          : [`dumbbells were ${dumbbells}`]),
       ]
     },
   },
