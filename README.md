@@ -184,11 +184,10 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
   need CocoaPods.
 - Buying is off on a platform until its key is set:
   `EXPO_PUBLIC_REVENUECAT_IOS_KEY` or
-  `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`. The Android key is not set yet,
-  because Google Play has no subscriptions to sell. Without a key the
-  Plus screen (`src/app/plus.tsx`) shows the prices from
-  `convex/lib/access.ts` with its button off. With it, prices come from
-  the store in the person's own currency.
+  `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`. Without a key the Plus screen
+  (`src/app/plus.tsx`) shows the prices from `convex/lib/access.ts` with
+  its button off. With it, prices come from the store in the person's own
+  currency.
 - `REVENUECAT_WEBHOOK_SECRET` on the Convex deployment must match the
   Authorization header set in RevenueCat, as `Bearer <secret>`.
 - To set a plan by hand:
@@ -196,8 +195,16 @@ The prompt and tool definitions are in `convex/lib/coach.ts`.
 - The App Store products are `health.howzit.app.plus.monthly` and
   `health.howzit.app.plus.yearly`, in the subscription group "Howzit
   Plus". RevenueCat maps them to the `plus` entitlement and the default
-  offering. The in-app purchase key RevenueCat uses is kept outside the
-  repo, outside the repository.
+  offering, along with the Google Play products below. The in-app purchase
+  key RevenueCat uses is kept outside the repo.
+- Google Play has one subscription, `plus`, with the base plans `monthly`
+  and `yearly`. RevenueCat calls them `plus:monthly` and `plus:yearly`. A
+  price change has to be made in both stores.
+- Google Play tells RevenueCat about purchases through the Pub/Sub topic
+  `Play-Store-Notifications` in the `howzit-517610` Google Cloud project.
+  RevenueCat's service account is Pub/Sub Admin on that topic only,
+  because connecting it failed with Pub/Sub Editor.
+- Buying on Android has not been tested with a real purchase yet.
 - The Terms and Privacy links (`src/lib/links.ts`) open pages on
   barrymichaeldoyle.com, which live in the `barrymichaeldoyle-web` repo
   under `src/screens/Howzit/`. App Store Connect lists the same privacy
@@ -732,7 +739,7 @@ npx eas-cli build -p android --profile production
   `SCHEDULE_EXACT_ALARM`, which Android 14 and later denies by default.
   Profile, Reminders shows "Arrive on time" until it is allowed, which
   opens Android's setting.
-- Apple Health, the widgets and buying Plus are iOS only for now.
+- Apple Health and the widgets are iOS only for now.
 
 ## Over-the-air updates
 
