@@ -24,6 +24,10 @@ export function startCrashReports(): void {
     attachViewHierarchy: false,
     // A failed request report would include the request itself.
     enableCaptureFailedRequests: false,
+    // iOS keeps its own trail of requests with full URLs. A hang or a
+    // native crash is reported from there and never passes through
+    // `beforeBreadcrumb` below, so that trail has to be off at the source.
+    enableNetworkBreadcrumbs: false,
     // No performance tracing. This is not analytics.
     tracesSampleRate: 0,
     beforeBreadcrumb: (crumb) => {

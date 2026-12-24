@@ -659,9 +659,18 @@ development and whenever `EXPO_PUBLIC_SENTRY_DSN` is unset.
 `src/lib/sentry.ts` is the whole setup.
 
 - A report holds the error and where it happened. It holds no screenshot,
-  no view hierarchy, no console lines, no request bodies and no user id,
-  because the screen and the chat are health data. Keep it that way when
-  changing the options.
+  no view hierarchy, no console lines, no request URLs or bodies and no
+  user id, because the screen and the chat are health data. Keep it that
+  way when changing the options.
+- A hang or a native crash on iOS is reported by the native SDK and skips
+  `beforeSend` and `beforeBreadcrumb`. Anything those two strip has to be
+  switched off by an option as well.
+- The native SDK adds a per-install id to its reports, and Sentry works
+  out a city from the sender's address. Neither can be turned off in the
+  app, so the Sentry project drops them on arrival: "Prevent Storing of
+  IP Addresses" is on, and an advanced data scrubbing rule removes
+  `$user.id` and `$user.geo.**`. Both are under Settings, Security &
+  Privacy. A new Sentry project needs the same two settings.
 - No tracing, no session replay and no analytics.
 - The privacy policy and the App Privacy form both declare crash data, not
   linked to the person.
