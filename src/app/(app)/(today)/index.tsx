@@ -43,6 +43,7 @@ import { isEvening } from '@/convex/lib/greeting'
 import { liftText } from '@/convex/lib/coach'
 import { bodyWeightText, unitOf } from '@/convex/lib/weight'
 import { formatEnergy, inUnit, type EnergyUnit } from '@/convex/lib/energy'
+import { foodGrams } from '@/convex/lib/grams'
 import {
   useRecentMessages,
   useSendMessage,
@@ -780,7 +781,7 @@ export default function TodayScreen() {
                   hue: theme.energy,
                   title: entry.description,
                   figure: formatEnergy(entry.energyKj, unit),
-                  detail: `${entry.time === undefined ? '' : `${clockLabel(entry.time)}, `}${Math.round(entry.proteinG)} g protein${entry.source === 'estimate' ? ', estimated' : ', from the label'}`,
+                  detail: `${entry.time === undefined ? '' : `${clockLabel(entry.time)}, `}${foodGrams(entry.proteinG, entry.source)} protein${entry.source === 'estimate' ? ', estimated' : ', from the label'}`,
                   hint: 'Opens this food to change or remove it',
                   onPress: () =>
                     router.push({

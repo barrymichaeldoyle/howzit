@@ -14,6 +14,7 @@ import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
 import type { Id } from '@/convex/_generated/dataModel'
 import { formatEnergy, inUnit, type EnergyUnit } from '@/convex/lib/energy'
+import { foodGrams } from '@/convex/lib/grams'
 import { useDay } from '@/hooks/use-day'
 import { useRemoveEntry } from '@/hooks/use-log'
 import { usePlans } from '@/hooks/use-plans'
@@ -25,6 +26,9 @@ import { openMeals } from '@/lib/meals'
 import { planName } from '@/lib/standing'
 import { problemText } from '@/lib/problem'
 import { isGrams, togetherLine } from '@/lib/together'
+
+const sourceOf = (entry: { estimate: boolean }) =>
+  entry.estimate ? 'estimate' : 'label'
 
 type LoggedEntry = {
   _id: Id<'entries'>
@@ -102,16 +106,16 @@ export function LoggedCard({
                   {`${entry.estimate ? 'About ' : ''}${formatEnergy(entry.energyKj, unit)}`}
                 </CardChip>
                 <CardChip icon="protein" hue={theme.protein}>
-                  {`${Math.round(entry.proteinG)} g protein`}
+                  {`${foodGrams(entry.proteinG, sourceOf(entry))} protein`}
                 </CardChip>
                 {tracking?.fibre === true && isGrams(entry.fibreG) && (
                   <CardChip icon="leaf" hue={theme.weighed}>
-                    {`${Math.round(entry.fibreG)} g fibre`}
+                    {`${foodGrams(entry.fibreG, sourceOf(entry))} fibre`}
                   </CardChip>
                 )}
                 {tracking?.satFat === true && isGrams(entry.satFatG) && (
                   <CardChip icon="heart" hue={theme.gold}>
-                    {`${Math.round(entry.satFatG)} g saturated fat`}
+                    {`${foodGrams(entry.satFatG, sourceOf(entry))} saturated fat`}
                   </CardChip>
                 )}
               </>

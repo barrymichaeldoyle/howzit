@@ -34,6 +34,7 @@ import {
   kjToKcal,
   type EnergyUnit,
 } from '@/convex/lib/energy'
+import { foodGrams } from '@/convex/lib/grams'
 import { ACTIVITY_LABELS, aimLabel, aimOf } from '@/convex/lib/person'
 import {
   bodyWeightText,
@@ -317,7 +318,7 @@ function FoodsGroup({ unit }: { unit: EnergyUnit }) {
         <SettingsRow
           key={food._id}
           label={food.name}
-          detail={`${food.serving}, ${formatEnergy(food.energyKj, unit)}, ${Math.round(food.proteinG)} g protein`}
+          detail={`${food.serving}, ${formatEnergy(food.energyKj, unit)}, ${foodGrams(food.proteinG, 'label')} protein`}
           accessory={
             <Pressable
               accessibilityRole="button"

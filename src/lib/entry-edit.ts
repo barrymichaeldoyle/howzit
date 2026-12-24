@@ -1,5 +1,6 @@
 import { isClockTime } from '@/convex/lib/person'
 import { inUnit, kcalToKj, type EnergyUnit } from '@/convex/lib/energy'
+import { oneDecimal } from '@/convex/lib/grams'
 
 /** The edit sheet's fields, as typed. */
 export type EntryDraft = {
@@ -20,11 +21,6 @@ export type EntryEdit = {
   time?: string
 }
 
-/** One decimal at most, with no trailing ".0". */
-function figure(value: number): string {
-  return String(Math.round(value * 10) / 10)
-}
-
 export function draftOf(
   entry: {
     description: string
@@ -39,9 +35,9 @@ export function draftOf(
   return {
     description: entry.description,
     energy: String(Math.round(inUnit(entry.energyKj, unit))),
-    protein: figure(entry.proteinG),
-    satFat: entry.satFatG === undefined ? '' : figure(entry.satFatG),
-    fibre: entry.fibreG === undefined ? '' : figure(entry.fibreG),
+    protein: oneDecimal(entry.proteinG),
+    satFat: entry.satFatG === undefined ? '' : oneDecimal(entry.satFatG),
+    fibre: entry.fibreG === undefined ? '' : oneDecimal(entry.fibreG),
     time: entry.time ?? '',
   }
 }
@@ -72,9 +68,9 @@ export function scaleDraft(draft: EntryDraft, factor: number): EntryDraft {
   return {
     ...draft,
     energy: scale(draft.energy, whole),
-    protein: scale(draft.protein, figure),
-    satFat: scale(draft.satFat, figure),
-    fibre: scale(draft.fibre, figure),
+    protein: scale(draft.protein, oneDecimal),
+    satFat: scale(draft.satFat, oneDecimal),
+    fibre: scale(draft.fibre, oneDecimal),
   }
 }
 

@@ -456,7 +456,7 @@ describe('buildContext', () => {
     expect(context).toContain('- [m1] Allergic to peanuts')
     expect(context).toContain('- [e1] Shake: 502 kJ, 24 g protein (estimate)')
     expect(context).toContain(
-      '- [e2] at 12:40, Wrap: 1800 kJ, 30 g protein (label)',
+      '- [e2] at 12:40, Wrap: 1800 kJ, 30.4 g protein (label)',
     )
     expect(context).toContain(
       '- [w1] Workout, Run, 5 km: 30 min, 1650 kJ burned',
@@ -510,6 +510,27 @@ describe('buildContext', () => {
     expect(stale).toContain(
       '(recorded 2025-10-05, 14 months ago, so probably out of date)',
     )
+  })
+
+  it("gives a label's tenths and keeps estimates and the total whole", () => {
+    const figures = { energyKj: 500, proteinG: 10.4, satFatG: 1.5, fibreG: 0.4 }
+    const context = buildContext({
+      ...empty,
+      today: {
+        entries: [
+          { ...figures, id: 'e1', description: 'Bar', source: 'label' },
+          { ...figures, id: 'e2', description: 'Toast', source: 'estimate' },
+        ],
+        workouts: [],
+      },
+    })
+    expect(context).toContain(
+      '10.4 g protein, 1.5 g saturated fat, 0.4 g fibre (label)',
+    )
+    expect(context).toContain(
+      '10 g protein, 2 g saturated fat, under 1 g fibre (estimate)',
+    )
+    expect(context).toContain('21 g protein, 3 g saturated fat, 1 g fibre')
   })
 
   it('describes the person, their targets and what is left', () => {

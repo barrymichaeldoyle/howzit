@@ -7,6 +7,7 @@ import {
   type Weekday,
 } from './day'
 import { kcalToKj, kjToKcal, type EnergyUnit } from './energy'
+import { foodGrams } from './grams'
 import { bodyWeight, liftWeight, toKg, type WeightUnit } from './weight'
 import {
   equipmentProblem,
@@ -1663,14 +1664,14 @@ function logLines(log: DayLog): string[] {
   for (const entry of log.entries) {
     const extra =
       typeof entry.satFatG === 'number' && typeof entry.fibreG === 'number'
-        ? `, ${Math.round(entry.satFatG)} g saturated fat, ${Math.round(entry.fibreG)} g fibre`
+        ? `, ${foodGrams(entry.satFatG, entry.source)} saturated fat, ${foodGrams(entry.fibreG, entry.source)} fibre`
         : ''
     const at =
       typeof entry.time === 'string' && entry.time !== ''
         ? `at ${entry.time}, `
         : ''
     lines.push(
-      `- [${entry.id}] ${at}${entry.description}: ${Math.round(entry.energyKj)} kJ, ${Math.round(entry.proteinG)} g protein${extra} (${entry.source})`,
+      `- [${entry.id}] ${at}${entry.description}: ${Math.round(entry.energyKj)} kJ, ${foodGrams(entry.proteinG, entry.source)} protein${extra} (${entry.source})`,
     )
   }
   for (const workout of log.workouts) {
