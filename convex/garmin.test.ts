@@ -350,6 +350,20 @@ describe('/garmin/push', () => {
     await t.finishAllScheduledFunctions(vi.runAllTimers)
     expect((await rows(t, profileId)).days).toMatchObject([{ steps: 5000 }])
   })
+
+  it('takes the key as the end of the path', async () => {
+    vi.stubEnv('GARMIN_PUSH_KEY', 'right')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { t, profileId } = await setUp()
+    for (const path of ['', '/', '/wrong', '/right/more', '/wrong?key=right']) {
+      const { status } = await t.fetch(`/garmin/push${path}`, push(1))
+      expect(status).toBe(401)
+    }
+    expect(warn).toHaveBeenCalledTimes(5)
+    expect((await t.fetch('/garmin/push/right', push(5000))).status).toBe(200)
+    await t.finishAllScheduledFunctions(vi.runAllTimers)
+    expect((await rows(t, profileId)).days).toMatchObject([{ steps: 5000 }])
+  })
 })
 
 describe('garmin.disconnect', () => {

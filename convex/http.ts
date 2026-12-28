@@ -237,34 +237,46 @@ http.route({
   }),
 })
 
+// The address to give Garmin is this prefix and then the key. Its portal
+// shows a saved address without the query string, so a key kept there
+// cannot be checked.
+const GARMIN_PUSH_PREFIX = '/garmin/push/'
+
 // Garmin pushes data here as it syncs. Pushes carry no signature, so the
 // URL holds a key only Garmin's endpoint settings know. Garmin wants a 200
 // before any work is done, so the work is scheduled.
-http.route({
-  path: '/garmin/push',
-  method: 'POST',
-  handler: httpAction(async (ctx, request) => {
-    const key = process.env.GARMIN_PUSH_KEY
-    if (key === undefined || key === '') {
-      console.error('GARMIN_PUSH_KEY is not set on this deployment')
-      return new Response('Not set up', { status: 503 })
-    }
-    if (new URL(request.url).searchParams.get('key') !== key) {
-      // The likely cause is an address in Garmin's portal with an old key,
-      // which otherwise looks the same as Garmin sending nothing.
-      console.warn('Garmin push turned away: wrong or missing key')
-      return new Response('Not allowed', { status: 401 })
-    }
-    let body: unknown
-    try {
-      body = await request.json()
-    } catch {
-      return new Response('Not JSON', { status: 400 })
-    }
-    await ctx.scheduler.runAfter(0, internal.garmin.ingest, { body })
-    return new Response(null, { status: 200 })
-  }),
+const garminPush = httpAction(async (ctx, request) => {
+  const key = process.env.GARMIN_PUSH_KEY
+  if (key === undefined || key === '') {
+    console.error('GARMIN_PUSH_KEY is not set on this deployment')
+    return new Response('Not set up', { status: 503 })
+  }
+  const url = new URL(request.url)
+  const given = url.pathname.startsWith(GARMIN_PUSH_PREFIX)
+    ? url.pathname.slice(GARMIN_PUSH_PREFIX.length)
+    : url.searchParams.get('key')
+  if (given !== key) {
+    // The likely cause is an address in Garmin's portal with an old key,
+    // which otherwise looks the same as Garmin sending nothing.
+    console.warn('Garmin push turned away: wrong or missing key')
+    return new Response('Not allowed', { status: 401 })
+  }
+  let body: unknown
+  try {
+    body = await request.json()
+  } catch {
+    return new Response('Not JSON', { status: 400 })
+  }
+  await ctx.scheduler.runAfter(0, internal.garmin.ingest, { body })
+  return new Response(null, { status: 200 })
 })
+
+http.route({
+  pathPrefix: GARMIN_PUSH_PREFIX,
+  method: 'POST',
+  handler: garminPush,
+})
+http.route({ path: '/garmin/push', method: 'POST', handler: garminPush })
 
 // RevenueCat calls this when a subscription starts, renews or ends. It
 // sends the secret set in its dashboard as the Authorization header.
