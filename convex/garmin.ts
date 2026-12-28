@@ -79,6 +79,79 @@ export const status = query({
   },
 })
 
+const latestDay = v.union(v.string(), v.null())
+
+/**
+ * What has arrived from Garmin, for the screen that shows it. Each kind
+ * gives the last day in the past 30 that has it, or null. Weigh-ins are
+ * left out: once in the log they carry no mark of where they came from.
+ */
+export const shared = query({
+  args: { today: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({
+      connectedAt: v.number(),
+      lastPushAt: v.union(v.number(), v.null()),
+      sharesHealth: v.boolean(),
+      sharesActivities: v.boolean(),
+      latest: v.object({
+        sleep: latestDay,
+        steps: latestDay,
+        active: latestDay,
+        restingHr: latestDay,
+        hrv: latestDay,
+        workouts: latestDay,
+      }),
+    }),
+  ),
+  handler: async (ctx, { today }) => {
+    const profile = await findProfile(ctx)
+    if (profile === null || !isDay(today)) {
+      return null
+    }
+    const connection = await ctx.db
+      .query('garminConnections')
+      .withIndex('by_profile', (q) => q.eq('profileId', profile._id))
+      .first()
+    if (connection === null) {
+      return null
+    }
+    const oldest = shiftDay(today, -KEEP_DAYS)
+    const days = await ctx.db
+      .query('garminDays')
+      .withIndex('by_profile_and_day', (q) =>
+        q.eq('profileId', profile._id).gte('day', oldest),
+      )
+      .order('desc')
+      .take(KEEP_DAYS + 2)
+    const workouts = await ctx.db
+      .query('workouts')
+      .withIndex('by_profile_and_day', (q) =>
+        q.eq('profileId', profile._id).gte('day', oldest),
+      )
+      .order('desc')
+      .take(200)
+    const last = (
+      key: 'sleepMinutes' | 'steps' | 'activeKj' | 'restingHr' | 'hrvMs',
+    ) => days.find((row) => row[key] !== undefined)?.day ?? null
+    return {
+      connectedAt: connection._creationTime,
+      lastPushAt: connection.lastPushAt ?? null,
+      sharesHealth: connection.permissions.includes('HEALTH_EXPORT'),
+      sharesActivities: connection.permissions.includes('ACTIVITY_EXPORT'),
+      latest: {
+        sleep: last('sleepMinutes'),
+        steps: last('steps'),
+        active: last('activeKj'),
+        restingHr: last('restingHr'),
+        hrv: last('hrvMs'),
+        workouts: workouts.find((one) => one.fromGarmin === true)?.day ?? null,
+      },
+    }
+  },
+})
+
 export const begin = internalMutation({
   args: { state: v.string(), verifier: v.string() },
   handler: async (ctx, { state, verifier }) => {
@@ -470,6 +543,8 @@ export const ingest = internalMutation({
     for (const update of push.updates) {
       const connection = await connectionByGarminUser(update.userId)
       if (connection === null) {
+        // Without this line, data for nobody we know leaves no trace.
+        console.warn('Garmin sent data for an account that is not connected')
         continue
       }
       const profileId = connection.profileId
@@ -478,6 +553,7 @@ export const ingest = internalMutation({
         await ctx.db.delete(connection._id)
         continue
       }
+      await ctx.db.patch(connection._id, { lastPushAt: Date.now() })
       for (const { day, figures } of update.days) {
         if (!inRange(day)) {
           continue

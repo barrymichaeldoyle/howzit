@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Alert } from 'react-native'
 import { SettingsGroup, SettingsRow } from '@/components/settings'
@@ -30,6 +31,7 @@ export function askGarminConsent(onAgree: () => void) {
  * with a question that says so, and disconnecting withdraws it.
  */
 export function GarminGroup() {
+  const router = useRouter()
   const status = useGarminStatus()
   const connect = useConnectGarmin()
   const disconnect = useDisconnectGarmin()
@@ -125,6 +127,15 @@ export function GarminGroup() {
         </>
       }
     >
+      {status.connected && (
+        <SettingsRow
+          icon="pulse"
+          hue="training"
+          label="What is shared"
+          value="Connected"
+          onPress={() => router.push('/profile/garmin')}
+        />
+      )}
       {status.connected ? (
         <SettingsRow
           icon="exit"

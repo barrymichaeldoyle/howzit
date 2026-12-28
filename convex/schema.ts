@@ -208,6 +208,9 @@ export default defineSchema({
     permissions: v.array(v.string()),
     // When they agreed to the coach reading their Garmin data.
     consentedAt: v.number(),
+    // When Garmin last sent anything for them. Unset until it first does,
+    // which is how a connection that never delivers shows itself.
+    lastPushAt: v.optional(v.number()),
   })
     .index('by_profile', ['profileId'])
     .index('by_garmin_user', ['garminUserId']),

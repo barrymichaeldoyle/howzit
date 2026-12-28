@@ -52,6 +52,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+  vi.restoreAllMocks()
 })
 
 describe('garmin.ingest', () => {
@@ -259,6 +261,94 @@ describe('garmin.ingest', () => {
       sharesActivities: true,
       takesWorkouts: false,
     })
+  })
+})
+
+describe('garmin.shared', () => {
+  const nothing = {
+    sleep: null,
+    steps: null,
+    active: null,
+    restingHr: null,
+    hrv: null,
+    workouts: null,
+  }
+
+  it('says when nothing has ever arrived', async () => {
+    const { asBarry } = await setUp()
+    expect(await asBarry.query(api.garmin.shared, { today })).toMatchObject({
+      lastPushAt: null,
+      sharesHealth: true,
+      sharesActivities: true,
+      latest: nothing,
+    })
+  })
+
+  it('gives the last day of each kind and when Garmin last sent', async () => {
+    const { t, asBarry } = await setUp()
+    await t.mutation(internal.garmin.ingest, {
+      body: {
+        dailies: [
+          { userId: 'g-barry', calendarDate: '2026-12-14', steps: 4000 },
+          { userId: 'g-barry', calendarDate: today, steps: 100 },
+        ],
+        sleeps: [
+          {
+            userId: 'g-barry',
+            calendarDate: '2026-12-14',
+            durationInSeconds: 25_200,
+          },
+        ],
+        activities: [
+          {
+            userId: 'g-barry',
+            summaryId: 'a1',
+            activityType: 'RUNNING',
+            startTimeInSeconds: Date.UTC(2026, 11, 13, 6) / 1000,
+            durationInSeconds: 1800,
+          },
+        ],
+      },
+    })
+    expect(await asBarry.query(api.garmin.shared, { today })).toMatchObject({
+      lastPushAt: expect.any(Number),
+      latest: {
+        ...nothing,
+        steps: today,
+        sleep: '2026-12-14',
+        workouts: '2026-12-13',
+      },
+    })
+  })
+
+  it('is null without a connection', async () => {
+    const { t } = await setUp()
+    const other = t.withIdentity({ tokenIdentifier: 'https://clerk.test|ann' })
+    await other.mutation(api.profiles.ensure, {})
+    expect(await other.query(api.garmin.shared, { today })).toBeNull()
+    expect(await t.query(api.garmin.shared, { today })).toBeNull()
+  })
+})
+
+const push = (steps: number): RequestInit => ({
+  method: 'POST',
+  body: JSON.stringify({
+    dailies: [{ userId: 'g-barry', calendarDate: today, steps }],
+  }),
+})
+
+describe('/garmin/push', () => {
+  it('stores a push with the key and logs one without it', async () => {
+    vi.stubEnv('GARMIN_PUSH_KEY', 'right')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { t, profileId } = await setUp()
+    expect((await t.fetch('/garmin/push?key=wrong', push(1))).status).toBe(401)
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect((await t.fetch('/garmin/push?key=right', push(5000))).status).toBe(
+      200,
+    )
+    await t.finishAllScheduledFunctions(vi.runAllTimers)
+    expect((await rows(t, profileId)).days).toMatchObject([{ steps: 5000 }])
   })
 })
 

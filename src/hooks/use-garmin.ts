@@ -1,6 +1,7 @@
 import { useAction, useQuery } from 'convex/react'
 import * as WebBrowser from 'expo-web-browser'
 import { api } from '@/convex/_generated/api'
+import { useToday } from '@/hooks/use-today'
 
 // Where the server sends the phone back to once Garmin is done.
 const RETURN_URL = 'howzit://garmin'
@@ -8,6 +9,12 @@ const RETURN_URL = 'howzit://garmin'
 /** Whether Garmin is connected. `undefined` while loading. */
 export function useGarminStatus() {
   return useQuery(api.garmin.status)
+}
+
+/** What has arrived from Garmin. Null when not connected. */
+export function useGarminShared() {
+  const today = useToday()
+  return useQuery(api.garmin.shared, { today })
 }
 
 /**

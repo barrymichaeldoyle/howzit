@@ -250,6 +250,9 @@ http.route({
       return new Response('Not set up', { status: 503 })
     }
     if (new URL(request.url).searchParams.get('key') !== key) {
+      // The likely cause is an address in Garmin's portal with an old key,
+      // which otherwise looks the same as Garmin sending nothing.
+      console.warn('Garmin push turned away: wrong or missing key')
       return new Response('Not allowed', { status: 401 })
     }
     let body: unknown
