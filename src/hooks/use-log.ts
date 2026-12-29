@@ -5,6 +5,10 @@ export function useRemoveEntry() {
   return useMutation(api.log.removeEntry)
 }
 
+export function useEditWorkout() {
+  return useMutation(api.log.editWorkout)
+}
+
 export function useRemoveWorkout() {
   return useMutation(api.log.removeWorkout)
 }

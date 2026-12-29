@@ -80,6 +80,52 @@ export const editEntry = mutation({
   },
 })
 
+const MAX_WORKOUT_MINUTES = 24 * 60
+const MAX_WORKOUT_KJ = 20_000
+
+/**
+ * Corrects a workout by hand. Zero minutes or energy means unknown. Changed
+ * in place, so a gym session stays one a watch's recording can measure.
+ */
+export const editWorkout = mutation({
+  args: {
+    workoutId: v.id('workouts'),
+    description: v.string(),
+    minutes: v.number(),
+    energyKj: v.number(),
+  },
+  returns: v.null(),
+  handler: async (ctx, { workoutId, ...fields }) => {
+    const profile = await requireProfile(ctx)
+    const workout = await ctx.db.get(workoutId)
+    if (workout === null || workout.profileId !== profile._id) {
+      throw new ConvexError('That workout is not in your log')
+    }
+    if (workout.fromHealth === true) {
+      throw new ConvexError('Your watch measured this workout')
+    }
+    const description = fields.description.trim()
+    if (description === '' || description.length > MAX_DESCRIPTION) {
+      throw new ConvexError(
+        `Describe the workout in 1 to ${MAX_DESCRIPTION} characters`,
+      )
+    }
+    if (!(fields.minutes >= 0 && fields.minutes <= MAX_WORKOUT_MINUTES)) {
+      throw new ConvexError('That length looks wrong')
+    }
+    if (!(fields.energyKj >= 0 && fields.energyKj <= MAX_WORKOUT_KJ)) {
+      throw new ConvexError('That energy figure looks wrong')
+    }
+    await ctx.db.patch(workout._id, {
+      description,
+      minutes: Math.round(fields.minutes),
+      energyKj: Math.round(fields.energyKj),
+    })
+    await refreshDay(ctx, profile._id, workout.day)
+    return null
+  },
+})
+
 export const removeWorkout = mutation({
   args: { workoutId: v.id('workouts') },
   handler: async (ctx, args) => {

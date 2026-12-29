@@ -109,6 +109,16 @@ export function WorkoutCard({ workouts }: { workouts: Workout[] }) {
               }
             >
               <CardAction
+                label="Change"
+                hint={`Change the length or energy of ${workout.description}`}
+                onPress={() =>
+                  router.push({
+                    pathname: '/workout',
+                    params: { id: workout._id, day: workout.day },
+                  })
+                }
+              />
+              <CardAction
                 quiet
                 label="Remove"
                 hint={`Remove ${workout.description} from your log`}

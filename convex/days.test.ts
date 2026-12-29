@@ -243,6 +243,43 @@ describe('editing the log by hand', () => {
     expect(after).toMatchObject({ energyKj: 750, proteinG: 36 })
   })
 
+  it('edits your own workout, but not one a watch measured', async () => {
+    const { t, asBarry, profileId } = await setUp()
+    await t.mutation(internal.coachData.logWorkout, { profileId, day, ...run })
+    const before = await asBarry.query(api.days.get, { day })
+    const workoutId = before?.workouts[0]?._id
+    if (workoutId === undefined) {
+      throw new Error('Nothing was logged')
+    }
+    const edit = { workoutId, ...run, minutes: 41 }
+
+    await expect(
+      t.withIdentity(dad).mutation(api.log.editWorkout, edit),
+    ).rejects.toThrow('not in your log')
+    await expect(
+      asBarry.mutation(api.log.editWorkout, { ...edit, minutes: -1 }),
+    ).rejects.toThrow('length')
+    await expect(
+      asBarry.mutation(api.log.editWorkout, { ...edit, energyKj: 90_000 }),
+    ).rejects.toThrow('energy')
+    await expect(
+      asBarry.mutation(api.log.editWorkout, { ...edit, description: ' ' }),
+    ).rejects.toThrow('Describe')
+
+    await asBarry.mutation(api.log.editWorkout, edit)
+    expect(await asBarry.query(api.days.get, { day })).toMatchObject({
+      minutes: 41,
+      burnedKj: run.energyKj,
+    })
+    const stats = await t.run((ctx) => ctx.db.query('dayStats').collect())
+    expect(stats).toMatchObject([{ day, minutes: 41 }])
+
+    await t.run((ctx) => ctx.db.patch(workoutId, { fromHealth: true }))
+    await expect(asBarry.mutation(api.log.editWorkout, edit)).rejects.toThrow(
+      'watch',
+    )
+  })
+
   it('removes your own memory only', async () => {
     const { t, asBarry, profileId } = await setUp()
     await t.mutation(internal.coachData.remember, {

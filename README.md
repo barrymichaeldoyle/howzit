@@ -500,6 +500,13 @@ opens and on each return to the foreground.
   keeps an estimate. The coach corrects its length with `update_workout`,
   which changes it in place and keeps it a gym session. Without a watch,
   gym mode shows the clock as before.
+- Tapping a workout on Today, or "Change" on its card in the chat, opens
+  `src/app/workout.tsx` to correct it by hand. The energy follows the
+  length, except when the words give a distance (`src/lib/workout-edit.ts`).
+  A workout a watch measured can only be removed.
+- Garmin's sign-in returns to `howzit://garmin`, which Android also hands
+  to the router. `src/app/+native-intent.tsx` keeps it from opening a
+  screen that does not exist.
 - A day with a hand-entered weigh-in keeps it. Apple Health's is skipped.
 - The first sync after connecting sends 28 days (`health.backfill`). After
   that each sync sends today and yesterday.

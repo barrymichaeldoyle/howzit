@@ -824,11 +824,24 @@ export default function TodayScreen() {
                         ? { figure: `${Math.round(workout.minutes)} min` }
                         : {}),
                       detail: workoutDetail(workout, unit),
-                      hint: 'Removes this workout after asking',
-                      onPress: () =>
-                        confirmRemove(workout.description, () =>
-                          removeWorkout({ workoutId: workout._id }),
-                        ),
+                      // A watch measured its own, so there is nothing to
+                      // correct.
+                      ...(workout.fromHealth === true
+                        ? {
+                            hint: 'Removes this workout after asking',
+                            onPress: () =>
+                              confirmRemove(workout.description, () =>
+                                removeWorkout({ workoutId: workout._id }),
+                              ),
+                          }
+                        : {
+                            hint: 'Opens this workout to change or remove it',
+                            onPress: () =>
+                              router.push({
+                                pathname: '/workout',
+                                params: { id: workout._id, day: workout.day },
+                              }),
+                          }),
                     })),
                     ...day.lifts.map((lift) => ({
                       key: lift._id,
