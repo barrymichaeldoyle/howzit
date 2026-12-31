@@ -72,6 +72,8 @@ export const status = query({
     }
     return {
       connected: true as const,
+      // False can mean the wrong Garmin account, one with no watch on it.
+      hasSent: connection.lastPushAt !== undefined,
       sharesHealth: connection.permissions.includes('HEALTH_EXPORT'),
       sharesActivities: connection.permissions.includes('ACTIVITY_EXPORT'),
       takesWorkouts: connection.permissions.includes('WORKOUT_IMPORT'),

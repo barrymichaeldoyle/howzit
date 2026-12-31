@@ -137,7 +137,7 @@ export function GarminGroup() {
           icon="pulse"
           hue="training"
           label="What is shared"
-          value="Connected"
+          value={status.hasSent ? 'Connected' : 'Nothing yet'}
           onPress={() => router.push('/profile/garmin')}
         />
       )}

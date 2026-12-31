@@ -76,11 +76,23 @@ export default function GarminSharedScreen() {
               after your watch syncs with the Garmin Connect app.
             </ThemedText>
             {shared.lastPushAt === null && (
-              <ThemedText type="small" themeColor="textSecondary">
-                Open Garmin Connect and let your watch sync. If this still says
-                nothing has arrived an hour later, the fault is probably on our
-                side. Tell us with Send feedback in Profile.
-              </ThemedText>
+              <>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Open Garmin Connect and let your watch sync. Data from before
+                  you connected may not arrive.
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Still nothing an hour after a sync? Howzit may be linked to a
+                  different Garmin account from the one your watch uses. Check
+                  the email in the Garmin Connect app, then sign in to
+                  connect.garmin.com in your browser with the same one.
+                  Disconnect Garmin in Profile and connect it again.
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  If the account is right, tell us with Send feedback in
+                  Profile.
+                </ThemedText>
+              </>
             )}
           </Card>
 
