@@ -18,6 +18,7 @@ import {
   protectedResource,
 } from './mcp'
 import { APP_ICON_PNG } from './lib/appIcon'
+import { parsePush } from './lib/garmin'
 import { purchaseChange } from './lib/purchase'
 import { readSvixHeaders, verifySvixSignature } from './lib/svix'
 
@@ -267,7 +268,11 @@ const garminPush = httpAction(async (ctx, request) => {
   } catch {
     return new Response('Not JSON', { status: 400 })
   }
-  await ctx.scheduler.runAfter(0, internal.garmin.ingest, { body })
+  // Parsed here, not in the mutation: Garmin sends samples as an object with
+  // a key per reading, and Convex takes no argument with over 1024 fields.
+  await ctx.scheduler.runAfter(0, internal.garmin.ingest, {
+    push: parsePush(body),
+  })
   return new Response(null, { status: 200 })
 })
 

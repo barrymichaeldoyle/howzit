@@ -1,5 +1,6 @@
-import type { HealthFigures, Night } from './health'
-import type { HealthWorkout } from './healthImport'
+import { v, type Infer } from 'convex/values'
+import { healthFigures, type HealthFigures, type Night } from './health'
+import { healthWeight, healthWorkout } from './healthImport'
 
 // Reading what Garmin sends. Garmin pushes each kind of summary as JSON,
 // keyed by its type, with every record naming the Garmin user it belongs
@@ -13,24 +14,31 @@ export const GARMIN_TOKEN_URL =
   'https://diauth.garmin.com/di-oauth2-service/oauth/token'
 export const GARMIN_API = 'https://apis.garmin.com/partner-gateway/rest'
 
-/** A workout, with the Garmin device that recorded it when Garmin says. */
-export type GarminWorkout = HealthWorkout & { device?: string }
+const garminUpdate = v.object({
+  userId: v.string(),
+  // Only the figures this push carried. The rest of the day stays as it was.
+  days: v.array(
+    v.object({ day: v.string(), figures: v.object(healthFigures) }),
+  ),
+  // A workout, with the Garmin device that recorded it when Garmin says.
+  workouts: v.array(healthWorkout.extend({ device: v.optional(v.string()) })),
+  weights: v.array(healthWeight),
+})
+
+/** What is kept of a push. Small enough to hand to a mutation, unlike it. */
+export const garminPush = v.object({
+  updates: v.array(garminUpdate),
+  // Garmin users who disconnected Howzit, from Garmin Connect or through us.
+  deregistered: v.array(v.string()),
+  permissions: v.array(
+    v.object({ userId: v.string(), permissions: v.array(v.string()) }),
+  ),
+})
 
 /** One Garmin user's share of a push. */
-export type GarminUpdate = {
-  userId: string
-  // Only the figures this push carried. The rest of the day stays as it was.
-  days: { day: string; figures: HealthFigures }[]
-  workouts: GarminWorkout[]
-  weights: { day: string; kg: number }[]
-}
-
-export type GarminPush = {
-  updates: GarminUpdate[]
-  // Garmin users who disconnected Howzit, from Garmin Connect or through us.
-  deregistered: string[]
-  permissions: { userId: string; permissions: string[] }[]
-}
+type GarminUpdate = Infer<typeof garminUpdate>
+export type GarminWorkout = GarminUpdate['workouts'][number]
+type GarminPush = Infer<typeof garminPush>
 
 type Json = Record<string, unknown>
 

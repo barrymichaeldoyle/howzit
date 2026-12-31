@@ -16,7 +16,7 @@ import {
   authUrl,
   GARMIN_API,
   GARMIN_TOKEN_URL,
-  parsePush,
+  garminPush,
   parseTokens,
   pkceChallenge,
   randomToken,
@@ -510,9 +510,8 @@ export const forgetProfile = internalAction({
 
 /** Stores one push from Garmin. Called from `http.ts`. */
 export const ingest = internalMutation({
-  args: { body: v.any() },
-  handler: async (ctx, { body }) => {
-    const push = parsePush(body)
+  args: { push: garminPush },
+  handler: async (ctx, { push }) => {
     const serverDay = new Date(Date.now()).toISOString().slice(0, 10)
     const newest = shiftDay(serverDay, 1)
     const oldest = shiftDay(serverDay, -KEEP_DAYS)

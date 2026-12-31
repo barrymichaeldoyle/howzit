@@ -2,6 +2,7 @@ import { convexTest } from 'convex-test'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
+import { parsePush } from './lib/garmin'
 import schema from './schema'
 import { modules } from './test.setup'
 
@@ -26,6 +27,13 @@ async function setUp() {
     })
   })
   return { t, asBarry, profileId }
+}
+
+function ingest(
+  t: Awaited<ReturnType<typeof setUp>>['t'],
+  { body }: { body: unknown },
+) {
+  return t.mutation(internal.garmin.ingest, { push: parsePush(body) })
 }
 
 function rows(
@@ -59,7 +67,7 @@ afterEach(() => {
 describe('garmin.ingest', () => {
   it('keeps figures from separate pushes on one day', async () => {
     const { t, asBarry, profileId } = await setUp()
-    await t.mutation(internal.garmin.ingest, {
+    await ingest(t, {
       body: {
         dailies: [
           { userId: 'g-barry', calendarDate: today, steps: 4000 },
@@ -67,7 +75,7 @@ describe('garmin.ingest', () => {
         ],
       },
     })
-    await t.mutation(internal.garmin.ingest, {
+    await ingest(t, {
       body: {
         sleeps: [
           { userId: 'g-barry', calendarDate: today, durationInSeconds: 25_200 },
@@ -99,7 +107,7 @@ describe('garmin.ingest', () => {
     await asBarry.mutation(api.health.sync, {
       days: [{ day: today, steps: 3000, sleepMinutes: 400 }],
     })
-    await t.mutation(internal.garmin.ingest, {
+    await ingest(t, {
       body: {
         dailies: [{ userId: 'g-barry', calendarDate: today, steps: 5000 }],
       },
@@ -134,7 +142,7 @@ describe('garmin.ingest', () => {
       (await asBarry.query(api.days.get, { day: today }))?.health
 
     // Garmin with steps only leaves Apple Health's night as it was.
-    await t.mutation(internal.garmin.ingest, {
+    await ingest(t, {
       body: {
         dailies: [{ userId: 'g-barry', calendarDate: today, steps: 5000 }],
       },
@@ -145,7 +153,7 @@ describe('garmin.ingest', () => {
     })
 
     // Garmin's total with no shape brings no Apple Health wake-ups with it.
-    await t.mutation(internal.garmin.ingest, {
+    await ingest(t, {
       body: {
         sleeps: [
           { userId: 'g-barry', calendarDate: today, durationInSeconds: 25_200 },
@@ -155,7 +163,7 @@ describe('garmin.ingest', () => {
     expect(await health()).toMatchObject({ sleepMinutes: 420, night: null })
 
     // Then Garmin's own night, checked on the way in.
-    await t.mutation(internal.garmin.ingest, {
+    await ingest(t, {
       body: {
         sleeps: [
           {
@@ -207,8 +215,8 @@ describe('garmin.ingest', () => {
       activityType: 'CYCLING',
       durationInSeconds: 5400,
     }
-    await t.mutation(internal.garmin.ingest, { body: { activities: [run] } })
-    await t.mutation(internal.garmin.ingest, {
+    await ingest(t, { body: { activities: [run] } })
+    await ingest(t, {
       body: { activities: [run, ride] },
     })
     const { workouts } = await rows(t, profileId)
@@ -222,7 +230,7 @@ describe('garmin.ingest', () => {
 
   it('leaves days outside the last month alone', async () => {
     const { t, profileId } = await setUp()
-    await t.mutation(internal.garmin.ingest, {
+    await ingest(t, {
       body: {
         dailies: [
           { userId: 'g-barry', calendarDate: '2026-10-01', steps: 1 },
@@ -235,10 +243,10 @@ describe('garmin.ingest', () => {
 
   it('forgets the connection and figures on deregistration', async () => {
     const { t, profileId } = await setUp()
-    await t.mutation(internal.garmin.ingest, {
+    await ingest(t, {
       body: { dailies: [{ userId: 'g-barry', calendarDate: today, steps: 1 }] },
     })
-    await t.mutation(internal.garmin.ingest, {
+    await ingest(t, {
       body: { deregistrations: [{ userId: 'g-barry' }] },
     })
     const left = await rows(t, profileId)
@@ -248,7 +256,7 @@ describe('garmin.ingest', () => {
 
   it('records permission changes', async () => {
     const { t, asBarry } = await setUp()
-    await t.mutation(internal.garmin.ingest, {
+    await ingest(t, {
       body: {
         userPermissionsChange: [
           { userId: 'g-barry', permissions: ['ACTIVITY_EXPORT'] },
@@ -286,7 +294,7 @@ describe('garmin.shared', () => {
 
   it('gives the last day of each kind and when Garmin last sent', async () => {
     const { t, asBarry } = await setUp()
-    await t.mutation(internal.garmin.ingest, {
+    await ingest(t, {
       body: {
         dailies: [
           { userId: 'g-barry', calendarDate: '2026-12-14', steps: 4000 },
@@ -351,6 +359,52 @@ describe('/garmin/push', () => {
     expect((await rows(t, profileId)).days).toMatchObject([{ steps: 5000 }])
   })
 
+  it('keeps a daily that carries thousands of samples', async () => {
+    vi.stubEnv('GARMIN_PUSH_KEY', 'right')
+    const { t, profileId } = await setUp()
+    const samples = Object.fromEntries(
+      Array.from({ length: 5696 }, (_, index) => [`${index * 15}`, 60]),
+    )
+    const { status } = await t.fetch('/garmin/push/right', {
+      method: 'POST',
+      body: JSON.stringify({
+        dailies: [
+          {
+            userId: 'g-barry',
+            calendarDate: today,
+            steps: 5000,
+            timeOffsetHeartRateSamples: samples,
+          },
+        ],
+      }),
+    })
+    expect(status).toBe(200)
+    // The test runtime has no field limit, so check what was handed over.
+    const jobs = await t.run((ctx) =>
+      ctx.db.system.query('_scheduled_functions').collect(),
+    )
+    expect(jobs.map((job) => job.args)).toEqual([
+      [
+        {
+          push: {
+            updates: [
+              {
+                userId: 'g-barry',
+                days: [{ day: today, figures: { steps: 5000 } }],
+                workouts: [],
+                weights: [],
+              },
+            ],
+            deregistered: [],
+            permissions: [],
+          },
+        },
+      ],
+    ])
+    await t.finishAllScheduledFunctions(vi.runAllTimers)
+    expect((await rows(t, profileId)).days).toMatchObject([{ steps: 5000 }])
+  })
+
   it('takes the key as the end of the path', async () => {
     vi.stubEnv('GARMIN_PUSH_KEY', 'right')
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -373,7 +427,7 @@ describe('garmin.disconnect', () => {
     )
     vi.stubGlobal('fetch', fetch)
     const { t, asBarry, profileId } = await setUp()
-    await t.mutation(internal.garmin.ingest, {
+    await ingest(t, {
       body: { dailies: [{ userId: 'g-barry', calendarDate: today, steps: 1 }] },
     })
     await asBarry.action(api.garmin.disconnect)
