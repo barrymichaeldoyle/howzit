@@ -342,6 +342,23 @@ export default function CoachScreen() {
               {error}
             </ThemedText>
           )}
+          {/* App Review guideline 1.4.1: sources within reach of the
+              advice. Gone while typing, when the room is needed. */}
+          {!keyboardVisible && (
+            <ThemedText
+              type="small"
+              themeColor="textSecondary"
+              accessibilityRole="link"
+              accessibilityLabel="General guidance from an AI, not medical advice. Opens the sources"
+              onPress={() => router.push('/sources')}
+              style={styles.guidance}
+            >
+              General guidance from an AI, not medical advice.{' '}
+              <ThemedText type="small" themeColor="accent">
+                Sources
+              </ThemedText>
+            </ThemedText>
+          )}
           <Composer
             fade={false}
             disabled={waiting !== null && waiting >= MAX_WAITING}
@@ -374,6 +391,7 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
   },
   error: { paddingHorizontal: Spacing.three },
+  guidance: { textAlign: 'center', paddingHorizontal: Spacing.three },
   older: { paddingVertical: Spacing.three },
   workout: { paddingHorizontal: Spacing.three },
 })

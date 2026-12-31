@@ -60,6 +60,7 @@ function RootLayout() {
           {Platform.OS === 'android' && <StatusBar barStyle={statusIcons} />}
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="plus" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="sources" options={{ presentation: 'modal' }} />
             <Stack.Screen name="session" options={SHEET} />
             <Stack.Screen name="exercise" options={SHEET} />
             <Stack.Screen name="entry" options={SHEET} />

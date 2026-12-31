@@ -81,7 +81,7 @@ export function HealthGroup({ connected }: { connected: boolean }) {
         <SettingsRow
           icon="heart"
           hue="danger"
-          label="Connect Apple Health"
+          label="Continue to Apple Health"
           tone="accent"
           onPress={() => void run(connect)}
         />

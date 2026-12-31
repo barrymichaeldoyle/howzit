@@ -43,7 +43,7 @@ const TOGGLES = [
   },
 ] as const
 
-export function explainBlocked() {
+function explainBlocked() {
   Alert.alert(
     'Notifications are off',
     'Allow notifications for Howzit in Settings, then turn reminders on here.',

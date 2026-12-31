@@ -139,6 +139,26 @@ describe('onboarding', () => {
     ).rejects.toThrow('already set up')
   })
 
+  it('does without a name, and leaves one alone when an edit omits it', async () => {
+    const t = convexTest(schema, modules)
+    const asBarry = t.withIdentity(barry)
+    await asBarry.mutation(api.profiles.completeOnboarding, {
+      ...answers,
+      name: ' ',
+    })
+    expect((await asBarry.query(api.profiles.me))?.name).toBeUndefined()
+    const [welcome] = await asBarry.query(api.messages.list, {})
+    expect(welcome?.text).toMatch(/^Howzit\. /)
+
+    await asBarry.mutation(api.profiles.updateDetails, details)
+    const { name: _, ...unnamed } = details
+    await asBarry.mutation(api.profiles.updateDetails, unnamed)
+    expect((await asBarry.query(api.profiles.me))?.name).toBe('Barry')
+
+    await asBarry.mutation(api.profiles.updateDetails, { ...details, name: '' })
+    expect((await asBarry.query(api.profiles.me))?.name).toBeUndefined()
+  })
+
   it('rejects implausible answers', async () => {
     const t = convexTest(schema, modules)
     const asBarry = t.withIdentity(barry)
@@ -147,7 +167,7 @@ describe('onboarding', () => {
         ...answers,
         ...change,
       })
-    await expect(complete({ name: ' ' })).rejects.toThrow('name')
+    await expect(complete({ name: 'x'.repeat(200) })).rejects.toThrow('name')
     await expect(complete({ heightCm: 18 })).rejects.toThrow('Height')
     await expect(complete({ weightKg: 850 })).rejects.toThrow('Weight')
     await expect(complete({ birthYear: 2020 })).rejects.toThrow('Age')

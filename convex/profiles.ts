@@ -1,6 +1,7 @@
 import { ConvexError, v } from 'convex/values'
 import { internalMutation, mutation, query } from './_generated/server'
 import { findProfile, requireProfile } from './lib/auth'
+import { aiAnswer } from './lib/consent'
 import { isCurrentDay, isDay } from './lib/day'
 import { rangeText } from './lib/dayTarget'
 import { energyUnit } from './lib/energy'
@@ -39,7 +40,8 @@ import { averageRange, proteinRange, targetsProblem } from './lib/targets'
 import { STARTING, tracking } from './lib/tracking'
 
 const detailsArgs = {
-  name: v.string(),
+  // Never required: Apple and Google already gave it, or chose not to.
+  name: v.optional(v.string()),
   sex,
   birthYear: v.number(),
   heightCm: v.number(),
@@ -51,14 +53,13 @@ const detailsArgs = {
   lifeStage,
 }
 
-function cleanName(raw: string): string {
-  const name = raw.trim()
-  if (name === '' || name.length > LIMITS.name.max) {
-    throw new ConvexError(
-      `Your name must be 1 to ${LIMITS.name.max} characters`,
-    )
+/** A name to store, or undefined when there is none. */
+function cleanName(raw: string | undefined): string | undefined {
+  const name = (raw ?? '').trim()
+  if (name.length > LIMITS.name.max) {
+    throw new ConvexError(`Keep your name under ${LIMITS.name.max} characters`)
   }
-  return name
+  return name === '' ? undefined : name
 }
 
 function checkDetails(args: {
@@ -127,9 +128,16 @@ export const ensure = mutation({
   args: {
     utcOffsetMinutes: v.optional(v.number()),
     region: v.optional(v.string()),
+    // Sent by apps that ask before the coach's model sees anything.
+    asksAiConsent: v.optional(v.boolean()),
   },
-  handler: async (ctx, { utcOffsetMinutes, region }) => {
+  handler: async (ctx, { utcOffsetMinutes, region, asksAiConsent }) => {
     const profile = await requireProfile(ctx)
+    if (asksAiConsent === true && profile.aiConsent === undefined) {
+      await ctx.db.patch(profile._id, {
+        aiConsent: { answer: 'asked', at: Date.now() },
+      })
+    }
     const patch: { utcOffsetMinutes?: number; region?: string } = {}
     if (
       utcOffsetMinutes !== undefined &&
@@ -145,6 +153,19 @@ export const ensure = mutation({
       await ctx.db.patch(profile._id, patch)
     }
     return profile._id
+  },
+})
+
+/** Saves whether the coach's model may be sent this person's data. */
+export const answerAiConsent = mutation({
+  args: { answer: aiAnswer },
+  returns: v.null(),
+  handler: async (ctx, { answer }) => {
+    const profile = await requireProfile(ctx)
+    await ctx.db.patch(profile._id, {
+      aiConsent: { answer, at: Date.now() },
+    })
+    return null
   },
 })
 
@@ -469,7 +490,7 @@ export const updateDetails = mutation({
     await ctx.db.patch(profile._id, {
       ...details,
       ...stageSince(profile, details.lifeStage, args.day),
-      name,
+      ...(args.name === undefined ? {} : { name }),
       ...kept({
         ...(args.notes === undefined ? {} : { notes: cleanNotes(args.notes) }),
         ...(args.moves === undefined ? {} : { moves: cleanNotes(args.moves) }),

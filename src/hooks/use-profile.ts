@@ -43,6 +43,11 @@ export function useSetWeightUnit() {
   return useMutation(api.profiles.setWeightUnit)
 }
 
+/** Saves whether the coach's model may be sent the person's data. */
+export function useAnswerAiConsent() {
+  return useMutation(api.profiles.answerAiConsent)
+}
+
 export function useSetEnergyUnit() {
   return useMutation(api.profiles.setEnergyUnit)
 }

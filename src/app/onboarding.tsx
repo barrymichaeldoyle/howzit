@@ -1,4 +1,4 @@
-import { useAuth } from '@clerk/expo'
+import { useAuth, useUser } from '@clerk/expo'
 import { useConvexAuth } from 'convex/react'
 import * as Haptics from 'expo-haptics'
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router'
@@ -11,7 +11,6 @@ import {
 } from 'react'
 import {
   KeyboardAvoidingView,
-  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -92,7 +91,6 @@ import {
   readHealthProfile,
   readRecentActivity,
 } from '@/lib/health'
-import { PRIVACY_URL } from '@/lib/links'
 import { problemText } from '@/lib/problem'
 import { deviceRegion } from '@/lib/device-region'
 import { unitsFor } from '@/lib/units'
@@ -101,6 +99,7 @@ type Step =
   | 'welcome'
   | 'name'
   | 'health'
+  | 'garmin'
   | 'sex'
   | 'age'
   | 'body'
@@ -121,6 +120,7 @@ const STEPS: readonly Step[] = [
   'welcome',
   'name',
   'health',
+  'garmin',
   'sex',
   'age',
   'body',
@@ -137,6 +137,10 @@ const STEPS: readonly Step[] = [
   'track',
   'summary',
 ]
+
+// A new account is never asked its name. Sign in with Apple already offers
+// one, and App Review guideline 4 does not allow asking for it again.
+const FRESH_STEPS = STEPS.filter((step) => step !== 'name')
 
 type WeightGoal = WeightSuggestion['goal']
 
@@ -403,14 +407,15 @@ const HEALTH_READS: { icon: IconName; label: string; detail: string }[] = [
     icon: 'pulse',
     label: 'Your details',
     detail:
-      'From Apple Health: weight, height, date of birth and sex, to fill in the next questions',
+      'Weight, height, date of birth and sex, to fill in the next questions',
   },
 ]
 
 const TITLES: Record<Step, string> = {
   welcome: 'Howzit',
   name: 'What should I call you?',
-  health: 'Connect your health data?',
+  health: 'Your Apple Health data',
+  garmin: 'Do you use a Garmin?',
   goal: 'Where should your weight go?',
   focus: 'Training for anything?',
   sex: 'What is your sex?',
@@ -438,7 +443,9 @@ const CHOSEN_MS = 180
 // One or two short sentences. Anything longer goes unread.
 const HINTS: Partial<Record<Step, string>> = {
   health:
-    'Sleep, steps and training change what your body needs. Connected, I can see them without you logging a thing.',
+    'Sleep, steps and training change what your body needs. Apple asks next which of these I may read.',
+  garmin:
+    'Link it and your sleep, steps and workouts arrive without you logging a thing.',
   sex: 'Bodies burn energy differently. "Rather not say" uses a middle figure.',
   age: 'Energy needs change with age.',
   body: 'A recent guess is fine. You can update it any time.',
@@ -490,6 +497,8 @@ function fromProfile(
   profile: NonNullable<ReturnType<typeof useProfile>>,
   year: number,
   editing: boolean,
+  // From the Apple or Google account they signed in with, when it has one.
+  givenName = '',
 ): Answers {
   // The phone's region is the first guess at units. Both can be changed.
   const units = unitsFor(deviceRegion())
@@ -505,7 +514,7 @@ function fromProfile(
       ? null
       : aimFields(aimOf({ goal: profile.goal, focus: profile.focus }))
   return {
-    name: profile.name ?? '',
+    name: profile.name ?? givenName.slice(0, LIMITS.name.max),
     goal: aim?.goal ?? null,
     focus: aim?.focus ?? [],
     sex: profile.sex ?? null,
@@ -552,6 +561,22 @@ function measures(answers: Answers): { heightCm: number; weightKg: number } {
     weightKg: answers.metric
       ? number(answers.weight)
       : lbToKg(number(answers.weight)),
+  }
+}
+
+/** Which of the questions Apple Health can answer have a usable answer. */
+function answeredIn(answers: Answers) {
+  const age = number(answers.age)
+  const { heightCm, weightKg } = measures(answers)
+  return {
+    sex: answers.sex !== null,
+    age:
+      age >= LIMITS.age.min && age <= LIMITS.age.max && Number.isInteger(age),
+    body:
+      heightCm >= LIMITS.heightCm.min &&
+      heightCm <= LIMITS.heightCm.max &&
+      weightKg >= LIMITS.weightKg.min &&
+      weightKg <= LIMITS.weightKg.max,
   }
 }
 
@@ -617,6 +642,8 @@ function Questions({
   const setWeightUnit = useSetWeightUnit()
   const updateDetails = useUpdateDetails()
   const connectHealth = useConnectHealth()
+  const { user } = useUser()
+  const givenName = user?.firstName ?? ''
   const garmin = useGarminStatus()
   const connectGarmin = useConnectGarmin()
   // Android, or an iPad without Health, is offered Garmin alone.
@@ -631,12 +658,14 @@ function Questions({
           readDraft(),
           profile._id,
           Date.now(),
-          fromProfile(profile, year, false),
-          STEPS,
+          fromProfile(profile, year, false, givenName),
+          FRESH_STEPS,
         ),
   )
   const [answers, setAnswers] = useState(
-    () => draft?.answers ?? fromProfile(profile, year, editing),
+    () =>
+      draft?.answers ??
+      fromProfile(profile, year, editing, editing ? '' : givenName),
   )
   // Editing opens on the summary, which links to each answer.
   const [current, setCurrent] = useState<Step>(
@@ -677,16 +706,7 @@ function Questions({
 
   const age = number(answers.age)
   const { heightCm, weightKg } = measures(answers)
-  const answered = {
-    sex: answers.sex !== null,
-    age:
-      age >= LIMITS.age.min && age <= LIMITS.age.max && Number.isInteger(age),
-    body:
-      heightCm >= LIMITS.heightCm.min &&
-      heightCm <= LIMITS.heightCm.max &&
-      weightKg >= LIMITS.weightKg.min &&
-      weightKg <= LIMITS.weightKg.max,
-  }
+  const answered = answeredIn(answers)
   // A question Apple Health answered in full is not asked. The summary
   // shows what was filled in, and each can be opened from there. The
   // activity level is only a suggestion, so that one is still asked.
@@ -699,11 +719,11 @@ function Questions({
   const revisiting = skipped.some((one) => one === current)
 
   const everyStep: Step[] = [
-    ...(editing ? [] : (['welcome'] as const)),
-    'name',
+    ...(editing ? (['name'] as const) : (['welcome'] as const)),
     // Every source the phone can connect, before the questions Apple
     // Health can answer.
-    ...(editing ? [] : (['health'] as const)),
+    ...(offersHealth ? (['health'] as const) : []),
+    ...(!editing && garmin !== null ? (['garmin'] as const) : []),
     'sex',
     'age',
     'body',
@@ -733,7 +753,8 @@ function Questions({
   const ready: Record<Step, boolean> = {
     welcome: true,
     health: true,
-    name: answers.name.trim() !== '' && answers.name.length <= LIMITS.name.max,
+    garmin: true,
+    name: answers.name.length <= LIMITS.name.max,
     goal: answers.goal !== null,
     focus: true,
     ...answered,
@@ -825,21 +846,24 @@ function Questions({
   }
 
   /**
-   * Shows Apple's sheet, then fills in what Apple Health already knows.
-   * Only blank answers are filled, and each stays open to change.
+   * Shows Apple's sheet, then fills in what Apple Health already knows
+   * and moves on, whatever was allowed. Only blank answers are filled, and
+   * each stays open to change.
    */
   const connect = async () => {
     setSaving(true)
     setError(null)
+    let known = answers
+    let filled: string[] = []
     try {
       await connectHealth()
       const found = await readHealthProfile()
       const recent = await readRecentActivity(localDay(new Date()))
       const change: Partial<Answers> = {}
-      const filled: string[] = []
+      const fromHealth: string[] = []
       if (answers.sex === null && found.sex !== undefined) {
         change.sex = found.sex
-        filled.push('sex')
+        fromHealth.push('sex')
       }
       const years =
         found.birthYear === undefined ? undefined : year - found.birthYear
@@ -850,38 +874,49 @@ function Questions({
         years <= LIMITS.age.max
       ) {
         change.age = String(years)
-        filled.push('age')
+        fromHealth.push('age')
       }
       const { heightCm: cm, weightKg: kg } = found
       if (answers.height === '' && cm !== undefined) {
         const imperial = cmToFeetInches(cm)
         change.height = String(answers.metric ? Math.round(cm) : imperial.feet)
         change.inches = answers.metric ? '' : String(imperial.inches)
-        filled.push('body')
+        fromHealth.push('body')
       }
       if (answers.weight === '' && kg !== undefined) {
         change.weight = String(
           answers.metric ? Math.round(kg * 10) / 10 : Math.round(kgToLb(kg)),
         )
-        filled.push('body')
+        fromHealth.push('body')
       }
       const activity = suggestActivity(recent)
       if (answers.activity === null && activity !== null) {
         change.activity = activity
-        filled.push('activity')
+        fromHealth.push('activity')
       }
+      known = { ...answers, ...change }
+      // A weight without a height is half an answer, so that question is
+      // still the person's to finish. Counted as Health's, it would leave
+      // the list as they typed the rest and skip what follows it.
+      const whole = answeredIn(known)
+      filled = fromHealth.filter((one) => one !== 'body' || whole.body)
       set({ ...change, fromHealth: filled })
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-    } catch (caught) {
-      setError(
-        problemText(
-          caught,
-          'Apple Health did not connect. You can try again later in Profile.',
-        ),
-      )
-    } finally {
-      setSaving(false)
+    } catch {
+      // The questions that follow cover everything Apple Health would have
+      // filled in, and Profile offers it again.
     }
+    setSaving(false)
+    // The next question still open. The list on screen does not know yet
+    // what was just filled in.
+    const done = answeredIn(known)
+    const settled = (['sex', 'age', 'body'] as const).filter(
+      (one) => filled.includes(one) && done[one],
+    )
+    go(
+      everyStep
+        .slice(everyStep.indexOf('health') + 1)
+        .find((one) => !settled.some((left) => left === one)) ?? 'summary',
+    )
   }
 
   const connectWatch = async () => {
@@ -1220,58 +1255,40 @@ function Questions({
 
   let body: ReactNode = null
   switch (step) {
+    // App Review guideline 5.1.1(iv): what is said before Apple's sheet
+    // leads straight to it. One button, a neutral word, nothing to skip.
     case 'health':
       body = (
         <>
-          <Card style={styles.sources}>
-            {offersHealth && (
-              <Source
-                icon="heart"
-                label="Apple Health"
-                detail="Apple Watch, Oura and anything else that writes to Health"
-                connected={profile.appleHealth === true}
-                disabled={saving}
-                onConnect={() => void connect()}
-              />
-            )}
-            {garmin !== null && (
-              <Source
-                icon="walk"
-                label="Garmin Connect"
-                detail="Your Garmin watch, and planned workouts sent to it"
-                connected={garmin?.connected === true}
-                disabled={saving || garmin === undefined}
-                onConnect={() => askGarminConsent(() => void connectWatch())}
-              />
-            )}
-          </Card>
+          <Reads items={HEALTH_READS} />
           <ThemedText type="small" themeColor="textSecondary">
-            {offersHealth
-              ? 'Connect either, both or neither. If Apple Health already knows your age, height and weight, I will not ask for them.'
-              : 'Connect it now, or skip this and add it later in Profile.'}
+            What you allow is sent to our server and, if you agreed to it, to
+            Anthropic’s Claude, the AI model that writes the coach’s replies.
+            Howzit never writes to Apple Health. You can change this in Profile
+            at any time.
           </ThemedText>
-          <Card style={styles.reads}>
-            {(offersHealth
-              ? HEALTH_READS
-              : HEALTH_READS.filter(({ icon }) => icon !== 'pulse')
-            ).map(({ icon, label, detail }) => (
-              <View key={label} style={styles.read}>
-                <Icon name={icon} color={theme.accent} />
-                <View style={styles.answerText}>
-                  <ThemedText type="label">{label}</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {detail}
-                  </ThemedText>
-                </View>
-              </View>
-            ))}
+        </>
+      )
+      break
+    case 'garmin':
+      body = (
+        <>
+          <Card style={styles.sources}>
+            <Source
+              icon="walk"
+              label="Garmin Connect"
+              detail="Your Garmin watch, and planned workouts sent to it"
+              connected={garmin?.connected === true}
+              disabled={saving || garmin === undefined}
+              onConnect={() => askGarminConsent(() => void connectWatch())}
+            />
           </Card>
+          <Reads items={HEALTH_READS.filter(({ icon }) => icon !== 'pulse')} />
           <ThemedText type="small" themeColor="textSecondary">
-            These figures are sent to our server and to Anthropic’s Claude, the
-            AI model that writes the coach’s replies.{' '}
-            {offersHealth
-              ? 'Howzit never writes to Apple Health, and writes to Garmin only when you send a planned workout to your watch. You can disconnect either in Profile at any time.'
-              : 'Howzit writes to Garmin only when you send a planned workout to your watch. You can disconnect it in Profile at any time.'}
+            These figures are sent to our server and, if you agreed to it, to
+            Anthropic’s Claude, the AI model that writes the coach’s replies.
+            Howzit writes to Garmin only when you send a planned workout to your
+            watch. You can disconnect it in Profile at any time.
           </ThemedText>
         </>
       )
@@ -1279,7 +1296,7 @@ function Questions({
     case 'name':
       body = (
         <Field
-          label="First name"
+          label="First name, if you like"
           value={answers.name}
           onChangeText={(name) => set({ name })}
           autoFocus
@@ -1640,7 +1657,11 @@ function Questions({
       const targets = computeTargets(details, year, answers.energyUnit)
       const keepsOwn = editing && profile.targetsCustom === true
       const rows: { to: Step; label: string; value: string }[] = [
-        { to: 'name', label: 'Name', value: answers.name.trim() },
+        {
+          to: 'name',
+          label: 'Name',
+          value: answers.name.trim() || 'Not given',
+        },
         {
           to: 'sex',
           label: 'Sex',
@@ -1800,6 +1821,15 @@ function Questions({
               </ThemedText>
             </Card>
           </View>
+          {/* Right under the figures, not after the options: App Review
+              guideline 1.4.1 wants sources that are easy to find. */}
+          <ThemedText
+            themeColor="accent"
+            accessibilityRole="link"
+            onPress={() => router.push('/sources')}
+          >
+            How this is worked out, with sources
+          </ThemedText>
           {!editing && (
             <View style={styles.extras}>
               <ThemedText type="label">Also show on Today</ThemedText>
@@ -1866,7 +1896,6 @@ function Questions({
       ? 'Suggested from your recent steps and workouts in Apple Health. Pick another if it is off.'
       : 'Filled in from Apple Health. Change it if it is wrong.'
     : HINTS[step]
-  const linked = profile.appleHealth === true || garmin?.connected === true
   return (
     <SafeAreaView
       style={[styles.screen, { backgroundColor: theme.background }]}
@@ -1964,24 +1993,6 @@ function Questions({
         </ScrollView>
 
         <View style={styles.footer}>
-          {/* App Review guideline 5.1.2(i): permission before personal data
-              reaches a third-party AI. Starting is that consent, so the
-              terms sit right above the button. */}
-          {welcome && (
-            <ThemedText type="small" themeColor="textSecondary">
-              Your coach is Claude, an AI model made by Anthropic. What you tell
-              it, and any health data you connect, is sent to Anthropic to write
-              its replies. It is never used to train AI.{' '}
-              <ThemedText
-                type="small"
-                themeColor="accent"
-                accessibilityRole="link"
-                onPress={() => void Linking.openURL(PRIVACY_URL)}
-              >
-                Privacy policy
-              </ThemedText>
-            </ThemedText>
-          )}
           {error !== null && (
             <ThemedText
               type="label"
@@ -2004,11 +2015,9 @@ function Questions({
                   : editing || revisiting
                     ? 'Done'
                     : step === 'welcome'
-                      ? 'Agree and start'
-                      : step === 'health'
-                        ? linked
-                          ? 'Continue'
-                          : 'Skip'
+                      ? 'Get started'
+                      : step === 'garmin' && garmin?.connected !== true
+                        ? 'Continue without Garmin'
                         : empty
                           ? 'Skip'
                           : step === 'focus' && answers.focus.length === 0
@@ -2018,8 +2027,14 @@ function Questions({
                               : 'Continue'
             }
             disabled={!ready[step] || saving}
-            onPress={last ? () => void finish() : next}
-            {...(step === 'health' && !linked
+            onPress={
+              last
+                ? () => void finish()
+                : step === 'health'
+                  ? () => void connect()
+                  : next
+            }
+            {...(step === 'garmin' && garmin?.connected !== true
               ? { kind: 'quiet' as const }
               : {})}
           />
@@ -2111,6 +2126,26 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
 })
+
+/** What a source shares, said before anything asks for it. */
+function Reads({ items }: { items: typeof HEALTH_READS }) {
+  const theme = useTheme()
+  return (
+    <Card style={styles.reads}>
+      {items.map(({ icon, label, detail }) => (
+        <View key={label} style={styles.read}>
+          <Icon name={icon} color={theme.accent} />
+          <View style={styles.answerText}>
+            <ThemedText type="label">{label}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {detail}
+            </ThemedText>
+          </View>
+        </View>
+      ))}
+    </Card>
+  )
+}
 
 /** One place data can come from, with its own button to connect it. */
 function Source({

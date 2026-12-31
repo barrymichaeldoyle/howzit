@@ -81,6 +81,7 @@ function TargetsGroup({ profile }: { profile: Profile }) {
   const setEnergyUnit = useSetEnergyUnit()
   const setWeightUnit = useSetWeightUnit()
   const range = useEnergyRange()
+  const router = useRouter()
   const unit = profile.energyUnit
   const [editing, setEditing] = useState(false)
   const [energy, setEnergy] = useState('')
@@ -193,6 +194,11 @@ function TargetsGroup({ profile }: { profile: Profile }) {
           />
         </>
       )}
+      <SettingsRow
+        label="How these are worked out"
+        detail="The formulas and their sources"
+        onPress={() => router.push('/sources')}
+      />
       <SettingsRow
         label="Show energy in"
         accessory={
@@ -550,6 +556,14 @@ export default function ProfileScreen() {
           detail="Use Howzit from Claude or Grok"
           onPress={() => router.push('/profile/assistants')}
         />
+        <SettingsRow
+          icon="lock"
+          hue="planned"
+          label="AI and your data"
+          detail="What the coach’s AI is sent, and your permission"
+          value={profile.aiConsent?.answer === 'agreed' ? 'On' : 'Off'}
+          onPress={() => router.push('/consent')}
+        />
       </SettingsGroup>
 
       <SettingsGroup
@@ -600,6 +614,11 @@ export default function ProfileScreen() {
           doctor. Talk to one about medical conditions, pregnancy or medication.
         </ThemedText>
         <View style={styles.links}>
+          <Button
+            kind="quiet"
+            label="Sources"
+            onPress={() => router.push('/sources')}
+          />
           <Button
             kind="quiet"
             label="Terms"

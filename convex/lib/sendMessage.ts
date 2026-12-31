@@ -4,6 +4,7 @@ import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
 import { MESSAGES_PER_DAY, planOf } from './access'
 import { MAX_WAITING, waitingBehind } from './chat'
+import { AI_CONSENT_NEEDED, aiAllowed } from './consent'
 import { isCurrentDay, isDay } from './day'
 
 const MAX_TEXT = 2000
@@ -36,6 +37,9 @@ export async function sendMessage(
     scan?: 'label'
   },
 ): Promise<Id<'messages'> | null> {
+  if (!aiAllowed(profile)) {
+    throw new ConvexError(AI_CONSENT_NEEDED)
+  }
   const text = args.text.trim()
   if (text === '' && args.imageId === undefined) {
     throw new ConvexError('Write a message or attach a photo')

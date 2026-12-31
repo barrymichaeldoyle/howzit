@@ -141,6 +141,13 @@ bodies:
   and tools plus `QUICK_NOTE` and `hand_over`. When a new kind of message
   belongs with the full model, say so in `QUICK_NOTE` and give its eval
   case `route: 'full'`.
+- Nothing personal goes to the model without `aiAllowed` from
+  `convex/lib/consent.ts`. `sendMessage` checks it. A new path to the
+  model checks it too.
+- A message shown before a system permission request has one button,
+  "Continue", that opens the request. No "Skip", "Not now" or "Allow".
+  App Review rejected the app for this (guideline 5.1.1(iv)).
+- A health figure shown to people has a source in `src/lib/sources.ts`.
 - Plans and allowances are decided on the server by `gate` in
   `convex/lib/access.ts`. The app only shows the result. Health is never
   held back: keep that rule in `gate`, and keep the `health-` eval cases

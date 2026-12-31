@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
+import { aiConsent } from './lib/consent'
 import { energyUnit } from './lib/energy'
 import { weightUnit } from './lib/weight'
 import { equipmentFields } from './lib/equipment'
@@ -70,6 +71,8 @@ export default defineSchema({
     targetEnergyKj: v.optional(v.number()),
     targetProteinG: v.optional(v.number()),
     targetsCustom: v.optional(v.boolean()),
+    // Whether the coach's model may be sent their data, see `lib/consent.ts`.
+    aiConsent: v.optional(aiConsent),
     // Which nudges the phone should schedule. Unset until the person has
     // been asked.
     reminders: v.optional(reminders),

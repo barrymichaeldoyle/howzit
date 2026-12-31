@@ -40,6 +40,7 @@ import type * as lib_auth from "../lib/auth.js";
 import type * as lib_cards from "../lib/cards.js";
 import type * as lib_chat from "../lib/chat.js";
 import type * as lib_coach from "../lib/coach.js";
+import type * as lib_consent from "../lib/consent.js";
 import type * as lib_cost from "../lib/cost.js";
 import type * as lib_day from "../lib/day.js";
 import type * as lib_dayEnergy from "../lib/dayEnergy.js";
@@ -149,6 +150,7 @@ declare const fullApi: ApiFromModules<{
   "lib/cards": typeof lib_cards;
   "lib/chat": typeof lib_chat;
   "lib/coach": typeof lib_coach;
+  "lib/consent": typeof lib_consent;
   "lib/cost": typeof lib_cost;
   "lib/day": typeof lib_day;
   "lib/dayEnergy": typeof lib_dayEnergy;

@@ -61,7 +61,10 @@ export const disconnect = mutation({
   },
 })
 
-/** Whether Today should offer to connect Apple Health on `today`. */
+/**
+ * Whether Today should offer to connect Apple Health on `today`. Kept,
+ * with `dismissPrompt`, for app versions from before that card went.
+ */
 export const prompt = query({
   args: { today: v.string() },
   handler: async (ctx, { today }) => {

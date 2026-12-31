@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from 'convex/react'
+import { useMutation } from 'convex/react'
 import { useEffect } from 'react'
 import { AppState } from 'react-native'
 import { api } from '@/convex/_generated/api'
@@ -45,15 +45,6 @@ export function useConnectHealth() {
     await askForHealth()
     await connect()
   }
-}
-
-/** Whether Today should offer to connect. `undefined` while loading. */
-export function useHealthPrompt(today: string) {
-  return useQuery(api.health.prompt, { today })
-}
-
-export function useDismissHealthPrompt() {
-  return useMutation(api.health.dismissPrompt)
 }
 
 /** Stops sharing and deletes what was stored. */

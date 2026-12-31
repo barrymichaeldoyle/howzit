@@ -6,6 +6,7 @@ import { useEffect } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Celebration } from '@/components/celebration'
 import { GlanceLink } from '@/components/glance-link'
+import { needsAiAnswer } from '@/convex/lib/consent'
 import { useHealthSync } from '@/hooks/use-health'
 import { useEnsureProfile, useProfile } from '@/hooks/use-profile'
 import { usePurchaseIdentity } from '@/hooks/use-purchases'
@@ -42,6 +43,7 @@ export default function AppLayout() {
       void ensureProfile({
         utcOffsetMinutes: -new Date().getTimezoneOffset(),
         ...(region === null ? {} : { region }),
+        asksAiConsent: true,
       })
     }
   }, [isAuthenticated, ensureProfile])
@@ -55,6 +57,10 @@ export default function AppLayout() {
   // `profile` is null for a moment on first sign-in, until `ensure` lands.
   if (!isAuthenticated || profile === undefined || profile === null) {
     return null
+  }
+  // Before onboarding, and once for accounts from before it was asked.
+  if (needsAiAnswer(profile)) {
+    return <Redirect href="/consent" />
   }
   if (profile.onboardedAt === undefined) {
     return <Redirect href="/onboarding" />

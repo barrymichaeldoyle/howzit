@@ -24,12 +24,10 @@ import { dayFigure, FinerBars } from '@/components/finer-bars'
 import { GLASS_ML, WATER_TARGET_ML, type Tracking } from '@/convex/lib/tracking'
 import { useAddWater, useRemoveLastWater } from '@/hooks/use-water'
 import { planName } from '@/lib/standing'
-import { HealthPrompt } from '@/components/health-prompt'
 import { HideKeyboard } from '@/components/hide-keyboard'
 import { LaterPrompt } from '@/components/later-prompt'
 import { laterQuestion } from '@/convex/lib/person'
 import { HealthTiles } from '@/components/health-tiles'
-import { explainBlocked } from '@/components/reminders-card'
 import { Screen } from '@/components/screen'
 import { TargetBar } from '@/components/target-bar'
 import { ThemedText } from '@/components/themed-text'
@@ -411,24 +409,20 @@ function ReminderPrompt() {
     await setReminders({
       reminders: allowed ? DEFAULT_REMINDERS : NO_REMINDERS,
     })
-    if (!allowed) {
-      explainBlocked()
-    }
   }
   return (
     <Card style={styles.prompt}>
       <ThemedText type="label">Want a nudge?</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         An evening reminder on days you have not logged, and a morning note when
-        something is planned. You can change this in Profile.
+        something is planned. Your phone asks next, and you can change this in
+        Profile.
       </ThemedText>
+      {/* App Review guideline 5.1.1(iv): a message before a permission
+          request leads to the request, with a neutral word on the button
+          and no way round it. Saying no happens on the system's sheet. */}
       <View style={styles.promptRow}>
-        <Button label="Turn on reminders" onPress={() => void accept()} />
-        <Button
-          kind="quiet"
-          label="Not now"
-          onPress={() => void setReminders({ reminders: NO_REMINDERS })}
-        />
+        <Button label="Continue" onPress={() => void accept()} />
       </View>
     </Card>
   )
@@ -677,13 +671,9 @@ export default function TodayScreen() {
       {back === 0 && profile.reminders === undefined && <ReminderPrompt />}
 
       {/* One offer at a time. */}
-      {back === 0 &&
-        profile.reminders !== undefined &&
-        (later !== null ? (
-          <LaterPrompt question={later} today={today} />
-        ) : (
-          <HealthPrompt today={today} />
-        ))}
+      {back === 0 && profile.reminders !== undefined && later !== null && (
+        <LaterPrompt question={later} today={today} />
+      )}
 
       {future && planned !== undefined && (
         <PlannedTotals plans={planned} unit={unit} />

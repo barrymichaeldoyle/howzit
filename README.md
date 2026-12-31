@@ -6,8 +6,12 @@ numbers and shows you the day.
 
 What works today, on iOS:
 
-- Onboarding asks for a name, sex, age, height, weight and activity level
-  first. Then it asks where the weight should go (down, the same or up),
+- Before anything else the app asks for permission to send the person's
+  data to Anthropic (`src/app/consent.tsx`), see Permission for the AI.
+- Onboarding asks for sex, age, height, weight and activity level first.
+  It never asks for a name. One comes from the Apple or Google account
+  when there is one, and Profile, About you changes it. Then it asks where
+  the weight should go (down, the same or up),
   and whether the person is building muscle or training for an event, in
   any mix. It suggests a direction from the healthy weight range for their
   height, and sets starting targets for energy and protein. Units default
@@ -457,11 +461,35 @@ stops. It follows the evening nudge setting. The timing rules are in
 - To send one by hand: `npx convex run push:send` with a `token`, `title`
   and `body`.
 
+## Permission for the AI
+
+App Review guideline 5.1.2(i) wants a person asked before their data goes
+to a third-party AI. `consent.tsx` says what is sent and names Anthropic,
+and takes a yes or a no. It shows before onboarding, and once to accounts
+from before it existed.
+
+- The answer is `aiConsent` on the profile (`convex/lib/consent.ts`).
+  `sendMessage` refuses to start a reply without a yes, so the phone, the
+  watch and AI assistants are all held to it.
+- An app that has the question sends `asksAiConsent` with
+  `profiles.ensure`, which marks the profile as asked. A profile with
+  nothing stored belongs to an older app and carries on as before.
+- Someone who says no keeps targets, the gym log and Progress. The answer
+  changes in Profile, AI and your data.
+
+## Sources
+
+App Review guideline 1.4.1 wants health information cited. The list is
+`src/lib/sources.ts` and the screen is `src/app/sources.tsx`, linked from
+the onboarding summary, the chat and Profile. A change to a figure in
+`convex/lib/targets.ts` or `src/lib/nutrients.ts` needs its line there
+checked too.
+
 ## Apple Health
 
-Reading only, and only after the person connects it. Onboarding offers it
-as its second question, Today offers it again later to someone who
-skipped, and the Profile card connects or disconnects at any time.
+Reading only, and only after the person connects it. Onboarding explains
+it on a step of its own whose one button, Continue, opens Apple's sheet,
+and the Profile card connects or disconnects at any time.
 `src/lib/health.ts` reads with `@kingstinct/react-native-healthkit`, and
 `use-health.ts` sends what it finds to `convex/health.ts` when the app
 opens and on each return to the foreground.
@@ -516,9 +544,12 @@ opens and on each return to the foreground.
   full (sex, age, height and weight) is not asked. The summary lists what
   was filled in, and a tap opens each one to change it. The activity
   level is a suggestion, so it is still asked.
-- The Today offer follows `offersHealth`: not in the first two days, a
-  week between offers, three refusals at most, and never after a
-  disconnect.
+- Today no longer offers it. `offersHealth` and `health.prompt` stay for
+  app versions that still show that card.
+- App Review rejected build 22 under guideline 5.1.1(iv). A message shown
+  before a permission request must lead to the request, with a neutral
+  button ("Continue") and no "Skip" or "Not now". The same goes for the
+  reminders card on Today.
 - `profile/health.tsx` lists each kind of data with what it is for and
   whether any came back in the last 30 days. Apple does not say whether
   the person allowed a type, so a refusal and a phone with no data look

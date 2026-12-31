@@ -1,3 +1,4 @@
+import { aiAllowed } from './lib/consent'
 import { healthFor, usualBefore } from './lib/healthDay'
 import { internal } from './_generated/api'
 import { v } from 'convex/values'
@@ -1246,6 +1247,11 @@ export const finish = internalMutation({
       if (fields.status === 'done') {
         await notifyReply(ctx, reply)
       }
+      return
+    }
+    // Permission withdrawn while a message waited: nothing more is sent.
+    const profile = await ctx.db.get(reply.profileId)
+    if (profile === null || !aiAllowed(profile)) {
       return
     }
     const nextId = await ctx.db.insert('messages', {

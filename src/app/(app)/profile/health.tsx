@@ -145,7 +145,7 @@ export default function HealthPermissionsScreen() {
             shows the list and you choose.
           </ThemedText>
           <View style={styles.row}>
-            <Button label="Review access" onPress={() => void ask()} />
+            <Button label="Continue" onPress={() => void ask()} />
           </View>
         </Card>
       )}
