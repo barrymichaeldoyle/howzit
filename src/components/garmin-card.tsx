@@ -35,27 +35,32 @@ export function GarminGroup() {
   const status = useGarminStatus()
   const connect = useConnectGarmin()
   const disconnect = useDisconnectGarmin()
-  const [busy, setBusy] = useState(false)
+  // Which of the two is running. `status` flips before either finishes, so
+  // it cannot say.
+  const [busy, setBusy] = useState<'connecting' | 'disconnecting' | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   if (status === undefined || status === null) {
     return null
   }
 
-  const run = async (action: () => Promise<unknown>) => {
+  const run = async (
+    doing: 'connecting' | 'disconnecting',
+    action: () => Promise<unknown>,
+  ) => {
     setError(null)
     setNote(null)
-    setBusy(true)
+    setBusy(doing)
     try {
       await action()
     } catch (caught) {
       setError(problemText(caught, 'That did not work. Try again.'))
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
   const connectNow = () =>
-    run(async () => {
+    run('connecting', async () => {
       const result = await connect()
       if (result === 'failed') {
         setError('Garmin did not finish connecting. Try again.')
@@ -75,7 +80,7 @@ export function GarminGroup() {
         {
           text: 'Disconnect',
           style: 'destructive',
-          onPress: () => void run(disconnect),
+          onPress: () => void run('disconnecting', disconnect),
         },
       ],
     )
@@ -136,20 +141,20 @@ export function GarminGroup() {
           onPress={() => router.push('/profile/garmin')}
         />
       )}
-      {status.connected ? (
+      {busy === 'disconnecting' || (busy === null && status.connected) ? (
         <SettingsRow
           icon="exit"
-          label={busy ? 'Disconnecting…' : 'Disconnect Garmin'}
+          label={busy === null ? 'Disconnect Garmin' : 'Disconnecting…'}
           tone="danger"
-          onPress={busy ? () => {} : confirmDisconnect}
+          onPress={busy === null ? confirmDisconnect : () => {}}
         />
       ) : (
         <SettingsRow
           icon="pulse"
           hue="training"
-          label={busy ? 'Connecting…' : 'Connect Garmin'}
+          label={busy === null ? 'Connect Garmin' : 'Connecting…'}
           tone="accent"
-          onPress={busy ? () => {} : askToConnect}
+          onPress={busy === null ? askToConnect : () => {}}
         />
       )}
     </SettingsGroup>
